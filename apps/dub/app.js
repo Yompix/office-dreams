@@ -210,7 +210,7 @@ let ff = null;
 async function ffLoad() {
   if (ff) return ff; $('outTxt').textContent = M.ffdl; $('outBarW').classList.remove('hide');
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/ffmpeg.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  const C = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd/';
+  const C = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/';   // ESM: воркер ffmpeg.wasm — модульный, UMD-ядро в нём не грузится
   const blobURL = async (u, type, prog) => { const r = await fetch(u), tot = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
     for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (prog && tot) $('outBar').style.width = (got / tot * 100).toFixed(0) + '%'; }
     return URL.createObjectURL(new Blob(parts, { type })); };
