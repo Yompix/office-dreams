@@ -22,7 +22,7 @@
 - **Genre:** Interactive Fiction
 - **Tags:** horror, psychological-horror, interactive-fiction, multiple-endings, choices-matter, story-rich, atmospheric, 3d, singleplayer, creepy
 - **AI generation disclosure:** голоса и звуки — ElevenLabs (сгенерированы); картинок, созданных ИИ, нет (3D — модели CC0 и код); текст и код писались с помощью Claude — как отметить, решает владелец
-- **Average session:** A few hours · **Languages:** 13 (English, Russian, Spanish, Portuguese, German, Ukrainian, French, Italian, Polish, Turkish, Japanese, Korean, Chinese) · **Inputs:** Mouse, Keyboard, Touchscreen, Xbox controller · **Accessibility:** Subtitles
+- **Average session:** A few hours · **Languages:** 13 (voiced: 7) (English, Russian, Spanish, Portuguese, German, Ukrainian, French, Italian, Polish, Turkish, Japanese, Korean, Chinese) · **Inputs:** Mouse, Keyboard, Touchscreen, Xbox controller · **Accessibility:** Subtitles
 - **Cover image:** `cover.png` (630 × 500) · **Screenshots:** `screens/01…06` · **Trailer:** ссылка на ролик YouTube
 - **Visibility:** сначала Draft → проверить страницу (демо запускается, звук, полный экран, список загрузок) → Public
 - **Деньги:** Settings → Payment settings (куда платить) и налоговая анкета (W-8BEN для не-США) — без неё itch не выплачивает
@@ -44,9 +44,12 @@ At three in the morning your little sister Lily is standing outside the glass do
 **Features**
 - A 2–3 hour interactive horror story with timed choices, four endings and 14 ways to die
 - Between story scenes you work the shift: watch the CCTV cameras, log anything wrong, run the elevator and the lights — and don't stare at CAM 13
-- Voiced in English, Russian, Spanish, Portuguese and German; subtitles in 13 languages (also Ukrainian, French, Italian, Polish, Turkish, Japanese, Korean and Chinese)
+- Fully voiced in 7 languages — English, Russian, Ukrainian, Spanish, Portuguese, German and Japanese; subtitles in 13 (also French, Italian, Polish, Turkish, Korean and Chinese)
+- A monster you will not forget: the Tenant — long dead fingers, real claws, milky eyes and a grin that waits for you to look back
+- Achievements, a night journal and a fresh night profile every playthrough — the voice, the floor and the timing change each time
 - Three looks: **Retro** (low-poly PS1 style), **Cinema** and **Ultra**
 - Plays on PC or phone, portrait or landscape; mouse, keyboard, touch or gamepad (Steam Deck friendly). Headphones recommended
+- Also on **Android — Google Play**: https://play.google.com/store/apps/details?id=com.yompix.hushtillsix
 - Original music composed in code
 
 **Content warning:** 18+. Violence, blood and gore, jump scares, flashing lights (there is a "fewer flashes" option in the settings).
@@ -69,7 +72,9 @@ At three in the morning your little sister Lily is standing outside the glass do
 
 - Интерактивный хоррор на 2–3 часа: выборы на время, четыре концовки и 14 смертей
 - Между сюжетными сценами — смена: камеры наблюдения, журнал, лифт и свет на этажах; на CAM 13 не засматривайся
-- Озвучка на русском, английском, испанском, португальском и немецком; субтитры на 13 языках
+- Полная озвучка на 7 языках — русском, английском, украинском, испанском, португальском, немецком и японском; субтитры на 13
+- Жилец, которого не забудешь: длинные мёртвые пальцы, настоящие когти, молочные глаза и оскал
+- Достижения, журнал ночи и новый профиль ночи при каждом прохождении — голос, этаж и время событий меняются
 - Три графики: «Ретро» (в духе PS1), «Кино» и «Ультра»
 - На ПК и телефоне, вертикально и горизонтально; мышь, клавиатура, касание или геймпад (Steam Deck). Лучше в наушниках
 - Своя музыка, написанная кодом

@@ -41,6 +41,24 @@ for rel in all_files:
 # бесплатная часть: копия веб-версии без сцен после 03:30 и их озвучки
 demo = os.path.join(OUT, 'demo'); shutil.copytree(web, demo)
 subprocess.run(['node', os.path.join(ROOT, 'tools/itch/demo.js'), demo, *sys.argv[1:3]], check=True)
+# 4 дек: в браузерной версии itch.io не больше 1000 файлов — реплики каждого языка озвучки (snd/<язык>/*.mp3) склеиваем в snd/<язык>.bin, индекс и шим — vpack.js
+vp, sd = {}, os.path.join(demo, 'snd')
+for lang in sorted(os.listdir(sd)):
+    ld = os.path.join(sd, lang)
+    if not (os.path.isdir(ld) and re.fullmatch(r'[a-z]{2}', lang)): continue
+    idx, off = {}, 0
+    with open(os.path.join(sd, lang + '.bin'), 'wb') as out:
+        for f in sorted(os.listdir(ld)):
+            if not f.endswith('.mp3'): continue
+            b = open(os.path.join(ld, f), 'rb').read(); out.write(b); idx[f[:-4]] = [off, len(b)]; off += len(b)
+    vp[lang] = idx; shutil.rmtree(ld)
+import json
+with open(os.path.join(demo, 'vpack.js'), 'w', encoding='utf-8') as f:
+    f.write('window.__VP=' + json.dumps(vp, separators=(',', ':')) + ';\n' + open(os.path.join(ROOT, 'tools/itch/vpack.js'), encoding='utf-8').read())
+ih = os.path.join(demo, 'index.html'); html = open(ih, encoding='utf-8').read()
+html = html.replace('<script src="compat.js', '<script src="vpack.js"></script>\n<script src="compat.js', 1); open(ih, 'w', encoding='utf-8').write(html)
+n_demo = sum(len(fs) for _, _, fs in os.walk(demo)); print(f'демо: {n_demo} файлов (лимит itch.io — 1000), языков озвучки в пачках: {len(vp)}')
+if n_demo > 1000: sys.exit('демо больше 1000 файлов — itch.io не примет')
 zipdir(demo, os.path.join(OUT, 'hush-till-six-demo-web.zip'))
 
 # ---------- офлайн-версия ----------
