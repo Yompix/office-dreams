@@ -467,6 +467,23 @@ function createApp(cfg, opts = {}) {
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=60', 'access-control-allow-origin': '*', ...SEC_HEADERS });
         return res.end(JSON.stringify(require('./sponsors.js').publicView(ctx)));
       }
+      // 9 дек: заявки на публикацию модов с сайта студии (yompix.github.io/studio) — владельцу в бота. Не больше 3 в час с адреса
+      if (p === '/api/studio/mod-submit') {
+        const H = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
+        if (req.method === 'OPTIONS') { res.writeHead(204, H); return res.end(); }
+        if (req.method !== 'POST') { res.writeHead(405, H); return res.end(); }
+        const now = Date.now(), RL = (ctx.modRL = ctx.modRL || new Map()), hits = (RL.get(ip) || []).filter((t) => now - t < 3600e3);
+        if (hits.length >= 3) { res.writeHead(429, { 'content-type': 'application/json', ...H }); return res.end('{"ok":false,"err":"slow"}'); }
+        let j; try { j = JSON.parse(await readBody(req, 16384)); } catch { res.writeHead(400, { 'content-type': 'application/json', ...H }); return res.end('{"ok":false,"err":"bad"}'); }
+        const f = (k, n) => String((j && j[k]) || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n), esc = (x) => x.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+        const m = { name: f('name', 60), game: f('game', 60), mod: f('mod', 80), link: f('link', 300), about: f('about', 1500), contact: f('contact', 120), lang: f('lang', 8) };
+        if (!m.mod || !m.link || !m.contact || f('hp', 10)) { res.writeHead(400, { 'content-type': 'application/json', ...H }); return res.end('{"ok":false,"err":"fields"}'); }   // hp — ловушка для ботов (скрытое поле)
+        hits.push(now); RL.set(ip, hits);
+        const text = '🧩 <b>Заявка на публикацию мода</b>\n' + `<b>Мод:</b> ${esc(m.mod)}\n<b>Игра:</b> ${esc(m.game || '—')}\n<b>Автор:</b> ${esc(m.name || '—')}\n<b>Связь:</b> ${esc(m.contact)}\n<b>Ссылка:</b> ${esc(m.link)}\n<b>Язык сайта:</b> ${esc(m.lang || '—')}\n\n${esc(m.about || '')}`;
+        const ids = [...new Set([...(cfg.adminTgIds || []), ...(cfg.devIds || [])])];
+        await Promise.all(ids.map((id) => ctx.tg.call('sendMessage', { chat_id: id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => null)));
+        res.writeHead(200, { 'content-type': 'application/json', ...H }); return res.end(JSON.stringify({ ok: true, sent: ids.length > 0 }));
+      }
       if (p.startsWith('/api/')) return await handleApi(ctx, req, res, url, ip);
       if (p.startsWith('/admin')) return await admin(req, res, url, ip);
       if (req.method === 'POST' && p === '/tg/' + cfg.webhookSecret) {
