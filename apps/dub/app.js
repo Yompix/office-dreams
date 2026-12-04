@@ -38,7 +38,7 @@ $('bSet').onclick = () => $('sheet').classList.add('on'); $('bSetX').onclick = (
 $('sheet').onclick = (e) => { if (e.target === $('sheet')) $('sheet').classList.remove('on'); };
 for (const id of ['vBg', 'vMe', 'vOrig', 'vRoom', 'vSync']) { const v = LS.get(id, null); if (v != null) $(id).value = v; }   // настройки помнятся
 for (const id of ['tFit', 'tStudio', 'tNs', 'tLoud', 'tHq', 'tDuck', 'oSep', 'oAsr']) { const v = LS.get(id, null); if (v != null) $(id).checked = v; }
-$('oLang').value = LS.get('lang', 'english');
+$('oLang').value = LS.get('lang', 'auto');
 
 /* ---------- звук: контекст, громкости ---------- */
 let gBg, gOrig, gMe;
@@ -94,8 +94,8 @@ $('bGo').onclick = async () => {
     if (phrases.length >= 2 && !phrases.every((p) => p.spk != null)) { row('pSpk', 'run'); try { const sp = await speakers(); phrases.forEach((p, i) => { p.spk = sp[i]; }); row('pSpk', 'ok', (Math.max(...sp) + 1) + ' ' + M.chars); } catch (e) { row('pSpk', '', M.err + (e.message || e)); } }
     else if (phrases.length >= 2) row('pSpk', 'ok', M.cached);
     const tl = $('oTr').value, trL = c && c.trL;
-    if (doAsr && tl && tl !== LC[$('oLang').value] && phrases.some((p) => p.text)) { if (trL === tl && phrases.some((p) => p.tr)) row('pTr', 'ok', M.cached);
-      else { row('pTr', 'run'); try { const tx = await translate(phrases.map((p) => p.text || ''), tl, LC[$('oLang').value]); phrases.forEach((p, i) => { p.tr = tx[i]; }); row('pTr', 'ok', ''); } catch (e) { phrases.forEach((p) => { p.tr = ''; }); row('pTr', '', M.trErr); } } }
+    if (doAsr && tl && tl !== (LC[$('oLang').value] || asrLang) && phrases.some((p) => p.text)) { if (trL === tl && phrases.some((p) => p.tr)) row('pTr', 'ok', M.cached);
+      else { row('pTr', 'run'); try { const tx = await translate(phrases.map((p) => p.text || ''), tl, LC[$('oLang').value] || asrLang || undefined); phrases.forEach((p, i) => { p.tr = tx[i] && tx[i].trim().toLowerCase() !== (p.text || '').trim().toLowerCase() ? tx[i] : ''; });   /* «само» и язык совпал — перевод не нужен */ row('pTr', 'ok', ''); } catch (e) { phrases.forEach((p) => { p.tr = ''; }); row('pTr', '', M.trErr); } } }
     else phrases.forEach((p) => { p.tr = ''; });
     if (doSep || doAsr) dbPut(k, { bg: doSep ? fromBuf(bgBuf) : null, voc: vocBuf ? fromBuf(vocBuf) : null, ph: doAsr ? phrases.map(({ s, e, text, spk, tr }) => ({ s, e, text, spk, tr })) : null, trL: tl });
     chf = -1;
@@ -133,14 +133,19 @@ async function translate(texts, tl, sl) {   // перевод через инт�
     parts.forEach((x, k) => { out[i + k] = String(x || '').trim(); }); i = j; row('pTr', 'run', Math.round(i / texts.length * 100) + '%'); }
   return out;
 }
+let asrLang = null;   /* язык, который Whisper определил сам (код: ru, en…) */
+const ASR_MODEL = 'onnx-community/whisper-small';   /* 4 дек: base → small (русский: ошибок 52 % → 11 %, украинский 60 % → 25 %) */
 async function recognize() {   // Whisper по чистым голосам (если убраны) — точнее
-  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=2', { type: 'module' });
+  const a16 = await resample(vocBuf || mixBuf, 16000, 1), w = new Worker('asr.worker.js?v=4', { type: 'module' });
   const res = await new Promise((ok) => { w.onmessage = (e) => { const d = e.data;
     if (d.t === 'dl') { row('pDl', 'run', Math.round(d.p * 100) + '%'); $('pBar').style.width = (d.p * 100) + '%'; }
     else if (d.t === 'run') { if (!$('pDl').classList.contains('hide')) row('pDl', 'ok', ''); row('pAsr', 'run', '…'); $('pBar').style.width = '100%'; }
     else if (d.t === 'done' || d.t === 'err') ok(d); };
-    w.postMessage({ audio: a16.getChannelData(0), lang: $('oLang').value }); });
-  w.terminate(); if (res.t === 'err') throw new Error(res.msg);
+    w.postMessage({ audio: a16.getChannelData(0), lang: $('oLang').value === 'auto' ? null : $('oLang').value, model: ASR_MODEL }); });
+  w.terminate(); if (res.t === 'err') throw new Error(res.msg); asrLang = res.lang || null;
+  /* Whisper иногда «додумывает» в тишине и музыке: титры с YouTube и повторы одной фразы — убираем */
+  const JUNK = /субтитр|dimatorzok|продолжение следует|thanks? for watching|subscribe|подпис(ыв)?айтесь|amara\.org|untertitel|sous-titr|字幕|ご視聴/i;
+  res.segs = res.segs.filter((s, i, a) => !JUNK.test(s.text) && !(i && s.text === a[i - 1].text && s.s - a[i - 1].e < 1) && !/^[\s.,!?…♪-]*$/.test(s.text));
   // длинные куски (> 7 с) делим по паузам в голосе: дубль удобнее писать короткими фразами
   const out = [], v = vocBuf ? DSP.vad(vocBuf) : [];
   for (const s of res.segs) { const sub = v.filter((x) => x.e > s.s && x.s < s.e); if (s.e - s.s <= 7 || sub.length < 2) { out.push(s); continue; }

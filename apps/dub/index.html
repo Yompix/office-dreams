@@ -92,7 +92,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
       <div class="opt"><div class="t"><b data-t="oSep">Убрать оригинальные голоса</b><small data-t="oSepD">музыка и звуки останутся</small></div><input type="checkbox" class="sw" id="oSep" checked></div>
       <div class="opt"><div class="t"><b data-t="oAsr">Суфлёр — текст фраз</b><small data-t="oAsrD">нейросеть распознает, что говорят</small></div><input type="checkbox" class="sw" id="oAsr" checked></div>
       <div class="opt" id="langRow"><div class="t"><b data-t="oLang">Язык оригинала</b></div><select id="oLang">
-        <option value="english">English</option><option value="russian">Русский</option><option value="ukrainian">Українська</option><option value="japanese">日本語</option><option value="korean">한국어</option>
+        <option value="auto" data-t="auto">Определить само</option><option value="english">English</option><option value="russian">Русский</option><option value="ukrainian">Українська</option><option value="japanese">日本語</option><option value="korean">한국어</option>
         <option value="chinese">中文</option><option value="spanish">Español</option><option value="german">Deutsch</option><option value="french">Français</option><option value="polish">Polski</option><option value="portuguese">Português</option><option value="italian">Italiano</option><option value="turkish">Türkçe</option></select></div>
       <div class="opt" id="trRow"><div class="t"><b data-t="oTr">Перевод фраз</b><small data-t="oTrD">суфлёр на твоём языке · нужен интернет</small></div><select id="oTr">
         <option value="" data-t="trOff">Без перевода</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option>
@@ -106,7 +106,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
       <div class="row hide" id="pSpk"><i></i><span data-t="pSpk">Различаю персонажей по голосу</span><em></em></div>
       <div class="row hide" id="pTr"><i></i><span data-t="pTr">Перевожу</span><em></em></div>
       <div class="bar"><i id="pBar"></i></div>
-      <p class="muted" data-t="pHint">Не закрывай страницу и не выключай экран. Обычно 1–4 минуты на минуту видео.</p>
+      <p class="muted" data-t="pHint">Не закрывай страницу и не выключай экран. Обычно 3–8 минут на минуту видео.</p>
     </div>
   </section>
 
@@ -151,7 +151,7 @@ input.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 2
   <button class="btn ghost" id="bSetX" data-t="close" style="margin-top:12px">Закрыть</button>
 </div></div>
 <script src="audio.js?v=2"></script>
-<script src="i18n.js?v=4"></script>
-<script src="app.js?v=11"></script>
+<script src="i18n.js?v=5"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
