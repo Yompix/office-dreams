@@ -1,7 +1,7 @@
 // Обучение с диспетчером Верой: проходит все шаги как игрок (камера 03 → «Записать» → «Лифт» → пульт → журнал), снимает кадры.
 //   LANG2=ja node tools/story/tut_test.js ПАПКА   (LANG2 — язык игры, по умолчанию русский)
 // После каждого объяснения без действия Вера ждёт «Продолжить» (#tutGo) — тест жмёт его, как игрок, и проверяет, что субтитр не исчез до нажатия.
-const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { chromium } = require(process.env.PW || '/opt/node-tools/node_modules/playwright');
 (async () => {
   const out = process.argv[2] || '/tmp/tut'; require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -20,7 +20,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   await waitRing('#shLog'); await shot('3_lift13'); await p.click('#shLog'); await p.waitForSelector('.sh-grid button'); await shot('4_log');
   await p.click('.sh-grid button[data-k~="Лифт"]');   // «Лифт»
   await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('MIC слева вверху: столбики прыгают — звук'), null, { timeout: 180000 }); await p.waitForTimeout(800); await shot('5_mic');
-  await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('Открой «Пульт»'), null, { timeout: 180000 }); await p.click('#shPanel'); await p.waitForSelector('#pDoor'); await p.waitForTimeout(500); await shot('6_panel'); await p.click('#shX');
+  await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('Кнопка у камеры: свет, вход, лифт'), null, { timeout: 180000 }); await p.click('#shCtl'); await p.waitForTimeout(500); await shot('6_panel');
   await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('Открой «Журнал»'), null, { timeout: 180000 }); await p.click('#shBook'); await p.waitForSelector('.sh-tabs'); await p.waitForTimeout(500); await p.click('#shX');
   await p.waitForFunction(() => document.getElementById('tutCard').classList.contains('hide'), null, { timeout: 180000 }); await p.waitForTimeout(800); await shot('7_end');
   console.log('обучение пройдено:', await p.evaluate(() => localStorage.getItem('ns1_tutDone')), '| время идёт:', await p.evaluate(() => { const a = window.__ns.shf.M; return new Promise(r => setTimeout(() => r(window.__ns.shf.M > a), 3000)); }));

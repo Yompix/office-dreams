@@ -1,6 +1,6 @@
 // Проверка часов S5/S6: «держи Фрэнка» (успех и провал), «Лили» у входа (открыть — смерть), рация голосом Гаса.
 //   node tools/story/s56_test.js ПАПКА
-const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { chromium } = require(process.env.PW || '/opt/node-tools/node_modules/playwright');
 (async () => {
   const out = process.argv[2] || '/tmp/s56'; require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -23,7 +23,7 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright');
   // 3) «Лили» у входа, открыть вход — смерть
   await start('S5'); await p.evaluate(() => { window.__ns.shk.door = 1; }); await ev({ an: 'lilyDoor' }); await p.evaluate(() => window.__ns.shiftCam('01'));
   await p.waitForTimeout(2500); await p.screenshot({ path: out + '/lily.png' });
-  await p.evaluate(() => window.__ns.shiftPanel()); await p.waitForSelector('#pDoor'); await p.click('#pDoor');
+  await p.click('#shCtl');
   await p.waitForFunction(() => window.__ns.mode !== 'shift', null, { timeout: 30000 }).catch(() => {});
   console.log('открыл вход при ней →', JSON.stringify(await st()));
   // 4) рация голосом Гаса: ответить нельзя, выключить — дальше

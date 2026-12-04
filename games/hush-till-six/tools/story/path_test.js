@@ -110,7 +110,7 @@ const fs = require('fs');
       await p.evaluate(() => document.getElementById('hBtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));   // сразу, одним вызовом: на загруженной машине движение мыши опаздывало дольше, чем можно не держать
       for (let k = 0; k < 900 && (await p.evaluate(() => !!document.getElementById('hBtn'))); k++) await p.waitForTimeout(100); return; }
     if (seg === 'S5' && !done.has('over_door') && await p.evaluate(() => window.__ns.shf.act.some(a => a.id === 'lilyDoor'))) { done.add('over_door'); log('S5: открыл вход, пока она у двери');
-      await p.evaluate(() => { window.__ns.shiftPanel(); document.getElementById('pDoor').click(); }); await p.waitForTimeout(800); return; }
+      await p.evaluate(() => { window.__ns.shiftCam('01'); document.getElementById('shCtl').click(); }); await p.waitForTimeout(800); return; }
     await p.waitForTimeout(400);
   }
   const PICK = { intro: 1, glass_write: 0 };

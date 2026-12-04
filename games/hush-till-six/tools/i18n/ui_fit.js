@@ -39,7 +39,7 @@ const SCAN = sel => {   // в странице: что не влезает вн�
     await step('смена', '#mg', async () => { await p.evaluate(() => window.__ns.startScene('sh_S1')); await p.waitForSelector('#shLog', { timeout: 60000 }); await p.waitForTimeout(1500); });
     await step('записать', '#mg', async () => { await p.click('#shLog'); await p.waitForSelector('.sh-grid button'); });
     await p.evaluate(() => { const x = document.getElementById('shX') || document.querySelector('#shPop .sx'); if (x) x.click(); }).catch(() => {}); await p.waitForTimeout(400);
-    for (const [nm, id] of [['пульт', '#shPanel'], ['журнал', '#shBook'], ['помощь', '#shHelp']]) {
+    for (const [nm, id] of [['кнопка камеры', '#shCtl'], ['журнал', '#shBook'], ['помощь', '#shHelp']]) {
       await step(nm, '#mg', () => p.click(id));
       await p.evaluate(() => { const x = document.getElementById('shX') || document.querySelector('#shPop .sx'); if (x) x.click(); }).catch(() => {}); await p.waitForTimeout(400);
     }

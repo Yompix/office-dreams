@@ -92,8 +92,8 @@ const fs = require('fs');
   ok(await p.evaluate(() => window.__ns.flags.fake === 2) && await waitFor(() => { const s = document.getElementById('sms'); return s && !s.classList.contains('hide') && s.querySelector('p').textContent.length < 12; }, null, 15000), 'отказал: fake = 2, в ответ — только имя');
   await snap('fake_name');
   // сообщение ждёт, пока открыт пульт, и не отвечает само
-  await hour('S3', {}); await p.evaluate(() => window.__ns.shiftPanel()); await msgNow('e.msg && e.msg.ch === "sms"'); await p.waitForTimeout(3500);
-  ok(await p.evaluate(() => !!document.getElementById('pDoor') && !document.querySelector('.sh-msg')), 'пульт открыт — сообщение ждёт');
+  await hour('S3', {}); await p.evaluate(() => window.__ns.shiftBook()); await msgNow('e.msg && e.msg.ch === "sms"'); await p.waitForTimeout(3500);
+  ok(await p.evaluate(() => !!document.querySelector('.sh-tabs') && !document.querySelector('.sh-msg')), 'журнал открыт — сообщение ждёт');
   await p.evaluate(() => document.getElementById('shX').click());
   ok(await waitFor(() => !!document.querySelector('#shPop:not(.hide) .sh-msg'), null, 8000), 'пульт закрыт — сообщение открылось');
   await p.evaluate(() => document.getElementById('shX').click());
