@@ -78,6 +78,7 @@ function linkTg(ctx, accId, tg) {
 
 function hideReview(ctx, acc, pid, hidden) {
   ensure(ctx);
+  ctx.cache.siteScores = null;
   return ctx.db.run('UPDATE site_reviews SET hidden=? WHERE acc=? AND pid=?', hidden ? 1 : 0, acc, pid).changes > 0;
 }
 
@@ -128,6 +129,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     const old = ctx.db.get('SELECT hidden FROM site_reviews WHERE acc=? AND pid=?', a.id, pid);
     ctx.db.run('INSERT INTO site_reviews(acc,pid,up,text,lang,ts,hidden) VALUES(?,?,?,?,?,?,?) ON CONFLICT(acc,pid) DO UPDATE SET up=excluded.up, text=excluded.text, lang=excluded.lang, ts=excluded.ts',
       a.id, pid, j.up ? 1 : 0, text, lang, now, old ? old.hidden : 0);
+    ctx.cache.siteScores = null;
     if (text) {   // владельцу — чтобы видеть, что пишут, и скрыть плохое
       const e = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
       const msg = `💬 <b>Отзыв на сайте</b> · ${e(pid)} · ${j.up ? '👍' : '👎'}\n<b>${e(a.nick || 'Игрок')}</b>: ${e(text)}\n\nСкрыть: <code>/revhide ${a.id} ${pid}</code>`;
