@@ -104,5 +104,14 @@
     "button": "🛡 Try YURK free",
     "url": "https://t.me/yurkvpn_bot",
     "photo": "posts/2026-11-15-yg-yurk-vpn.jpg"
+  },
+  {
+    "id": "2026-12-05-yg-yomp-store",
+    "at": "2026-12-05T17:00:00Z",
+    "channel": "@yompixgames",
+    "text": "<b>🕹 Meet YOMP — a store where anyone can sell their games</b>\n\nMade a game, a mod or a small app? Now you can put it in front of players and earn from it.\n\n🆓 Publishing is free\n💰 Set your own price in Telegram Stars — you keep <b>80%</b> of every sale, plus all tips\n⚡ An auto-check looks at your page; if all is clean, it goes live in seconds\n🧩 Games, apps and mods (Minecraft and more)\n📊 Your own page with screenshots, trailer, reviews and stats\n💸 Withdraw from 500 Stars on request\n\n<b>How to start:</b>\n1. Open YOMP → <b>Creators</b>\n2. Sign in with Telegram and create a developer profile\n3. Add your game: cover, screenshots, links — done\n\nJust want to play? You don't need anything — open the store, play, download or buy.\n\nYOMP is made by Yompix, the studio behind Hush Till Six.",
+    "button": "🛠 Publish your game",
+    "url": "https://yompix.github.io/studio/#publish",
+    "photo": "posts/2026-12-05-yg-yomp-store.jpg"
   }
 ]
