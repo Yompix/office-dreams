@@ -17,7 +17,9 @@ function ensure(ctx) {
   db.exec(`CREATE TABLE IF NOT EXISTS site_accounts (id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, data TEXT, nick TEXT, xp INTEGER DEFAULT 0, tg INTEGER, created INTEGER, updated INTEGER, ip TEXT);
     CREATE INDEX IF NOT EXISTS site_accounts_tg ON site_accounts(tg);
     CREATE TABLE IF NOT EXISTS site_reviews (acc TEXT, pid TEXT, up INTEGER, text TEXT, lang TEXT, ts INTEGER, hidden INTEGER DEFAULT 0, PRIMARY KEY(acc, pid));
-    CREATE INDEX IF NOT EXISTS site_reviews_p ON site_reviews(pid, ts DESC);`);
+    CREATE INDEX IF NOT EXISTS site_reviews_p ON site_reviews(pid, ts DESC);
+    CREATE TABLE IF NOT EXISTS site_items (tg INTEGER, item TEXT, price INTEGER, acc TEXT, ts INTEGER, PRIMARY KEY(tg, item));`);
+  if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'equip')) db.exec('ALTER TABLE site_accounts ADD COLUMN equip TEXT');
   ctx.siteReady = true;
 }
 
@@ -58,14 +60,35 @@ function auth(ctx, req) {
 }
 
 const supStars = (ctx, tg) => (tg ? (ctx.db.get('SELECT COALESCE(SUM(stars),0) AS s FROM game_sponsors WHERE uid=?', tg) || { s: 0 }).s : 0);
-const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, sup: supStars(ctx, r.tg), tg: !!r.tg });
+
+/* 6 дек (владелец: «раз это Steam — надо пополнять»): кошелёк. Баланс = звёзды, оплаченные этим Telegram (game_sponsors),
+   минус потраченное на предметы профиля (site_items). Предметы — за Telegram, поэтому видны на всех его аккаунтах сайта.
+   Цены и список — только здесь (клиенту не верим). Деньгами не возвращаются (так и написано на сайте). */
+const SHOP = {
+  f_neon: { slot: 'frame', price: 50 }, f_fire: { slot: 'frame', price: 100 }, f_ice: { slot: 'frame', price: 100 }, f_rainbow: { slot: 'frame', price: 150 },
+  b_city: { slot: 'bg', price: 75 }, b_stars: { slot: 'bg', price: 75 }, b_matrix: { slot: 'bg', price: 75 },
+  c_pink: { slot: 'color', price: 30 }, c_cyan: { slot: 'color', price: 30 }, c_lime: { slot: 'color', price: 30 },
+};
+const spent = (ctx, tg) => (tg ? ctx.db.get('SELECT COALESCE(SUM(price),0) AS s FROM site_items WHERE tg=?', tg).s : 0);
+const owned = (ctx, tg) => (tg ? ctx.db.all('SELECT item FROM site_items WHERE tg=? ORDER BY ts', tg).map((r) => r.item) : []);
+function equipOf(ctx, r) {   // надето — только то, чем Telegram аккаунта действительно владеет
+  let e = {}; try { e = JSON.parse(r.equip || '{}') || {}; } catch {}
+  const own = new Set(owned(ctx, r.tg)), out = {};
+  for (const k of ['frame', 'bg', 'color']) if (typeof e[k] === 'string' && SHOP[e[k]] && SHOP[e[k]].slot === k && own.has(e[k])) out[k] = e[k];
+  return out;
+}
+function wallet(ctx, r) {
+  const sup = supStars(ctx, r.tg);
+  return { sup, tg: !!r.tg, bal: Math.max(0, sup - spent(ctx, r.tg)), items: owned(ctx, r.tg), equip: equipOf(ctx, r) };
+}
+const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, ...wallet(ctx, r) });
 
 function reviews(ctx, pid, acc) {
-  const rows = ctx.db.all('SELECT r.acc, r.up, r.text, r.ts, r.lang, a.nick, a.tg FROM site_reviews r JOIN site_accounts a ON a.id=r.acc WHERE r.pid=? AND r.hidden=0 ORDER BY r.ts DESC LIMIT 200', pid);
+  const rows = ctx.db.all('SELECT r.acc, r.up, r.text, r.ts, r.lang, a.nick, a.tg, a.equip FROM site_reviews r JOIN site_accounts a ON a.id=r.acc WHERE r.pid=? AND r.hidden=0 ORDER BY r.ts DESC LIMIT 200', pid);
   const up = rows.filter((r) => r.up).length;
   const mine = acc ? ctx.db.get('SELECT up, text, ts FROM site_reviews WHERE acc=? AND pid=?', acc, pid) : null;
   return { ok: true, up, down: rows.length - up,
-    list: rows.slice(0, 40).map((r) => ({ nick: r.nick || '', seed: r.acc.slice(0, 6), up: !!r.up, text: r.text || '', ts: r.ts, lang: r.lang || '', sup: supStars(ctx, r.tg) > 0, me: r.acc === acc })),
+    list: rows.slice(0, 40).map((r) => ({ nick: r.nick || '', seed: r.acc.slice(0, 6), up: !!r.up, text: r.text || '', ts: r.ts, lang: r.lang || '', sup: supStars(ctx, r.tg) > 0, eq: equipOf(ctx, r), me: r.acc === acc })),
     mine: mine ? { up: !!mine.up, text: mine.text || '' } : null };
 }
 
@@ -108,9 +131,40 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       if (!j) return send(400, { ok: false, err: 'bad' });
       const d = cleanData(j.data);
       ctx.db.run('UPDATE site_accounts SET data=?, nick=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.nick, d.xp, now, a.id);
-      return send(200, { ok: true, sup: supStars(ctx, a.tg), tg: !!a.tg });
+      return send(200, { ok: true, ...wallet(ctx, a) });
     }
     return send(405, { ok: false });
+  }
+  if (p === '/api/site/shop' && req.method === 'GET') return send(200, { ok: true, shop: SHOP });
+  if ((p === '/api/site/buy' || p === '/api/site/equip') && req.method === 'POST') {
+    const a = auth(ctx, req);
+    if (!a) return send(401, { ok: false, err: 'auth' });
+    if (!rl(ctx, 'shop:' + a.id, 60, 3600e3)) return send(429, { ok: false, err: 'slow' });
+    const j = await body(1024);
+    const item = j && j.item;
+    if (p === '/api/site/buy') {
+      const it = typeof item === 'string' && Object.prototype.hasOwnProperty.call(SHOP, item) ? SHOP[item] : null;
+      if (!it) return send(400, { ok: false, err: 'bad' });
+      if (!a.tg) return send(200, { ok: false, err: 'link' });
+      let err = null;
+      ctx.db.tx(() => {   // проверка баланса и покупка — одним шагом (две вкладки не потратят дважды)
+        if (ctx.db.get('SELECT 1 AS x FROM site_items WHERE tg=? AND item=?', a.tg, item)) { err = 'have'; return; }
+        if (supStars(ctx, a.tg) - spent(ctx, a.tg) < it.price) { err = 'money'; return; }
+        ctx.db.run('INSERT INTO site_items(tg,item,price,acc,ts) VALUES(?,?,?,?,?)', a.tg, item, it.price, a.id, now);
+        let e = {}; try { e = JSON.parse(a.equip || '{}') || {}; } catch {}
+        e[it.slot] = item;   // купил — сразу надето
+        ctx.db.run('UPDATE site_accounts SET equip=? WHERE id=?', JSON.stringify(e), a.id);
+      });
+      const r = ctx.db.get('SELECT * FROM site_accounts WHERE id=?', a.id);
+      return send(200, { ok: !err || err === 'have', err, ...wallet(ctx, r) });   // «нет денег» — обычный ответ, не ошибка
+    }
+    const slot = j && j.slot;
+    if (!['frame', 'bg', 'color'].includes(slot)) return send(400, { ok: false, err: 'bad' });
+    if (item != null && !(typeof item === 'string' && SHOP[item] && SHOP[item].slot === slot && owned(ctx, a.tg).includes(item))) return send(400, { ok: false, err: 'own' });
+    let e = {}; try { e = JSON.parse(a.equip || '{}') || {}; } catch {}
+    if (item == null) delete e[slot]; else e[slot] = item;
+    ctx.db.run('UPDATE site_accounts SET equip=? WHERE id=?', JSON.stringify(e), a.id);
+    return send(200, { ok: true, ...wallet(ctx, { ...a, equip: JSON.stringify(e) }) });
   }
   if (p === '/api/site/reviews' && req.method === 'GET') {
     const pid = String(url.searchParams.get('pid') || '');
@@ -151,4 +205,4 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   return send(404, { ok: false });
 }
 
-module.exports = { handle, linkTg, hideReview, cleanData, ensure };
+module.exports = { handle, linkTg, hideReview, cleanData, ensure, SHOP, balance: (ctx, tg) => { ensure(ctx); return Math.max(0, supStars(ctx, tg) - spent(ctx, tg)); } };

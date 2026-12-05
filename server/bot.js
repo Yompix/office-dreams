@@ -189,7 +189,12 @@ async function handleMessage(ctx, m) {
     // 6 дек: с сайта студии из профиля — Telegram привязывается к аккаунту сайта, звёзды дают ему рамку и значок «Спонсор»
     require('./site.js').linkTg(ctx, arg.slice(6), from.id);
     const mk = await Sp.invoiceMarkup(ctx, from.id);
-    return send(ctx, m.chat.id, '🖤 <b>YOMPIX GAMES</b>\n\nСпасибо, что хочешь поддержать студию! Выбери сумму в звёздах Telegram ⭐\n\nПосле оплаты на сайте у твоего профиля появятся золотая рамка и значок «Спонсор», а имя — на стене спонсоров на сайте и в титрах Hush Till Six. Имя для титров: /sponsor Имя', mk);
+    const lc = String(from.language_code || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
+    return send(ctx, m.chat.id, [
+      '🖤 <b>YOMPIX GAMES</b>\n\nПополнение кошелька на сайте студии. Выбери сумму в звёздах Telegram ⭐\n\n💳 Звёзды появятся на балансе профиля на сайте (обнови страницу) — на них можно взять рамки, фоны и цвет ника. Деньгами они не возвращаются.\n🤝 Это ещё и поддержка студии: золотая рамка, значок «Спонсор», имя на стене спонсоров сайта и в титрах Hush Till Six (в браузере).\n\n✏️ Имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -',
+      '🖤 <b>YOMPIX GAMES</b>\n\nПоповнення гаманця на сайті студії. Обери суму в зірках Telegram ⭐\n\n💳 Зірки з\'являться на балансі профілю на сайті (онови сторінку) — за них можна взяти рамки, фони й колір ніка. Грошима вони не повертаються.\n🤝 Це ще й підтримка студії: золота рамка, значок «Спонсор», ім\'я на стіні спонсорів сайту й у титрах Hush Till Six (у браузері).\n\n✏️ Ім\'я: /sponsor Ім\'я\n🙈 Сховати себе: /sponsor -',
+      '🖤 <b>YOMPIX GAMES</b>\n\nTop up your wallet on the studio site. Pick an amount in Telegram Stars ⭐\n\n💳 The stars land on your profile balance on the site (refresh the page) — spend them on frames, backgrounds and nick colours. They are not refunded as money.\n🤝 It also supports the studio: a gold frame, the «Sponsor» badge, your name on the site\'s sponsor wall and in the Hush Till Six credits (browser version).\n\n✏️ Name: /sponsor Name\n🙈 Hide yourself: /sponsor -',
+    ][L], mk);
   }
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
@@ -278,7 +283,11 @@ async function handlePayment(ctx, m) {
     const n = Number(parts[2]);
     if (!uid || uid !== m.from.id || sp.currency !== 'XTR' || sp.total_amount !== n) return;
     const r = Sp.record(ctx, m.from, sp.telegram_payment_charge_id, n, ctx.now());
-    if (!r.dup) await send(ctx, m.chat.id, `❤️ Спасибо за ${n} ⭐! Ты теперь спонсор <b>HUSH TILL SIX</b> 🤝\n\n🎬 Твоё имя «${esc(r.name)}» появится в игре — в списке «Спонсоры игры» на экране концовки и на сайте игр (обновляется за минуту).\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -`);
+    // 6 дек: если Telegram привязан к профилю сайта студии — сказать новый баланс кошелька
+    const Site = require('./site.js'); Site.ensure(ctx);
+    const linked = ctx.db.get('SELECT 1 AS x FROM site_accounts WHERE tg=? LIMIT 1', m.from.id);
+    const wal = linked ? `\n\n💳 Кошелёк на сайте студии: <b>${Site.balance(ctx, m.from.id)} ⭐</b> — обнови страницу. https://yompix.github.io/studio/#library` : '';
+    if (!r.dup) await send(ctx, m.chat.id, `❤️ Спасибо за ${n} ⭐! Ты теперь спонсор <b>HUSH TILL SIX</b> 🤝\n\n🎬 Твоё имя «${esc(r.name)}» появится в игре — в списке «Спонсоры игры» на экране концовки и на сайте игр (обновляется за минуту).\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -${wal}`);
     return;
   }
   if (sku === 'donate') {
