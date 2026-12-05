@@ -350,6 +350,34 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'z@z.com', pass: 'password9' })).json.err, 'send', 'mail service down — clear error');
     ctx.siteMailSend = null; ctx.siteRL = null;
   });
+  await test('Google sign-in: checked token, same Google → same profile, joins the e-mail account, device profile keeps progress', async () => {
+    ctx.siteRL = null;
+    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.google, '', 'no client id — no button');
+    assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'x.y.z' })).json.err, 'off');
+    ctx.cfg.googleClientId = '123-abc.apps.googleusercontent.com';
+    const tok = { 'tok.good.1': { aud: ctx.cfg.googleClientId, iss: 'https://accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), sub: '1000001', email: 'tim@mail.ru', email_verified: 'true' },
+      'tok.other.aud': { aud: 'evil.apps.googleusercontent.com', iss: 'accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), sub: '1000002', email: 'x@gmail.com', email_verified: true },
+      'tok.old.1': { aud: ctx.cfg.googleClientId, iss: 'accounts.google.com', exp: '1000', sub: '1000003' },
+      'tok.new.1': { aud: ctx.cfg.googleClientId, iss: 'accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), sub: '1000004', email: 'fresh@gmail.com', email_verified: true },
+      'tok.dev.1': { aud: ctx.cfg.googleClientId, iss: 'accounts.google.com', exp: String(Math.floor(Date.now() / 1000) + 600), sub: '1000005', email: 'dev@gmail.com', email_verified: true } };
+    ctx.siteGoogleCheck = async (c) => tok[c] || null;
+    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.google, ctx.cfg.googleClientId);
+    assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.other.aud' })).json.err, 'google', 'a token for another site is refused');
+    assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.old.1' })).json.err, 'google', 'an expired token is refused');
+    assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'fake.fake.fake' })).json.err, 'google');
+    let r = (await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.good.1' })).json;
+    assert.equal(r.ok, true); assert.equal(r.id, A.id, 'Google with the same verified e-mail opens the e-mail account');
+    assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.good.1' })).json.id, A.id, 'again — the same profile');
+    assert.match((await httpJson(base, 'GET', '/api/site/me', undefined, { authorization: 'Bearer ' + r.id + '.' + r.key })).json.google, /^t\*\*\*@mail\.ru$/);
+    r = (await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.new.1', data: { nick: 'Fresh', xp: 5 } })).json;
+    assert.notEqual(r.id, A.id); assert.equal(r.data.nick, 'Fresh', 'a new person gets a new profile');
+    const dev = (await httpJson(base, 'POST', '/api/site/acc', { data: { nick: 'Девайс', xp: 70 } })).json;
+    r = (await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.dev.1' }, { authorization: 'Bearer ' + dev.id + '.' + dev.key })).json;
+    assert.equal(r.id, dev.id, 'progress on this device stays: Google is added to it');
+    ctx.siteGoogleCheck = async () => { throw new Error('down'); };
+    assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.good.1' })).json.err, 'send');
+    ctx.siteGoogleCheck = null; ctx.cfg.googleClientId = ''; ctx.siteRL = null;
+  });
   await test('account creation is rate-limited per address', async () => {
     let st = 200;
     for (let i = 0; i < 10 && st === 200; i++) st = (await httpJson(base, 'POST', '/api/site/acc', {})).status;

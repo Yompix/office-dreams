@@ -24,7 +24,9 @@ function ensure(ctx) {
     CREATE TABLE IF NOT EXISTS site_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, tg INTEGER, delta INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT, acc TEXT, ts INTEGER, state TEXT);
     CREATE INDEX IF NOT EXISTS site_ledger_tg ON site_ledger(tg);
     CREATE TABLE IF NOT EXISTS site_mail (email TEXT PRIMARY KEY, acc TEXT NOT NULL, ph TEXT NOT NULL, ts INTEGER);
-    CREATE INDEX IF NOT EXISTS site_mail_acc ON site_mail(acc);`);
+    CREATE INDEX IF NOT EXISTS site_mail_acc ON site_mail(acc);
+    CREATE TABLE IF NOT EXISTS site_google (sub TEXT PRIMARY KEY, acc TEXT NOT NULL, email TEXT, ts INTEGER);
+    CREATE INDEX IF NOT EXISTS site_google_acc ON site_google(acc);`);
   if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'equip')) db.exec('ALTER TABLE site_accounts ADD COLUMN equip TEXT');
   ctx.siteReady = true;
 }
@@ -114,7 +116,18 @@ function wallet(ctx, r) {
   return { sup, tg: !!r.tg, bal: balanceOf(ctx, r.tg), items: owned(ctx, r.tg), equip: equipOf(ctx, r) };
 }
 const mailOf = (ctx, acc) => { const m = ctx.db.get('SELECT email FROM site_mail WHERE acc=?', acc); return m ? m.email.replace(/^(.)[^@]*(@.*)$/, '$1***$2') : ''; };
-const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, mail: mailOf(ctx, r.id), ...wallet(ctx, r) });
+const googleOf = (ctx, acc) => { const g = ctx.db.get('SELECT email FROM site_google WHERE acc=?', acc); return g ? String(g.email || 'Google').replace(/^(.)[^@]*(@.*)$/, '$1***$2') : ''; };
+const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, mail: mailOf(ctx, r.id), google: googleOf(ctx, r.id), ...wallet(ctx, r) });
+/* 5 дек (владелец: «верификация через почту или Google-сервисы, а не код переноса»): «Войти через Google».
+   Сайт получает от Google ID-токен (Google Identity Services), сервер проверяет его у Google (tokeninfo):
+   aud = наш GOOGLE_CLIENT_ID, издатель Google, не просрочен, почта подтверждена. Профиль: тот же Google → тот же аккаунт;
+   устройство уже с профилем → Google привязывается к нему; есть аккаунт с такой же почтой (вход по почте) → он. */
+async function googleCheck(ctx, cred) {
+  if (ctx.siteGoogleCheck) return ctx.siteGoogleCheck(cred);
+  const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred), { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) return null;
+  return r.json();
+}
 
 /* 5 дек (владелец: «не все захотят заходить через Telegram — сайт малоизвестный; почту вписали, пароль придумали»):
    вход по почте и паролю. Регистрация и смена пароля — только после кода из письма (6 цифр, 15 минут, 5 попыток).
@@ -224,7 +237,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       if (!j) return send(400, { ok: false, err: 'bad' });
       const d = cleanData(j.data);
       ctx.db.run('UPDATE site_accounts SET data=?, nick=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.nick, d.xp, now, a.id);
-      return send(200, { ok: true, mail: mailOf(ctx, a.id), ...wallet(ctx, a) });
+      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a) });
     }
     return send(405, { ok: false });
   }
@@ -257,7 +270,32 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     }
     return send(405, { ok: false });
   }
-  if (p === '/api/site/mail' && req.method === 'GET') return send(200, { ok: true, on: mailOn(ctx) });
+  if (p === '/api/site/mail' && req.method === 'GET') return send(200, { ok: true, on: mailOn(ctx), google: (ctx.cfg.googleClientId || '') });
+  if (p === '/api/site/google' && req.method === 'POST') {
+    const cid = ctx.cfg.googleClientId;
+    if (!cid) return send(200, { ok: false, err: 'off' });
+    if (!rl(ctx, 'gg:' + ip, 30, 3600e3)) return send(429, { ok: false, err: 'slow' });
+    const j = (await body(8192)) || {};
+    const cred = typeof j.credential === 'string' && j.credential.length < 4096 && /^[A-Za-z0-9_\-.]+$/.test(j.credential) ? j.credential : '';
+    if (!cred) return send(400, { ok: false, err: 'bad' });
+    let c = null; try { c = await googleCheck(ctx, cred); } catch (e) { console.error('[site] google', e.message); return send(200, { ok: false, err: 'send' }); }
+    const ok = c && c.aud === cid && ['accounts.google.com', 'https://accounts.google.com'].includes(c.iss) && +c.exp * 1000 > now && /^\d{5,30}$/.test(String(c.sub || ''));
+    if (!ok) return send(200, { ok: false, err: 'google' });
+    const sub = String(c.sub), email = c.email_verified === true || c.email_verified === 'true' ? normMail(c.email) : '';
+    let acc = (ctx.db.get('SELECT acc FROM site_google WHERE sub=?', sub) || {}).acc;
+    if (!acc) {
+      const a = req.headers.authorization ? auth(ctx, req) : null;
+      if (a && !ctx.db.get('SELECT 1 AS x FROM site_google WHERE acc=?', a.id)) acc = a.id;
+      else if (email && ctx.db.get('SELECT acc FROM site_mail WHERE email=?', email)) acc = ctx.db.get('SELECT acc FROM site_mail WHERE email=?', email).acc;
+      else {
+        acc = crypto.randomBytes(9).toString('base64url'); const d = cleanData(j.data);
+        ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(d), d.nick, d.xp, now, now, 'google');
+      }
+      ctx.db.run('INSERT OR IGNORE INTO site_google(sub,acc,email,ts) VALUES(?,?,?,?)', sub, acc, email, now);
+    }
+    const k = newKey(ctx, acc, 'google'), r = ctx.db.get('SELECT * FROM site_accounts WHERE id=?', acc);
+    return send(200, { ok: true, id: k.id, key: k.key, how: 'google', data: r && r.data ? JSON.parse(r.data) : null });
+  }
   let mm = /^\/api\/site\/mail\/(reg|code|login|reset)$/.exec(p);
   if (mm && req.method === 'POST') {
     if (!mailOn(ctx)) return send(200, { ok: false, err: 'off' });

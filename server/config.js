@@ -113,6 +113,8 @@ function build(env) {
     },
     // 5 дек: письма с кодом для входа на сайт студии по почте (Brevo, HTTPS API; без ключа вход по почте на сайте скрыт)
     mail: { key: str('BREVO_KEY'), from: str('MAIL_FROM'), name: str('MAIL_NAME', 'Yompix Games') },
+    // 5 дек: «Войти через Google» на сайте студии — ID клиента OAuth (публичный, не секрет); пусто — кнопки нет
+    googleClientId: str('GOOGLE_CLIENT_ID'),
     minGameMs: 2000,
     limits: { syncPerMin: 40, authPerMinIp: 20, apiPerMin: 90 },
   };
