@@ -18,7 +18,11 @@ function ensure(ctx) {
     CREATE INDEX IF NOT EXISTS site_accounts_tg ON site_accounts(tg);
     CREATE TABLE IF NOT EXISTS site_reviews (acc TEXT, pid TEXT, up INTEGER, text TEXT, lang TEXT, ts INTEGER, hidden INTEGER DEFAULT 0, PRIMARY KEY(acc, pid));
     CREATE INDEX IF NOT EXISTS site_reviews_p ON site_reviews(pid, ts DESC);
-    CREATE TABLE IF NOT EXISTS site_items (tg INTEGER, item TEXT, price INTEGER, acc TEXT, ts INTEGER, PRIMARY KEY(tg, item));`);
+    CREATE TABLE IF NOT EXISTS site_items (tg INTEGER, item TEXT, price INTEGER, acc TEXT, ts INTEGER, PRIMARY KEY(tg, item));
+    CREATE TABLE IF NOT EXISTS site_keys (hash TEXT PRIMARY KEY, acc TEXT NOT NULL, ts INTEGER, how TEXT);
+    CREATE INDEX IF NOT EXISTS site_keys_acc ON site_keys(acc);
+    CREATE TABLE IF NOT EXISTS site_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, tg INTEGER, delta INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT, acc TEXT, ts INTEGER, state TEXT);
+    CREATE INDEX IF NOT EXISTS site_ledger_tg ON site_ledger(tg);`);
   if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'equip')) db.exec('ALTER TABLE site_accounts ADD COLUMN equip TEXT');
   ctx.siteReady = true;
 }
@@ -56,7 +60,15 @@ function auth(ctx, req) {
   const r = ctx.db.get('SELECT * FROM site_accounts WHERE id=?', m[1]);
   if (!r) return null;
   const a = Buffer.from(r.key_hash), b = Buffer.from(hash(m[2]));
-  return a.length === b.length && crypto.timingSafeEqual(a, b) ? r : null;
+  if (a.length === b.length && crypto.timingSafeEqual(a, b)) return r;
+  // 5 дек: вход через Telegram или QR даёт устройству свой ключ (site_keys); ключ — случайные 32 байта, поиск по хэшу
+  return ctx.db.get('SELECT 1 AS x FROM site_keys WHERE hash=? AND acc=?', hash(m[2]), r.id) ? r : null;
+}
+// новый ключ для устройства, которое вошло в аккаунт (Telegram / QR с телефона)
+function newKey(ctx, acc, how) {
+  const key = crypto.randomBytes(24).toString('base64url');
+  ctx.db.run('INSERT INTO site_keys(hash,acc,ts,how) VALUES(?,?,?,?)', hash(key), acc, Date.now(), how);
+  return { id: acc, key };
 }
 
 const supStars = (ctx, tg) => (tg ? (ctx.db.get('SELECT COALESCE(SUM(stars),0) AS s FROM game_sponsors WHERE uid=?', tg) || { s: 0 }).s : 0);
@@ -64,22 +76,40 @@ const supStars = (ctx, tg) => (tg ? (ctx.db.get('SELECT COALESCE(SUM(stars),0) A
 /* 6 дек (владелец: «раз это Steam — надо пополнять»): кошелёк. Баланс = звёзды, оплаченные этим Telegram (game_sponsors),
    минус потраченное на предметы профиля (site_items). Предметы — за Telegram, поэтому видны на всех его аккаунтах сайта.
    Цены и список — только здесь (клиенту не верим). Деньгами не возвращаются (так и написано на сайте). */
+/* 5 дек (владелец: «предметы какие-то простые, побольше интересного»): шесть мест — рамка, фон, цвет ника, эффект ника,
+   титул под ником, питомец рядом с ником; редкость (c обычный, r редкий, e эпический, l легендарный) и сезонные — продаются
+   только до until (купленное остаётся навсегда). Копия для показа — SHOP в studio/app.js. */
+const SLOTS = ['frame', 'bg', 'color', 'fx', 'title', 'pet'];
+const WINTER = '2027-01-15';
+const it = (slot, price, r, until) => (until ? { slot, price, r, until } : { slot, price, r });
 const SHOP = {
-  f_neon: { slot: 'frame', price: 50 }, f_fire: { slot: 'frame', price: 100 }, f_ice: { slot: 'frame', price: 100 }, f_rainbow: { slot: 'frame', price: 150 },
-  b_city: { slot: 'bg', price: 75 }, b_stars: { slot: 'bg', price: 75 }, b_matrix: { slot: 'bg', price: 75 },
-  c_pink: { slot: 'color', price: 30 }, c_cyan: { slot: 'color', price: 30 }, c_lime: { slot: 'color', price: 30 },
+  f_neon: it('frame', 50, 'c'), f_fire: it('frame', 100, 'r'), f_ice: it('frame', 100, 'r'), f_rainbow: it('frame', 150, 'e'),
+  f_gold: it('frame', 250, 'e'), f_glitch: it('frame', 200, 'e'), f_void: it('frame', 400, 'l'), f_snow: it('frame', 120, 'r', WINTER),
+  b_city: it('bg', 75, 'c'), b_stars: it('bg', 75, 'c'), b_matrix: it('bg', 75, 'c'), b_aurora: it('bg', 150, 'r'),
+  b_lava: it('bg', 150, 'r'), b_synth: it('bg', 200, 'e'), b_void: it('bg', 400, 'l'), b_snow: it('bg', 120, 'r', WINTER),
+  c_pink: it('color', 30, 'c'), c_cyan: it('color', 30, 'c'), c_lime: it('color', 30, 'c'), c_violet: it('color', 30, 'c'), c_gold: it('color', 60, 'r'),
+  x_glow: it('fx', 80, 'r'), x_rainbow: it('fx', 200, 'e'), x_glitch: it('fx', 250, 'e'), x_fire: it('fx', 300, 'l'),
+  t_night: it('title', 60, 'c'), t_indie: it('title', 60, 'c'), t_hunter: it('title', 100, 'r'), t_legend: it('title', 500, 'l'), t_frost: it('title', 100, 'r', WINTER),
+  p_cat: it('pet', 120, 'r'), p_ghost: it('pet', 120, 'r'), p_bat: it('pet', 120, 'r'), p_skull: it('pet', 200, 'e'), p_dragon: it('pet', 500, 'l'), p_tree: it('pet', 150, 'r', WINTER),
 };
+const onSale = (x, now) => !x.until || now < Date.parse(x.until + 'T23:59:59Z');
 const spent = (ctx, tg) => (tg ? ctx.db.get('SELECT COALESCE(SUM(price),0) AS s FROM site_items WHERE tg=?', tg).s : 0);
+// 5 дек: покупки игр авторов, чаевые, продвижение (минус), доля автора с продаж (плюс), вывод — журнал site_ledger
+const ledger = (ctx, tg) => (tg ? ctx.db.get('SELECT COALESCE(SUM(delta),0) AS s FROM site_ledger WHERE tg=?', tg).s : 0);
+const balanceOf = (ctx, tg) => Math.max(0, supStars(ctx, tg) - spent(ctx, tg) + ledger(ctx, tg));
+function addLedger(ctx, tg, delta, kind, ref, acc, state) {
+  return ctx.db.run('INSERT INTO site_ledger(tg,delta,kind,ref,acc,ts,state) VALUES(?,?,?,?,?,?,?)', tg || null, delta, kind, ref || null, acc || null, Date.now(), state || null).lastInsertRowid;
+}
 const owned = (ctx, tg) => (tg ? ctx.db.all('SELECT item FROM site_items WHERE tg=? ORDER BY ts', tg).map((r) => r.item) : []);
 function equipOf(ctx, r) {   // надето — только то, чем Telegram аккаунта действительно владеет
   let e = {}; try { e = JSON.parse(r.equip || '{}') || {}; } catch {}
   const own = new Set(owned(ctx, r.tg)), out = {};
-  for (const k of ['frame', 'bg', 'color']) if (typeof e[k] === 'string' && SHOP[e[k]] && SHOP[e[k]].slot === k && own.has(e[k])) out[k] = e[k];
+  for (const k of SLOTS) if (typeof e[k] === 'string' && SHOP[e[k]] && SHOP[e[k]].slot === k && own.has(e[k])) out[k] = e[k];
   return out;
 }
 function wallet(ctx, r) {
   const sup = supStars(ctx, r.tg);
-  return { sup, tg: !!r.tg, bal: Math.max(0, sup - spent(ctx, r.tg)), items: owned(ctx, r.tg), equip: equipOf(ctx, r) };
+  return { sup, tg: !!r.tg, bal: balanceOf(ctx, r.tg), items: owned(ctx, r.tg), equip: equipOf(ctx, r) };
 }
 const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, ...wallet(ctx, r) });
 
@@ -91,6 +121,29 @@ function reviews(ctx, pid, acc) {
     list: rows.slice(0, 40).map((r) => ({ nick: r.nick || '', seed: r.acc.slice(0, 6), up: !!r.up, text: r.text || '', ts: r.ts, lang: r.lang || '', sup: supStars(ctx, r.tg) > 0, eq: equipOf(ctx, r), me: r.acc === acc })),
     mine: mine ? { up: !!mine.up, text: mine.text || '' } : null };
 }
+
+const LOGIN_TTL = 10 * 60e3;
+function loginMap(ctx) {
+  const L = (ctx.siteLogin = ctx.siteLogin || new Map()), now = Date.now();
+  if (L.size > 2000) for (const [k, v] of L) if (now - v.ts > LOGIN_TTL) L.delete(k);
+  return L;
+}
+// бот: человек нажал «Войти» — аккаунт сайта этого Telegram (самый «живой»), нет — новый, уже с Telegram
+function loginTg(ctx, token, tg) {
+  ensure(ctx);
+  const L = loginMap(ctx), s = L.get(token);
+  if (!s || Date.now() - s.ts > LOGIN_TTL || s.done || !Number.isInteger(tg) || tg <= 0) return null;
+  let r = ctx.db.get('SELECT id FROM site_accounts WHERE tg=? ORDER BY xp DESC, updated DESC LIMIT 1', tg);
+  let fresh = false;
+  if (!r) {
+    const id = crypto.randomBytes(9).toString('base64url'), now = Date.now();
+    ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,tg,created,updated,ip) VALUES(?,?,?,?,?,?,?,?,?)', id, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(cleanData({})), '', 0, tg, now, now, 'tg');
+    r = { id }; fresh = true;
+  }
+  s.done = { ...newKey(ctx, r.id, 'tg'), how: 'tg' };
+  return { id: r.id, fresh };
+}
+const loginAlive = (ctx, token) => { const s = loginMap(ctx).get(token); return !!s && Date.now() - s.ts <= LOGIN_TTL && !s.done; };
 
 // Telegram, пришедший по ссылке t.me/<бот>?start=games_<id>, — к аккаунту сайта (для звания спонсора)
 function linkTg(ctx, accId, tg) {
@@ -136,6 +189,34 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     return send(405, { ok: false });
   }
   if (p === '/api/site/shop' && req.method === 'GET') return send(200, { ok: true, shop: SHOP });
+  /* 5 дек (владелец: «способы авторизации как в Стиме, но чтоб у нас удобнее»): вход без паролей.
+     Сайт берёт одноразовый код входа (10 мин) и ждёт: подтверждают его в боте (t.me/<бот>?start=login_<код> → кнопка «Войти»)
+     или телефоном, где профиль уже открыт (QR → ?login=<код> → «Войти на том устройстве»). Устройство получает свой ключ. */
+  if (p === '/api/site/login' && req.method === 'POST') {
+    if (!rl(ctx, 'login:' + ip, 30, 3600e3)) return send(429, { ok: false, err: 'slow' });
+    const L = loginMap(ctx), token = crypto.randomBytes(16).toString('base64url');
+    L.set(token, { ts: now, done: null });
+    return send(200, { ok: true, token, ttl: LOGIN_TTL });
+  }
+  let lm = /^\/api\/site\/login\/([A-Za-z0-9_-]{22})(\/ok)?$/.exec(p);
+  if (lm) {
+    const L = loginMap(ctx), s = L.get(lm[1]);
+    if (!s || now - s.ts > LOGIN_TTL) return send(200, { ok: false, err: 'gone' });
+    if (!lm[2] && req.method === 'GET') {
+      if (!s.done) return send(200, { ok: true, state: 'wait' });
+      L.delete(lm[1]);   // ключ отдаётся один раз
+      const r = ctx.db.get('SELECT * FROM site_accounts WHERE id=?', s.done.id);
+      return send(200, { ok: true, state: 'done', id: s.done.id, key: s.done.key, how: s.done.how, data: r && r.data ? JSON.parse(r.data) : null });
+    }
+    if (lm[2] && req.method === 'POST') {
+      const a = auth(ctx, req);
+      if (!a) return send(401, { ok: false, err: 'auth' });
+      if (s.done) return send(200, { ok: false, err: 'used' });
+      s.done = { ...newKey(ctx, a.id, 'qr'), how: 'qr' };
+      return send(200, { ok: true });
+    }
+    return send(405, { ok: false });
+  }
   if ((p === '/api/site/buy' || p === '/api/site/equip') && req.method === 'POST') {
     const a = auth(ctx, req);
     if (!a) return send(401, { ok: false, err: 'auth' });
@@ -145,11 +226,12 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     if (p === '/api/site/buy') {
       const it = typeof item === 'string' && Object.prototype.hasOwnProperty.call(SHOP, item) ? SHOP[item] : null;
       if (!it) return send(400, { ok: false, err: 'bad' });
+      if (!onSale(it, now) && !owned(ctx, a.tg).includes(item)) return send(200, { ok: false, err: 'gone', ...wallet(ctx, a) });
       if (!a.tg) return send(200, { ok: false, err: 'link' });
       let err = null;
       ctx.db.tx(() => {   // проверка баланса и покупка — одним шагом (две вкладки не потратят дважды)
         if (ctx.db.get('SELECT 1 AS x FROM site_items WHERE tg=? AND item=?', a.tg, item)) { err = 'have'; return; }
-        if (supStars(ctx, a.tg) - spent(ctx, a.tg) < it.price) { err = 'money'; return; }
+        if (balanceOf(ctx, a.tg) < it.price) { err = 'money'; return; }
         ctx.db.run('INSERT INTO site_items(tg,item,price,acc,ts) VALUES(?,?,?,?,?)', a.tg, item, it.price, a.id, now);
         let e = {}; try { e = JSON.parse(a.equip || '{}') || {}; } catch {}
         e[it.slot] = item;   // купил — сразу надето
@@ -159,7 +241,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       return send(200, { ok: !err || err === 'have', err, ...wallet(ctx, r) });   // «нет денег» — обычный ответ, не ошибка
     }
     const slot = j && j.slot;
-    if (!['frame', 'bg', 'color'].includes(slot)) return send(400, { ok: false, err: 'bad' });
+    if (!SLOTS.includes(slot)) return send(400, { ok: false, err: 'bad' });
     if (item != null && !(typeof item === 'string' && SHOP[item] && SHOP[item].slot === slot && owned(ctx, a.tg).includes(item))) return send(400, { ok: false, err: 'own' });
     let e = {}; try { e = JSON.parse(a.equip || '{}') || {}; } catch {}
     if (item == null) delete e[slot]; else e[slot] = item;
@@ -208,4 +290,4 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   return send(404, { ok: false });
 }
 
-module.exports = { handle, linkTg, hideReview, cleanData, ensure, SHOP, balance: (ctx, tg) => { ensure(ctx); return Math.max(0, supStars(ctx, tg) - spent(ctx, tg)); } };
+module.exports = { handle, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };

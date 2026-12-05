@@ -196,11 +196,21 @@ async function handleMessage(ctx, m) {
       '🖤 <b>YOMPIX GAMES</b>\n\nTop up your wallet on the studio site. Pick an amount in Telegram Stars ⭐\n\n💳 The stars land on your profile balance on the site (refresh the page) — spend them on frames, backgrounds and nick colours. They are not refunded as money.\n🤝 It also supports the studio: a gold frame, the «Sponsor» badge, your name on the site\'s sponsor wall and in the Hush Till Six credits (browser version).\n\n✏️ Name: /sponsor Name\n🙈 Hide yourself: /sponsor -',
     ][L], mk);
   }
+  if (name === 'start' && /^login_[A-Za-z0-9_-]{22}$/.test(arg)) {
+    // 5 дек: вход на сайт студии через Telegram — подтверждение кнопкой (чужая ссылка не войдёт молча)
+    const lc = String(from.language_code || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
+    if (!require('./site.js').loginAlive(ctx, arg.slice(6))) return send(ctx, m.chat.id, ['⌛ Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', '⌛ Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', '⌛ This sign-in link has expired. Press «Sign in with Telegram» on the site again.'][L]);
+    return send(ctx, m.chat.id, [
+      '🔑 <b>Вход на сайт Yompix Games</b>\n\nВойти в профиль сайта с этим Telegram? Нажимай, только если ты сам сейчас нажал «Войти» на yompix.github.io.',
+      '🔑 <b>Вхід на сайт Yompix Games</b>\n\nУвійти в профіль сайту з цим Telegram? Натискай, тільки якщо ти сам зараз натиснув «Увійти» на yompix.github.io.',
+      '🔑 <b>Sign in to Yompix Games</b>\n\nSign in to the site profile with this Telegram? Press only if you just pressed «Sign in» on yompix.github.io yourself.'][L],
+      { inline_keyboard: [[{ text: ['✅ Войти', '✅ Увійти', '✅ Sign in'][L], callback_data: 'login:' + arg.slice(6) }]] });
+  }
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
     const mk = await Sp.invoiceMarkup(ctx, from.id);
     return send(ctx, m.chat.id, '🔦 <b>HUSH TILL SIX</b> · YOMPIX GAMES\n\nСпасибо, что хочешь поддержать игру! 🖤\nВыбери сумму в звёздах Telegram ⭐\n\n🎬 <b>Твоё имя появится в игре</b> — в списке «Спонсоры игры» на экране концовки и на сайте игр.\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -\n\n🎮 Играть: https://yompix.github.io', mk);
-  } else if (['games', 'gameok', 'gameno', 'gamehide'].includes(name) && isOwner(ctx, from.id)) {
+  } else if (['games', 'gameok', 'gameno', 'gamehide', 'payouts', 'payok', 'payno'].includes(name) && isOwner(ctx, from.id)) {
     // 6 дек: проверка игр, которые авторы выкладывают на сайте студии (server/sitegames.js)
     return send(ctx, m.chat.id, (await require('./sitegames.js').moderate(ctx, name, arg)) || '?');
   } else if (name === 'revhide' && isOwner(ctx, from.id)) {
@@ -332,6 +342,16 @@ async function handleUpdate(ctx, up) {
       await ctx.tg.call('answerPreCheckoutQuery', good ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'This item is not available.' });
     } else if (up.message) {
       await handleMessage(ctx, up.message);
+    } else if (up.callback_query) {
+      const q = up.callback_query, d = String(q.data || '');
+      const lc = String((q.from && q.from.language_code) || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
+      if (/^login:[A-Za-z0-9_-]{22}$/.test(d)) {
+        const r = require('./site.js').loginTg(ctx, d.slice(6), q.from.id);
+        await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id, text: r ? ['✅ Готово — вернись на сайт', '✅ Готово — повернись на сайт', '✅ Done — go back to the site'][L] : ['⌛ Ссылка устарела', '⌛ Посилання застаріло', '⌛ Link expired'][L] }).catch(() => null);
+        if (q.message) await ctx.tg.call('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: 'HTML',
+          text: r ? ['✅ <b>Вход выполнен.</b> Вернись на сайт — профиль уже открыт.', '✅ <b>Вхід виконано.</b> Повернись на сайт — профіль уже відкрито.', '✅ <b>Signed in.</b> Go back to the site — your profile is open.'][L]
+            : ['⌛ Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', '⌛ Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', '⌛ This sign-in link has expired. Press «Sign in with Telegram» on the site again.'][L] }).catch(() => null);
+      } else await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id }).catch(() => null);
     } else if (up.my_chat_member) {
       const c = up.my_chat_member;
       if (c.chat.type === 'private') {
@@ -398,7 +418,7 @@ async function setup(ctx) {
     out.webhook = await tg.call('setWebhook', {
       url: `${cfg.publicUrl}/tg/${cfg.webhookSecret}`,
       secret_token: cfg.webhookSecret,
-      allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member'],
+      allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member', 'callback_query'],
       drop_pending_updates: false,
     });
   } else if (cfg.botMode === 'polling') {
@@ -413,7 +433,7 @@ function startPolling(ctx) {
   let offset = Number(ctx.db.kvGet('tg_offset', 0));
   (async () => {
     while (!stop) {
-      const r = await ctx.tg.call('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member'] }, 40000);
+      const r = await ctx.tg.call('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member', 'callback_query'] }, 40000);
       if (!r.ok) { await new Promise((res) => setTimeout(res, r.network ? 3000 : 1500)); continue; }
       for (const up of r.result) {
         offset = up.update_id + 1;
