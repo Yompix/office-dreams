@@ -111,6 +111,8 @@ function build(env) {
       usdPerView: num('ADS_USD_PER_VIEW', 0.001),
       callbackKey: str('ADS_CALLBACK_KEY') || str('MONETAG_POSTBACK_KEY'), // if set, rewards are granted only by the ad network's server callback
     },
+    // 5 дек: письма с кодом для входа на сайт студии по почте (Brevo, HTTPS API; без ключа вход по почте на сайте скрыт)
+    mail: { key: str('BREVO_KEY'), from: str('MAIL_FROM'), name: str('MAIL_NAME', 'Yompix Games') },
     minGameMs: 2000,
     limits: { syncPerMin: 40, authPerMinIp: 20, apiPerMin: 90 },
   };

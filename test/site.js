@@ -301,6 +301,55 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     const rv = (await httpJson(base, 'GET', '/api/site/reviews?pid=hts')).json;
     assert.equal(rv.list.find((x) => x.eq.pet).eq.pet, 'p_dragon', 'others see the pet next to the review');
   });
+  await test('e-mail sign-in: code in the letter, password, the same profile on another device, reset, no guessing', async () => {
+    const HA = { authorization: 'Bearer ' + A.id + '.' + A.key };
+    ctx.siteRL = null;
+    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.on, false, 'without a mail key the site hides this way');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'a@b.co', pass: '12345678' })).json.err, 'off');
+    const box = []; ctx.siteMailSend = async (m) => { box.push(m); return true; };
+    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.on, true);
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'not-mail', pass: '12345678' })).json.err, 'email');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'tim@mail.ru', pass: '123' })).json.err, 'pass');
+    let r = (await httpJson(base, 'POST', '/api/site/mail/reg', { email: ' Tim@Mail.ru ', pass: 'секретик1', lang: 'ru' }, HA)).json;
+    assert.equal(r.ok, true); assert.equal(box.length, 1); assert.equal(box[0].to, 'tim@mail.ru'); assert.match(box[0].subject, /Код для Yompix: \d{6}/);
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/login', { email: 'tim@mail.ru', pass: 'секретик1' })).json.err, 'wrong', 'no sign-in before the code');
+    r = (await httpJson(base, 'POST', '/api/site/mail/code', { email: 'tim@mail.ru', code: '000000' === box[0].code ? '111111' : '000000' })).json;
+    assert.equal(r.err, 'code'); assert.equal(r.left, 4);
+    r = (await httpJson(base, 'POST', '/api/site/mail/code', { email: 'tim@mail.ru', code: box[0].code })).json;
+    assert.equal(r.ok, true); assert.equal(r.id, A.id, 'the e-mail is added to the profile of this device');
+    assert.equal((await httpJson(base, 'GET', '/api/site/me', undefined, HA)).json.mail, 't***@mail.ru');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/code', { email: 'tim@mail.ru', code: box[0].code })).json.err, 'gone', 'a code works once');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'tim@mail.ru', pass: 'другой123' })).json.err, 'taken');
+    r = (await httpJson(base, 'POST', '/api/site/mail/login', { email: 'TIM@mail.ru', pass: 'секретик1' })).json;
+    assert.equal(r.ok, true); assert.equal(r.id, A.id); assert.equal(r.how, 'mail');
+    const me = (await httpJson(base, 'GET', '/api/site/me', undefined, { authorization: 'Bearer ' + r.id + '.' + r.key })).json;
+    assert.equal(me.tg, true, 'the Telegram wallet of this profile comes along');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/login', { email: 'tim@mail.ru', pass: 'неверный1' })).json.err, 'wrong');
+    // новый человек только с почтой — новый профиль
+    r = (await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'new@gmail.com', pass: 'password9', data: { nick: 'Neo', xp: 40 } })).json;
+    r = (await httpJson(base, 'POST', '/api/site/mail/code', { email: 'new@gmail.com', code: box[box.length - 1].code, data: { nick: 'Neo', xp: 40 } })).json;
+    assert.equal(r.ok, true); assert.notEqual(r.id, A.id); assert.equal(r.data.nick, 'Neo');
+    // пять неверных кодов — код сгорает
+    await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'brute@gmail.com', pass: 'password9' });
+    const good = box[box.length - 1].code;
+    for (let i = 0; i < 5; i++) await httpJson(base, 'POST', '/api/site/mail/code', { email: 'brute@gmail.com', code: String((+good + 1 + i) % 1e6).padStart(6, '0') });
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/code', { email: 'brute@gmail.com', code: good })).json.err, 'gone');
+    // забыл пароль
+    const n = box.length;
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reset', { email: 'nobody@x.com', pass: 'whatever12' })).json.ok, true); assert.equal(box.length, n, 'no letter, no hint');
+    await httpJson(base, 'POST', '/api/site/mail/reset', { email: 'tim@mail.ru', pass: 'новый-пароль', lang: 'uk' });
+    assert.match(box[box.length - 1].subject, /Код для Yompix/);
+    r = (await httpJson(base, 'POST', '/api/site/mail/code', { email: 'tim@mail.ru', code: box[box.length - 1].code })).json;
+    assert.equal(r.id, A.id);
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/login', { email: 'tim@mail.ru', pass: 'секретик1' })).json.err, 'wrong');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/login', { email: 'tim@mail.ru', pass: 'новый-пароль' })).json.ok, true);
+    // подбор пароля упирается в лимит
+    let slow = false; for (let i = 0; i < 12; i++) if ((await httpJson(base, 'POST', '/api/site/mail/login', { email: 'tim@mail.ru', pass: 'x' + i + 'xxxxxxx' })).status === 429) slow = true;
+    assert.ok(slow, 'password guessing hits the limit');
+    ctx.siteMailSend = async () => { throw new Error('down'); }; ctx.siteRL = null;
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'z@z.com', pass: 'password9' })).json.err, 'send', 'mail service down — clear error');
+    ctx.siteMailSend = null; ctx.siteRL = null;
+  });
   await test('account creation is rate-limited per address', async () => {
     let st = 200;
     for (let i = 0; i < 10 && st === 200; i++) st = (await httpJson(base, 'POST', '/api/site/acc', {})).status;

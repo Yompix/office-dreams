@@ -22,7 +22,9 @@ function ensure(ctx) {
     CREATE TABLE IF NOT EXISTS site_keys (hash TEXT PRIMARY KEY, acc TEXT NOT NULL, ts INTEGER, how TEXT);
     CREATE INDEX IF NOT EXISTS site_keys_acc ON site_keys(acc);
     CREATE TABLE IF NOT EXISTS site_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, tg INTEGER, delta INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT, acc TEXT, ts INTEGER, state TEXT);
-    CREATE INDEX IF NOT EXISTS site_ledger_tg ON site_ledger(tg);`);
+    CREATE INDEX IF NOT EXISTS site_ledger_tg ON site_ledger(tg);
+    CREATE TABLE IF NOT EXISTS site_mail (email TEXT PRIMARY KEY, acc TEXT NOT NULL, ph TEXT NOT NULL, ts INTEGER);
+    CREATE INDEX IF NOT EXISTS site_mail_acc ON site_mail(acc);`);
   if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'equip')) db.exec('ALTER TABLE site_accounts ADD COLUMN equip TEXT');
   ctx.siteReady = true;
 }
@@ -111,7 +113,45 @@ function wallet(ctx, r) {
   const sup = supStars(ctx, r.tg);
   return { sup, tg: !!r.tg, bal: balanceOf(ctx, r.tg), items: owned(ctx, r.tg), equip: equipOf(ctx, r) };
 }
-const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, ...wallet(ctx, r) });
+const mailOf = (ctx, acc) => { const m = ctx.db.get('SELECT email FROM site_mail WHERE acc=?', acc); return m ? m.email.replace(/^(.)[^@]*(@.*)$/, '$1***$2') : ''; };
+const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, mail: mailOf(ctx, r.id), ...wallet(ctx, r) });
+
+/* 5 дек (владелец: «не все захотят заходить через Telegram — сайт малоизвестный; почту вписали, пароль придумали»):
+   вход по почте и паролю. Регистрация и смена пароля — только после кода из письма (6 цифр, 15 минут, 5 попыток).
+   Пароль — scrypt с солью. Письма — Brevo (BREVO_KEY + MAIL_FROM на Railway); без них сайт этот способ не показывает.
+   Кошелёк и покупки по-прежнему за Telegram (звёзды платятся там) — так и написано на сайте. */
+const MAIL_RE = /^[^\s@<>()"',;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+const CODE_TTL = 15 * 60e3;
+const mailOn = (ctx) => !!(ctx.siteMailSend || (ctx.cfg.mail && ctx.cfg.mail.key && ctx.cfg.mail.from));
+const normMail = (e) => { e = String(e || '').trim().toLowerCase(); return e.length <= 254 && MAIL_RE.test(e) && !e.includes('..') ? e : ''; };
+const goodPass = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 128;
+function passHash(p) { const salt = crypto.randomBytes(16); return salt.toString('base64url') + ':' + crypto.scryptSync(p, salt, 32, { N: 16384 }).toString('base64url'); }
+function passOk(p, ph) {
+  const [s, h] = String(ph || '').split(':'); if (!s || !h || typeof p !== 'string' || p.length > 128) return false;
+  const a = crypto.scryptSync(p, Buffer.from(s, 'base64url'), 32, { N: 16384 }), b = Buffer.from(h, 'base64url');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+const MAIL_T = {
+  ru: ['Код для Yompix: %c', 'Твой код для входа на сайт Yompix Games:', 'Код действует 15 минут. Если это был не ты — просто удали письмо.'],
+  uk: ['Код для Yompix: %c', 'Твій код для входу на сайт Yompix Games:', 'Код діє 15 хвилин. Якщо це був не ти — просто видали лист.'],
+  en: ['Your Yompix code: %c', 'Your sign-in code for Yompix Games:', 'The code works for 15 minutes. If this was not you, just delete this e-mail.'],
+};
+async function sendMail(ctx, to, code, lang) {
+  const t = MAIL_T[lang] || (['kk', 'be', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lang) ? MAIL_T.ru : MAIL_T.en);
+  const subject = t[0].replace('%c', code), text = t[1] + '\n\n' + code + '\n\n' + t[2] + '\n\nhttps://yompix.github.io/studio/';
+  const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;background:#0b0b0b;color:#f0eee6">' +
+    '<p style="font-size:13px;letter-spacing:.1em;color:#9a9a96">YOMPIX GAMES</p><p style="font-size:16px">' + t[1] + '</p>' +
+    '<p style="font-size:36px;font-weight:bold;letter-spacing:.3em;background:#fff;color:#000;padding:12px 18px;display:inline-block">' + code + '</p>' +
+    '<p style="font-size:13px;color:#9a9a96">' + t[2] + '</p></div>';
+  if (ctx.siteMailSend) return ctx.siteMailSend({ to, code, subject, text });
+  const m = ctx.cfg.mail;
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(10000),
+    headers: { 'api-key': m.key, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ sender: { email: m.from, name: m.name || 'Yompix Games' }, to: [{ email: to }], subject, textContent: text, htmlContent: html }) });
+  if (!r.ok) throw new Error('mail ' + r.status);
+  return true;
+}
+const pendMap = (ctx) => { const P = (ctx.siteMailPend = ctx.siteMailPend || new Map()); if (P.size > 5000) for (const [k, v] of P) if (Date.now() - v.ts > CODE_TTL) P.delete(k); return P; };
 
 function reviews(ctx, pid, acc) {
   const rows = ctx.db.all('SELECT r.acc, r.up, r.text, r.ts, r.lang, a.nick, a.tg, a.equip FROM site_reviews r JOIN site_accounts a ON a.id=r.acc WHERE r.pid=? AND r.hidden=0 ORDER BY r.ts DESC LIMIT 200', pid);
@@ -184,7 +224,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       if (!j) return send(400, { ok: false, err: 'bad' });
       const d = cleanData(j.data);
       ctx.db.run('UPDATE site_accounts SET data=?, nick=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.nick, d.xp, now, a.id);
-      return send(200, { ok: true, ...wallet(ctx, a) });
+      return send(200, { ok: true, mail: mailOf(ctx, a.id), ...wallet(ctx, a) });
     }
     return send(405, { ok: false });
   }
@@ -216,6 +256,59 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       return send(200, { ok: true });
     }
     return send(405, { ok: false });
+  }
+  if (p === '/api/site/mail' && req.method === 'GET') return send(200, { ok: true, on: mailOn(ctx) });
+  let mm = /^\/api\/site\/mail\/(reg|code|login|reset)$/.exec(p);
+  if (mm && req.method === 'POST') {
+    if (!mailOn(ctx)) return send(200, { ok: false, err: 'off' });
+    const j = (await body(2048)) || {}, email = normMail(j.email), act = mm[1];
+    if (!email) return send(200, { ok: false, err: 'email' });
+    const P = pendMap(ctx), lang = String(j.lang || '').slice(0, 5);
+    const keyOut = (acc, how) => { const k = newKey(ctx, acc, how), r = ctx.db.get('SELECT * FROM site_accounts WHERE id=?', acc); return send(200, { ok: true, id: k.id, key: k.key, how, data: r && r.data ? JSON.parse(r.data) : null }); };
+    if (act === 'login') {
+      if (!rl(ctx, 'ml:' + ip, 20, 3600e3) || !rl(ctx, 'mle:' + email, 10, 3600e3)) return send(429, { ok: false, err: 'slow' });
+      const m = ctx.db.get('SELECT * FROM site_mail WHERE email=?', email);
+      if (!m || !passOk(j.pass, m.ph)) return send(200, { ok: false, err: 'wrong' });
+      return keyOut(m.acc, 'mail');
+    }
+    if (act === 'reg' || act === 'reset') {
+      if (!rl(ctx, 'mr:' + ip, 10, 3600e3) || !rl(ctx, 'mre:' + email, 4, 3600e3)) return send(429, { ok: false, err: 'slow' });
+      const have = ctx.db.get('SELECT acc FROM site_mail WHERE email=?', email);
+      if (act === 'reg') {
+        if (!goodPass(j.pass)) return send(200, { ok: false, err: 'pass' });
+        if (have) return send(200, { ok: false, err: 'taken' });
+      } else {
+        if (!goodPass(j.pass)) return send(200, { ok: false, err: 'pass' });
+        if (!have) return send(200, { ok: true, ttl: CODE_TTL });   // не выдаём, есть ли такая почта
+      }
+      const a = act === 'reg' && req.headers.authorization ? auth(ctx, req) : null;
+      if (a && ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', a.id)) return send(200, { ok: false, err: 'has' });
+      const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+      try { await sendMail(ctx, email, code, lang); } catch (e) { console.error('[site] mail', e.message); return send(200, { ok: false, err: 'send' }); }
+      P.set(email, { kind: act, code: hash(code), ph: passHash(j.pass), acc: a ? a.id : null, ts: now, tries: 0 });
+      return send(200, { ok: true, ttl: CODE_TTL });
+    }
+    // act === 'code'
+    if (!rl(ctx, 'mc:' + ip, 40, 3600e3)) return send(429, { ok: false, err: 'slow' });
+    const s = P.get(email);
+    if (!s || now - s.ts > CODE_TTL || s.tries >= 5) { P.delete(email); return send(200, { ok: false, err: 'gone' }); }
+    const c = String(j.code || '').replace(/\D/g, '');
+    if (c.length !== 6 || hash(c) !== s.code) { s.tries++; return send(200, { ok: false, err: 'code', left: 5 - s.tries }); }
+    P.delete(email);
+    if (s.kind === 'reset') {
+      const m = ctx.db.get('SELECT acc FROM site_mail WHERE email=?', email);
+      if (!m) return send(200, { ok: false, err: 'gone' });
+      ctx.db.run('UPDATE site_mail SET ph=? WHERE email=?', s.ph, email);
+      return keyOut(m.acc, 'mail');
+    }
+    if (ctx.db.get('SELECT 1 AS x FROM site_mail WHERE email=?', email)) return send(200, { ok: false, err: 'taken' });
+    let acc = s.acc && ctx.db.get('SELECT id FROM site_accounts WHERE id=?', s.acc) && !ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', s.acc) ? s.acc : null;
+    if (!acc) {
+      acc = crypto.randomBytes(9).toString('base64url');
+      ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(cleanData(j.data)), cleanData(j.data).nick, cleanData(j.data).xp, now, now, 'mail');
+    }
+    ctx.db.run('INSERT INTO site_mail(email,acc,ph,ts) VALUES(?,?,?,?)', email, acc, s.ph, now);
+    return keyOut(acc, 'mail');
   }
   if ((p === '/api/site/buy' || p === '/api/site/equip') && req.method === 'POST') {
     const a = auth(ctx, req);
