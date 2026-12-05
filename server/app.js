@@ -484,6 +484,8 @@ function createApp(cfg, opts = {}) {
         await Promise.all(ids.map((id) => ctx.tg.call('sendMessage', { chat_id: id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => null)));
         res.writeHead(200, { 'content-type': 'application/json', ...H }); return res.end(JSON.stringify({ ok: true, sent: ids.length > 0 }));
       }
+      // 6 дек: аккаунты, отзывы и спонсоры сайта студии (server/site.js)
+      if (p.startsWith('/api/site/') && await require('./site.js').handle(ctx, req, res, p, url, ip, readBody)) return;
       if (p.startsWith('/api/')) return await handleApi(ctx, req, res, url, ip);
       if (p.startsWith('/admin')) return await admin(req, res, url, ip);
       if (req.method === 'POST' && p === '/tg/' + cfg.webhookSecret) {

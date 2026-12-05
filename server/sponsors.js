@@ -66,7 +66,9 @@ function publicView(ctx, now = Date.now()) {
   if (c && now - c.at < 60e3) return c.v;
   const all = rows(ctx);
   const list = all.filter((r) => !r.hidden && !r.banned).slice(0, 200).map((r) => ({ name: r.name, stars: r.stars }));
-  const v = { ok: true, donate: donateLink(ctx.cfg), list, total: all.reduce((s, r) => s + r.stars, 0), count: all.length };
+  const d = new Date(now), m0 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+  const month = (ctx.db.get('SELECT COALESCE(SUM(stars),0) AS s FROM game_sponsors WHERE ts>=?', m0) || { s: 0 }).s;   // 6 дек: цель месяца на сайте
+  const v = { ok: true, donate: donateLink(ctx.cfg), list, total: all.reduce((s, r) => s + r.stars, 0), count: all.length, month };
   ctx.cache.gsponsors = { at: now, v };
   return v;
 }

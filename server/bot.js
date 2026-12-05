@@ -185,10 +185,22 @@ async function handleMessage(ctx, m) {
     const mk = await Sp.invoiceMarkup(ctx, from.id);
     return send(ctx, m.chat.id, '🏮 <b>LANTERN</b> · YOMPIX GAMES\n\nСпасибо, что хочешь поддержать LANTERN! 🖤\nВыбери сумму в звёздах Telegram ⭐ — это просто спасибо автору, в приложении ничего не открывается.\n\n🎬 Твоё имя появится в списке «Спонсоры игр Yompix» на сайте.\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -', mk);
   }
+  if (name === 'start' && /^games_[A-Za-z0-9_-]{12}$/.test(arg)) {
+    // 6 дек: с сайта студии из профиля — Telegram привязывается к аккаунту сайта, звёзды дают ему рамку и значок «Спонсор»
+    require('./site.js').linkTg(ctx, arg.slice(6), from.id);
+    const mk = await Sp.invoiceMarkup(ctx, from.id);
+    return send(ctx, m.chat.id, '🖤 <b>YOMPIX GAMES</b>\n\nСпасибо, что хочешь поддержать студию! Выбери сумму в звёздах Telegram ⭐\n\nПосле оплаты на сайте у твоего профиля появятся золотая рамка и значок «Спонсор», а имя — на стене спонсоров и в титрах. Имя для титров: /sponsor Имя', mk);
+  }
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
     const mk = await Sp.invoiceMarkup(ctx, from.id);
     return send(ctx, m.chat.id, '🔦 <b>HUSH TILL SIX</b> · YOMPIX GAMES\n\nСпасибо, что хочешь поддержать игру! 🖤\nВыбери сумму в звёздах Telegram ⭐\n\n🎬 <b>Твоё имя появится в игре</b> — в списке «Спонсоры игры» на экране концовки и на сайте игр.\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -\n\n🎮 Играть: https://yompix.github.io', mk);
+  } else if (name === 'revhide' && isOwner(ctx, from.id)) {
+    const [acc, pid] = arg.split(/\s+/);
+    return send(ctx, m.chat.id, require('./site.js').hideReview(ctx, acc || '', pid || '', true) ? 'Отзыв скрыт. Вернуть: /revshow ' + acc + ' ' + pid : 'Не нашёл такой отзыв. Формат: /revhide id проект');
+  } else if (name === 'revshow' && isOwner(ctx, from.id)) {
+    const [acc, pid] = arg.split(/\s+/);
+    return send(ctx, m.chat.id, require('./site.js').hideReview(ctx, acc || '', pid || '', false) ? 'Отзыв снова виден.' : 'Не нашёл такой отзыв.');
   } else if (name === 'sponsor') {
     return send(ctx, m.chat.id, Sp.setOwn(ctx, from.id, arg));
   } else if (name === 'sponsors' && isOwner(ctx, from.id)) {
