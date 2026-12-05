@@ -103,6 +103,18 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     const raw = await fetch(base + '/api/site/img/' + img);
     assert.equal(raw.headers.get('content-type'), 'image/png'); assert.equal(raw.headers.get('access-control-allow-origin'), '*');
     const foreign = (await httpJson(base, 'POST', '/api/site/img', { data: PNG }, HA)).json.id;
+    // 5 дек: разработчик — только с входом; без профиля разработчика на проверку не отправить
+    let d = (await httpJson(base, 'POST', '/api/site/dev', { name: 'Лесник' }, HB)).json;
+    assert.equal(d.err, 'login', 'no login — cannot become a developer');
+    ctx.db.run("INSERT INTO site_mail(email,acc,ph,ts) VALUES('b@x.io',?,'x',0)", B.id);
+    assert.equal((await httpJson(base, 'GET', '/api/site/dev', undefined, HB)).json.can, true);
+    assert.equal((await httpJson(base, 'POST', '/api/site/dev', { name: 'Yompix Games' }, HB)).json.err, 'ours', 'cannot pose as the studio');
+    let r0 = (await httpJson(base, 'POST', '/api/site/mygame', { game: { title: 'Проба', short: 'Проба проба проба', about: 'Проба. '.repeat(20), cover: img, links: [{ k: 'itch', url: 'https://a.itch.io/b' }], langs: ['ru'], agree: true }, send: true }, HB)).json;
+    assert.equal(r0.err, 'dev', 'no developer profile — no sending');
+    ctx.db.run('DELETE FROM site_games WHERE id=?', r0.game.id);
+    d = (await httpJson(base, 'POST', '/api/site/dev', { name: 'Лесник', about: 'Делаю хорроры', site: 'javascript:x' }, HB)).json;
+    assert.equal(d.ok, true); assert.equal(d.dev.name, 'Лесник'); assert.equal(d.dev.site, '', 'only https links');
+    assert.equal((await httpJson(base, 'GET', '/api/site/mygames', undefined, HB)).json.dev.name, 'Лесник');
     let r = (await httpJson(base, 'POST', '/api/site/mygame', { game: { title: 'Тёмный лес', short: 'Коротко', about: 'мало', cover: foreign, links: [{ k: 'itch', url: 'javascript:alert(1)' }, { k: 'evil', url: 'http://x.com' }] }, send: true }, HB)).json;
     assert.equal(r.err, 'missing'); assert.deepEqual(r.missing, ['short', 'about', 'cover', 'links', 'langs', 'agree'], 'someone else’s picture and bad links are dropped');
     const id = r.game.id; assert.match(id, /^u-[a-z0-9]{8}$/);
@@ -127,7 +139,7 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     await own('/gameok ' + id); await new Promise((res) => setTimeout(res, 80));
     ctx.cache.siteGames = null;
     let g = (await httpJson(base, 'GET', '/api/site/games')).json.games;
-    assert.equal(g.length, 1); assert.equal(g[0].title, 'Тёмный лес', 'the approved version is what was sent'); assert.equal(g[0].contact, undefined, 'contact is private'); assert.equal(g[0].dev, 'Оля');
+    assert.equal(g.length, 1); assert.equal(g[0].title, 'Тёмный лес', 'the approved version is what was sent'); assert.equal(g[0].contact, undefined, 'contact is private'); assert.equal(g[0].dev, 'Лесник', 'the developer profile name');
     // правка живой игры: в магазине остаётся прежняя
     await httpJson(base, 'POST', '/api/site/mygame/' + id, { game: { ...full, title: 'Тёмный лес 2' }, send: true }, HB);
     ctx.cache.siteGames = null;

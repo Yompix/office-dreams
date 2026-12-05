@@ -30,7 +30,8 @@ function ensure(ctx) {
     CREATE INDEX IF NOT EXISTS site_imgs_acc ON site_imgs(acc);
     CREATE TABLE IF NOT EXISTS site_gviews (id TEXT, day TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(id, day));
     CREATE TABLE IF NOT EXISTS site_owns (tg INTEGER, gid TEXT, price INTEGER, acc TEXT, ts INTEGER, PRIMARY KEY(tg, gid));
-    CREATE TABLE IF NOT EXISTS site_reports (gid TEXT, acc TEXT, ip TEXT, why TEXT, ts INTEGER, PRIMARY KEY(gid, acc));`);
+    CREATE TABLE IF NOT EXISTS site_reports (gid TEXT, acc TEXT, ip TEXT, why TEXT, ts INTEGER, PRIMARY KEY(gid, acc));
+    CREATE TABLE IF NOT EXISTS site_devs (acc TEXT PRIMARY KEY, name TEXT, about TEXT, site TEXT, ts INTEGER);`);
   const cols = ctx.db.raw.prepare('PRAGMA table_info(site_games)').all().map((c) => c.name);
   if (!cols.includes('promo_until')) ctx.db.raw.exec('ALTER TABLE site_games ADD COLUMN promo_until INTEGER DEFAULT 0');
   if (!cols.includes('auto')) ctx.db.raw.exec('ALTER TABLE site_games ADD COLUMN auto TEXT');
@@ -40,6 +41,8 @@ function ensure(ctx) {
 
 const str = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const line = (s, n) => str(s, n * 2).replace(/\s+/g, ' ').slice(0, n);
+function httpsUrl(u) {
+return url(u); }
 function url(u) {
   u = String(u || '').trim();
   if (!u || u.length > 400) return '';
@@ -99,7 +102,14 @@ function devView(ctx, row) {
   return { id: row.id, state: row.state, note: row.note || '', hidden: !!row.hidden, live: !!row.pub && !row.hidden, draft: row.draft ? JSON.parse(row.draft) : null, pv: row.pv, updated: row.updated,
     stats: row.pub ? { ...stats(ctx, row.id), sales: sales.n, earned: sales.s } : null, promo: row.promo_until > Date.now() ? row.promo_until : 0, auto: row.auto || '' };
 }
+/* 5 дек (владелец: «есть просто человек, а есть разработчик… свои инструменты»): профиль разработчика.
+   Стать разработчиком можно только с входом (Telegram, почта или Google) — иначе аккаунт живёт в одном браузере
+   и автор потеряет игры и заработок. Без профиля отправить игру на проверку нельзя (err 'dev'). */
+const devOf = (ctx, acc) => ctx.db.get('SELECT name, about, site, ts FROM site_devs WHERE acc=?', acc) || null;
+const canDev = (ctx, a) => !!(a.tg || ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', a.id) || ctx.db.get('SELECT 1 AS x FROM site_google WHERE acc=?', a.id));
 function devName(ctx, acc, g) {
+  const d = devOf(ctx, acc);
+  if (d && d.name) return d.name;
   if (g.dev) return g.dev;
   const a = ctx.db.get('SELECT nick FROM site_accounts WHERE id=?', acc);
   return (a && a.nick) || 'Indie';
@@ -274,7 +284,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     return send(200, { ok: true });
   }
 
-  const authed = ['/api/site/img', '/api/site/mygames', '/api/site/mygame', '/api/site/gamelinks', '/api/site/pay', '/api/site/promo', '/api/site/payout', '/api/site/report'].some((x) => p === x || p.startsWith(x + '/'));
+  const authed = ['/api/site/img', '/api/site/mygames', '/api/site/mygame', '/api/site/dev', '/api/site/gamelinks', '/api/site/pay', '/api/site/promo', '/api/site/payout', '/api/site/report'].some((x) => p === x || p.startsWith(x + '/'));
   if (!authed) return false;
   const a = auth(ctx, req);
   if (!a) return send(401, { ok: false, err: 'auth' });
@@ -297,8 +307,22 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     ctx.db.run('INSERT INTO site_imgs(id,acc,mime,data,ts) VALUES(?,?,?,?,?)', id, a.id, mime, buf, now);
     return send(200, { ok: true, id });
   }
+  if (p === '/api/site/dev' && req.method === 'GET') return send(200, { ok: true, dev: devOf(ctx, a.id), can: canDev(ctx, a) });
+  if (p === '/api/site/dev' && req.method === 'POST') {
+    if (!rl(ctx, 'dev:' + a.id, 20, 3600e3)) return send(429, { ok: false, err: 'slow' });
+    const j = await body(4096);
+    if (!j) return send(400, { ok: false, err: 'bad' });
+    if (!canDev(ctx, a)) return send(200, { ok: false, err: 'login' });
+    const name = line(j.name, 40), about = str(j.about, 400), site = httpsUrl(j.site);
+    if (name.length < 2) return send(200, { ok: false, err: 'name' });
+    if (OURS.test(name)) return send(200, { ok: false, err: 'ours' });
+    const was = devOf(ctx, a.id);
+    ctx.db.run('INSERT INTO site_devs(acc,name,about,site,ts) VALUES(?,?,?,?,?) ON CONFLICT(acc) DO UPDATE SET name=excluded.name, about=excluded.about, site=excluded.site', a.id, name, about, site, now);
+    if (!was) await toOwners(ctx, `🧑‍💻 <b>Новый разработчик</b>: ${e(name)}${site ? '\n' + e(site) : ''}${a.tg ? ' · tg ' + a.tg : ''}`);
+    return send(200, { ok: true, dev: devOf(ctx, a.id), can: true });
+  }
   if (p === '/api/site/mygames' && req.method === 'GET') {
-    return send(200, { ok: true, games: ctx.db.all('SELECT * FROM site_games WHERE acc=? ORDER BY created', a.id).map((r) => devView(ctx, r)), money: money(ctx, a) });
+    return send(200, { ok: true, dev: devOf(ctx, a.id), can: canDev(ctx, a), games: ctx.db.all('SELECT * FROM site_games WHERE acc=? ORDER BY created', a.id).map((r) => devView(ctx, r)), money: money(ctx, a) });
   }
   const S = require('./site.js');
   const liveGame = (gid) => GID_RE.test(gid || '') && ctx.db.get('SELECT * FROM site_games WHERE id=? AND pub IS NOT NULL AND hidden=0', gid);
@@ -416,6 +440,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
       row = ctx.db.get('SELECT * FROM site_games WHERE id=?', id);
       if (miss.length) return send(200, { ok: false, err: 'missing', missing: miss, game: devView(ctx, row) });
       if (row.state === 'hidden') return send(200, { ok: false, err: 'hidden', game: devView(ctx, row) });
+      if (!devOf(ctx, a.id)) return send(200, { ok: false, err: canDev(ctx, a) ? 'dev' : 'login', game: devView(ctx, row) });
       if (row.state !== 'pending') {   // повторное нажатие без правок не засыпает владельца сообщениями
         if (!rl(ctx, 'gsend:' + a.id, 6, 3600e3)) return send(429, { ok: false, err: 'slow' });
         if (g.price && !a.tg) return send(200, { ok: false, err: 'link', game: devView(ctx, row) });   // платная — только с Telegram (туда приходит заработок)
