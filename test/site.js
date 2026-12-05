@@ -316,10 +316,18 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
   await test('e-mail sign-in: code in the letter, password, the same profile on another device, reset, no guessing', async () => {
     const HA = { authorization: 'Bearer ' + A.id + '.' + A.key };
     ctx.siteRL = null;
-    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.on, false, 'without a mail key the site hides this way');
-    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'a@b.co', pass: '12345678' })).json.err, 'off');
+    // 5 дек: без ключа почты — вход по почте и паролю всё равно есть (регистрация сразу, без письма); сброс пароля — нет
+    const m0 = (await httpJson(base, 'GET', '/api/site/mail')).json; assert.equal(m0.on, true); assert.equal(m0.code, false);
+    const f0 = (await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'free@b.co', pass: '12345678', data: { nick: 'Фри' } })).json;
+    assert.equal(f0.ok, true, 'registered at once'); assert.ok(f0.id && f0.key);
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'free@b.co', pass: '87654321' })).json.err, 'taken');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/login', { email: 'free@b.co', pass: 'wrongpass' })).json.err, 'wrong');
+    const f1 = (await httpJson(base, 'POST', '/api/site/mail/login', { email: 'FREE@b.co', pass: '12345678' })).json;
+    assert.equal(f1.ok, true); assert.equal(f1.data.nick, 'Фри', 'the same profile on another device');
+    assert.equal((await httpJson(base, 'POST', '/api/site/mail/reset', { email: 'free@b.co', pass: '11112222' })).json.err, 'nosend');
+    ctx.siteRL = null;
     const box = []; ctx.siteMailSend = async (m) => { box.push(m); return true; };
-    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.on, true);
+    assert.equal((await httpJson(base, 'GET', '/api/site/mail')).json.code, true);
     assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'not-mail', pass: '12345678' })).json.err, 'email');
     assert.equal((await httpJson(base, 'POST', '/api/site/mail/reg', { email: 'tim@mail.ru', pass: '123' })).json.err, 'pass');
     let r = (await httpJson(base, 'POST', '/api/site/mail/reg', { email: ' Tim@Mail.ru ', pass: 'секретик1', lang: 'ru' }, HA)).json;

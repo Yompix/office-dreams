@@ -135,7 +135,11 @@ async function googleCheck(ctx, cred) {
    Кошелёк и покупки по-прежнему за Telegram (звёзды платятся там) — так и написано на сайте. */
 const MAIL_RE = /^[^\s@<>()"',;:]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 const CODE_TTL = 15 * 60e3;
-const mailOn = (ctx) => !!(ctx.siteMailSend || (ctx.cfg.mail && ctx.cfg.mail.key && ctx.cfg.mail.from));
+/* 5 дек (владелец: «там платно пишет… найди способ»): вход по почте и паролю работает всегда, без сторонних сервисов.
+   Письмо с кодом (Brevo) — только если в Railway есть BREVO_KEY + MAIL_FROM: тогда регистрация и сброс пароля через код.
+   Без ключа: регистрация сразу, сброс пароля по почте недоступен (err 'nosend'; вход через привязанный Telegram). */
+const mailOn = () => true;
+const mailCode = (ctx) => !!(ctx.siteMailSend || (ctx.cfg.mail && ctx.cfg.mail.key && ctx.cfg.mail.from));
 const normMail = (e) => { e = String(e || '').trim().toLowerCase(); return e.length <= 254 && MAIL_RE.test(e) && !e.includes('..') ? e : ''; };
 const goodPass = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 128;
 function passHash(p) { const salt = crypto.randomBytes(16); return salt.toString('base64url') + ':' + crypto.scryptSync(p, salt, 32, { N: 16384 }).toString('base64url'); }
@@ -270,7 +274,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     }
     return send(405, { ok: false });
   }
-  if (p === '/api/site/mail' && req.method === 'GET') return send(200, { ok: true, on: mailOn(ctx), google: (ctx.cfg.googleClientId || '') });
+  if (p === '/api/site/mail' && req.method === 'GET') return send(200, { ok: true, on: mailOn(ctx), code: mailCode(ctx), google: (ctx.cfg.googleClientId || '') });
   if (p === '/api/site/google' && req.method === 'POST') {
     const cid = ctx.cfg.googleClientId;
     if (!cid) return send(200, { ok: false, err: 'off' });
@@ -321,10 +325,24 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       }
       const a = act === 'reg' && req.headers.authorization ? auth(ctx, req) : null;
       if (a && ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', a.id)) return send(200, { ok: false, err: 'has' });
+      if (!mailCode(ctx)) {
+        if (act === 'reset') return send(200, { ok: false, err: 'nosend' });
+        return regDone(passHash(j.pass), a ? a.id : null);
+      }
       const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
       try { await sendMail(ctx, email, code, lang); } catch (e) { console.error('[site] mail', e.message); return send(200, { ok: false, err: 'send' }); }
       P.set(email, { kind: act, code: hash(code), ph: passHash(j.pass), acc: a ? a.id : null, ts: now, tries: 0 });
       return send(200, { ok: true, ttl: CODE_TTL });
+    }
+    function regDone(ph, hint) {
+      if (ctx.db.get('SELECT 1 AS x FROM site_mail WHERE email=?', email)) return send(200, { ok: false, err: 'taken' });
+      let acc = hint && ctx.db.get('SELECT id FROM site_accounts WHERE id=?', hint) && !ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', hint) ? hint : null;
+      if (!acc) {
+        acc = crypto.randomBytes(9).toString('base64url');
+        ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(cleanData(j.data)), cleanData(j.data).nick, cleanData(j.data).xp, now, now, 'mail');
+      }
+      ctx.db.run('INSERT INTO site_mail(email,acc,ph,ts) VALUES(?,?,?,?)', email, acc, ph, now);
+      return keyOut(acc, 'mail');
     }
     // act === 'code'
     if (!rl(ctx, 'mc:' + ip, 40, 3600e3)) return send(429, { ok: false, err: 'slow' });
@@ -339,14 +357,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       ctx.db.run('UPDATE site_mail SET ph=? WHERE email=?', s.ph, email);
       return keyOut(m.acc, 'mail');
     }
-    if (ctx.db.get('SELECT 1 AS x FROM site_mail WHERE email=?', email)) return send(200, { ok: false, err: 'taken' });
-    let acc = s.acc && ctx.db.get('SELECT id FROM site_accounts WHERE id=?', s.acc) && !ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', s.acc) ? s.acc : null;
-    if (!acc) {
-      acc = crypto.randomBytes(9).toString('base64url');
-      ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(cleanData(j.data)), cleanData(j.data).nick, cleanData(j.data).xp, now, now, 'mail');
-    }
-    ctx.db.run('INSERT INTO site_mail(email,acc,ph,ts) VALUES(?,?,?,?)', email, acc, s.ph, now);
-    return keyOut(acc, 'mail');
+    return regDone(s.ph, s.acc);
   }
   if ((p === '/api/site/buy' || p === '/api/site/equip') && req.method === 'POST') {
     const a = auth(ctx, req);
