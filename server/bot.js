@@ -189,7 +189,7 @@ async function handleMessage(ctx, m) {
     // 6 дек: с сайта студии из профиля — Telegram привязывается к аккаунту сайта, звёзды дают ему рамку и значок «Спонсор»
     require('./site.js').linkTg(ctx, arg.slice(6), from.id);
     const mk = await Sp.invoiceMarkup(ctx, from.id);
-    return send(ctx, m.chat.id, '🖤 <b>YOMPIX GAMES</b>\n\nСпасибо, что хочешь поддержать студию! Выбери сумму в звёздах Telegram ⭐\n\nПосле оплаты на сайте у твоего профиля появятся золотая рамка и значок «Спонсор», а имя — на стене спонсоров и в титрах. Имя для титров: /sponsor Имя', mk);
+    return send(ctx, m.chat.id, '🖤 <b>YOMPIX GAMES</b>\n\nСпасибо, что хочешь поддержать студию! Выбери сумму в звёздах Telegram ⭐\n\nПосле оплаты на сайте у твоего профиля появятся золотая рамка и значок «Спонсор», а имя — на стене спонсоров на сайте и в титрах Hush Till Six. Имя для титров: /sponsor Имя', mk);
   }
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
