@@ -202,6 +202,9 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     }
     return send(200, { ok: true, scores: ctx.cache.siteScores.v });
   }
+  // 6 дек: игры авторов (server/sitegames.js)
+  const G = await require('./sitegames.js').handle(ctx, req, res, p, url, ip, send, body, auth, rl);
+  if (G) return true;
   return send(404, { ok: false });
 }
 

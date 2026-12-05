@@ -200,6 +200,9 @@ async function handleMessage(ctx, m) {
     // from the games site: Stars donation buttons for YOMPIX GAMES
     const mk = await Sp.invoiceMarkup(ctx, from.id);
     return send(ctx, m.chat.id, '🔦 <b>HUSH TILL SIX</b> · YOMPIX GAMES\n\nСпасибо, что хочешь поддержать игру! 🖤\nВыбери сумму в звёздах Telegram ⭐\n\n🎬 <b>Твоё имя появится в игре</b> — в списке «Спонсоры игры» на экране концовки и на сайте игр.\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -\n\n🎮 Играть: https://yompix.github.io', mk);
+  } else if (['games', 'gameok', 'gameno', 'gamehide'].includes(name) && isOwner(ctx, from.id)) {
+    // 6 дек: проверка игр, которые авторы выкладывают на сайте студии (server/sitegames.js)
+    return send(ctx, m.chat.id, (await require('./sitegames.js').moderate(ctx, name, arg)) || '?');
   } else if (name === 'revhide' && isOwner(ctx, from.id)) {
     const [acc, pid] = arg.split(/\s+/);
     return send(ctx, m.chat.id, require('./site.js').hideReview(ctx, acc || '', pid || '', true) ? 'Отзыв скрыт. Вернуть: /revshow ' + acc + ' ' + pid : 'Не нашёл такой отзыв. Формат: /revhide id проект');
