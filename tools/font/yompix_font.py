@@ -12,6 +12,36 @@ import os, sys
 from PIL import Image, ImageDraw, ImageFont
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+def union_loops(cells):
+    """Сплошной вариант (5 дек): клетки буквы сливаются в цельные многоугольники без зазоров. На обычном мониторе (1 точка = 1 пиксель)
+       клетка меньше точки экрана, и Windows сливал сотни крошечных квадратов в сплошные прямоугольники вместо букв. Обход по краям клеток:
+       общие края соседних клеток взаимно уничтожаются, остаются только контуры (внешние — по часовой стрелке, дыры — против, как в TrueType)."""
+    E = {}
+    for x, y in cells:   # y вверх; по часовой: (x,y)->(x,y+1)->(x+1,y+1)->(x+1,y)->(x,y)
+        for a, b in (((x, y), (x, y + 1)), ((x, y + 1), (x + 1, y + 1)), ((x + 1, y + 1), (x + 1, y)), ((x + 1, y), (x, y))):
+            if (b, a) in E: del E[(b, a)]
+            else: E[(a, b)] = 1
+    out = {}
+    for a, b in E: out.setdefault(a, []).append(b)
+    loops = []
+    while out:
+        a0 = next(iter(out)); loop = [a0]; prev = None; cur = a0
+        while True:
+            nx = out[cur]
+            if len(nx) > 1 and prev is not None:   # касание углами: поворачиваем направо, чтобы контуры не перекрещивались
+                dx, dy = cur[0] - prev[0], cur[1] - prev[1]; right = (cur[0] + dy, cur[1] - dx)
+                b = right if right in nx else nx[0]
+            else: b = nx[0]
+            nx.remove(b)
+            if not nx: del out[cur]
+            prev, cur = cur, b
+            if cur == a0: break
+            loop.append(cur)
+        pts = [p for i, p in enumerate(loop) if not ((loop[i - 1][0] == p[0] == loop[(i + 1) % len(loop)][0]) or (loop[i - 1][1] == p[1] == loop[(i + 1) % len(loop)][1]))]   # без лишних точек на прямых
+        loops.append(pts)
+    return loops
 
 SRC = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -20,7 +50,7 @@ CHARS += [0x2010, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E
           0x2190, 0x2191, 0x2192, 0x2193, 0x2197, 0x2605, 0x2606, 0x2713, 0x2715, 0x2764, 0x25CF, 0x25B6, 0x25C0, 0x00B7, 0x2212]
 UPM = 1000
 
-def build(name, cap_cells, sx, cell_units, gap, notch, style='Regular'):
+def build(name, cap_cells, sx, cell_units, gap, notch, style='Regular', solid=False):
     R = 10                                   # пикселей растра на клетку (форма снимается крупно, потом — по клеткам)
     src = ImageFont.truetype(SRC, 400); asc, desc = src.getmetrics()
     capH = src.getbbox('H')[3] - src.getbbox('H')[1]
@@ -55,9 +85,14 @@ def build(name, cap_cells, sx, cell_units, gap, notch, style='Regular'):
         if not cells: continue
         minx = min(c[0] for c in cells)
         name_g = 'uni%04X' % cp
-        pen = T2CharStringPen(0, None)
+        pen = TTGlyphPen(None) if solid else T2CharStringPen(0, None)
         brow = (R + base) / R                # базовая линия в клетках (сверху)
-        for cx, cy in cells:
+        if solid:
+            for lp in union_loops([(cx - minx + 1, -cy - 1) for cx, cy in cells]):
+                q = [(x * cell_units, round((brow + y) * cell_units)) for x, y in lp]
+                pen.moveTo(q[0]); [pen.lineTo(t) for t in q[1:]]; pen.closePath()
+        else:
+          for cx, cy in cells:
             x0 = (cx - minx + 1) * cell_units   # поле слева — 1 клетка
             y0 = round((brow - cy - 1) * cell_units)
             pix_path(pen, x0, y0)
@@ -67,24 +102,27 @@ def build(name, cap_cells, sx, cell_units, gap, notch, style='Regular'):
     order = ['.notdef', 'space'] + [g for g in glyphs if g not in ('.notdef', 'space')]
     charstrings = {}
     for g in order:
-        if g in cs: charstrings[g] = cs[g].getCharString()
+        if g in cs: charstrings[g] = cs[g].glyph() if solid else cs[g].getCharString()
         else:
-            p = T2CharStringPen(adv.get(g, 0), None)
-            if g == '.notdef': p.moveTo((cell_units, 0)); p.lineTo((5 * cell_units, 0)); p.lineTo((5 * cell_units, cap_cells * cell_units)); p.lineTo((cell_units, cap_cells * cell_units)); p.closePath()
-            charstrings[g] = p.getCharString()
-    for g in cs: charstrings[g].width = adv[g]   # ширина символа
+            p = TTGlyphPen(None) if solid else T2CharStringPen(adv.get(g, 0), None)
+            if g == '.notdef': p.moveTo((cell_units, 0)); p.lineTo((cell_units, cap_cells * cell_units)); p.lineTo((5 * cell_units, cap_cells * cell_units)); p.lineTo((5 * cell_units, 0)); p.closePath()
+            charstrings[g] = p.glyph() if solid else p.getCharString()
+    if not solid:
+        for g in cs: charstrings[g].width = adv[g]   # ширина символа
     ascent = round((cap_cells + 3) * cell_units); descent = round(4 * cell_units)
-    fb = FontBuilder(UPM, isTTF=False)
+    fb = FontBuilder(UPM, isTTF=solid)
     fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap)
     fam = name.replace('Yompix', 'Yompix ')
-    fb.setupCFF(name + '-' + style, {'FullName': fam, 'FamilyName': fam, 'Weight': style}, charstrings, {})
+    if solid: fb.setupGlyf(charstrings)
+    else: fb.setupCFF(name + '-' + style, {'FullName': fam, 'FamilyName': fam, 'Weight': style}, charstrings, {})
     fb.setupHorizontalMetrics({g: (adv.get(g, 0), 0) for g in order})
     fb.setupHorizontalHeader(ascent=ascent, descent=-descent)
     fb.setupNameTable({'familyName': fam, 'styleName': style, 'uniqueFontIdentifier': name + ' 1.0', 'fullName': fam, 'psName': name + '-' + style, 'version': 'Version 1.000',
                        'copyright': '© 2026 Yompix Games. Glyph shapes derived from DejaVu Sans Bold (Bitstream Vera license).', 'licenseDescription': 'Yompix Games — all projects. Derived from DejaVu Sans (Bitstream Vera / Arev license).'})
     fb.setupOS2(sTypoAscender=ascent, sTypoDescender=-descent, usWinAscent=ascent, usWinDescent=descent, sxHeight=round(cap_cells * .72 * cell_units), sCapHeight=cap_cells * cell_units, fsType=0)
     fb.setupPost(); fb.setupHead(unitsPerEm=UPM)
-    otf = os.path.join(OUT, name + '.otf'); fb.save(otf)
+    if solid: fb.setupDummyDSIG() if hasattr(fb, 'setupDummyDSIG') else None
+    otf = os.path.join(OUT, name + ('.ttf' if solid else '.otf')); fb.save(otf)
     from fontTools.ttLib import TTFont
     f = TTFont(otf); f.flavor = 'woff2'; f.save(os.path.join(OUT, name + '.woff2'))
     print(name, 'символов:', len(cmap), 'woff2:', os.path.getsize(os.path.join(OUT, name + '.woff2')) // 1024, 'КБ')
@@ -93,6 +131,8 @@ def build(name, cap_cells, sx, cell_units, gap, notch, style='Regular'):
 os.makedirs(OUT, exist_ok=True)
 d = build('YompixDisplay', 9, 1.0, 70, 9, 22)
 p = build('YompixPixel', 11, .62, 58, 7, 16)
+# сплошные — для обычных мониторов (CSS: @media (max-resolution: 1.49dppx)), без зазоров между клетками
+build('YompixDisplaySolid', 9, 1.0, 70, 9, 22, solid=True); build('YompixPixelSolid', 11, .62, 58, 7, 16, solid=True)
 # образец
 img = Image.new('RGB', (1500, 620), (8, 9, 12)); dr = ImageDraw.Draw(img)
 for i, (f, sz, lines) in enumerate([(d, 64, ['YOMPIX GAMES', 'Hush Till Six — ДУБЛЯЖ ₴ € ★']), (d, 34, ['Zażółć gęślą jaźń · Ğüşiöç · Їжак ґанок · Ωmega']), (p, 54, ['ПРОЕКТЫ · PROJECTS · ПІДТРИМАТИ → 1.2.20'])]):
