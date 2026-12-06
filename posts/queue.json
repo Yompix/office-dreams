@@ -113,5 +113,14 @@
     "button": "🛠 Publish your game",
     "url": "https://yompix.github.io/studio/#publish",
     "photo": "posts/2026-12-05-yg-yomp-store.jpg"
+  },
+  {
+    "id": "2026-12-06-yg-yurk-pause",
+    "at": "2026-12-06T17:00:00Z",
+    "channel": "@yompixgames",
+    "text": "<b>⏸ YURK VPN is on pause — help us bring it back</b>\n\nYURK didn't find a sponsor. Servers and traffic cost money, and a fast VPN with no traffic cap has to be backed by the people who use it.\n\n📊 We did the math: we need <b>30 people at 99 ⭐ a month</b> to run it on fast dedicated servers with no limits.\n\n✋ Want it back? Open the bot and tap <b>\"I want VPN back\"</b> — nothing is charged. Once we reach 30, we launch and message everyone.\n\n↩️ Paid and still had days left? The same bot refunds your Stars in one tap.",
+    "button": "✋ I want YURK back",
+    "url": "https://t.me/yurkvpn_bot",
+    "photo": "posts/2026-11-15-yg-yurk-vpn.jpg"
   }
 ]
