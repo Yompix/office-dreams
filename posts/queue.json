@@ -122,5 +122,14 @@
     "button": "✋ I want YURK back",
     "url": "https://t.me/yurkvpn_bot",
     "photo": "posts/2026-11-15-yg-yurk-vpn.jpg"
+  },
+  {
+    "id": "2026-12-07-yg-yomp-publish",
+    "at": "2026-12-07T17:00:00Z",
+    "channel": "@yompixgames",
+    "text": "<b>🎮 Made a game? Put it on YOMP — for free</b>\n\nYOMP is the Yompix store for indie games, mods and apps.\n\n🆓 No listing fee — Steam asks $100 per game, we ask nothing\n⭐ You set the price in Telegram Stars, or make it free\n💰 You keep <b>80%</b> of every sale, plus all tips\n⚡ Auto-check: a clean page goes live in seconds\n🧩 Games, mods (Minecraft and more) and apps\n💸 Payout from 500 ⭐ on request (sent by hand, not instant)\n\n<b>3 steps:</b> open YOMP → Creators → sign in and add your game.\n\nJust want to play? The store is open — try something new today.",
+    "button": "🛠 Publish your game",
+    "url": "https://yompix.github.io/studio/#publish",
+    "photo": "posts/2026-12-07-yg-yomp-publish.jpg"
   }
 ]
