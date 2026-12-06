@@ -572,6 +572,16 @@ function price(p, m) {
 }
 
 function render() {
+  if (S.paused) {   // VPN на паузе: только объяснение и кнопка в бот (там «хочу обратно» и возврат звёзд)
+    let o = document.getElementById('pausebox');
+    if (!o) { o = document.createElement('div'); o.id = 'pausebox'; o.style.cssText = 'position:fixed;inset:0;z-index:999;background:#0b0d14;color:#fff;padding:32px 22px calc(32px + env(safe-area-inset-bottom));overflow:auto;font:16px/1.5 system-ui,sans-serif;white-space:pre-line;box-sizing:border-box'; document.body.appendChild(o); }
+    const esc = (x) => String(x).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'));
+    const txt = esc(String(S.paused).replace(/<\/?b>/g, '\u0001')).split('\u0001').map((x, i) => (i % 2 ? '<b>' + x + '</b>' : x)).join('');
+    const bot = S.bot ? 'https://t.me/' + S.bot : '';
+    o.innerHTML = '<div style="max-width:520px;margin:0 auto">' + txt + (bot ? '<a href="' + bot + '" style="display:block;margin-top:26px;padding:16px;border-radius:14px;background:#4d7bff;color:#fff;text-align:center;font-weight:700;text-decoration:none">' + esc(S.pausedBtn || '✋ YURK') + '</a>' : '') + '</div>';
+    const a = o.querySelector('a'); if (a && tg && tg.openTelegramLink) a.onclick = (e) => { e.preventDefault(); tg.openTelegramLink(bot); };
+    return;
+  }
   const lang = (S.lang || (tg && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || 'ru').slice(0, 2);
   T = L[lang] || (RU.includes(lang) ? L.ru : L.en);
   document.documentElement.lang = (T.locale || 'en').slice(0, 2);

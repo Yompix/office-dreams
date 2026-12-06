@@ -111,7 +111,8 @@ function create({ cfg, store, tg, send, log = console }) {
     return n;
   }
 
-  return { screen, onWant, onRefund, broadcast, wantCount, refundable };
+  const wantLabel = (u) => tr(u.lang).want(price);
+  return { wantLabel, screen, onWant, onRefund, broadcast, wantCount, refundable };
 }
 
 module.exports = { create, T };

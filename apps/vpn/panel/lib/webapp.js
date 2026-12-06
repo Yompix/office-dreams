@@ -62,6 +62,7 @@ function create({ cfg, store, bot, tg, cb = cfg.cryptoToken ? cryptoBot(cfg) : n
     const tier = tierOf(u.lang);
     return {
       brand: cfg.brand, bot: cfg.botUsername, lang: u.lang, name: u.name,
+      paused: cfg.pause && cfg.pause.on ? bot.pause.screen(u).text : null, pausedBtn: cfg.pause && cfg.pause.on ? bot.pause.wantLabel(u) : null,   // пауза VPN: приложение показывает только это
       active, expires: u.expires, daysLeft: active ? Math.ceil((u.expires - now) / 86400000) : 0,
       trial: !u.trial && !active && cfg.trialDays > 0, trialDays: cfg.trialDays,
       sub: active ? subUrl(u) : null,
