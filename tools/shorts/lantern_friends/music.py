@@ -1,7 +1,7 @@
 # Свой лоу-фай бит и звуки для шортса LANTERN. Всё синтезировано здесь, без сэмплов.
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt
-SR=48000; END=43.0; N=int(SR*END); rng=np.random.default_rng(3)
+SR=48000; END=58.0; N=int(SR*END); rng=np.random.default_rng(3)
 L=np.zeros(N); R=np.zeros(N); FX=np.zeros(N)
 def t_(d): return np.arange(int(SR*d))/SR
 def put(buf,x,at,g=1.):
@@ -47,16 +47,21 @@ def groove(a,b,chords,full):
         if full:
             for j,n in enumerate([ch[3]+12,ch[2]+12,ch[1]+24]): st(bell(n),t+BEAT*(j*1.25+.5),1,-.4+j*.4)
         t+=BAR; k+=1
-groove(0.0,20.3,sad,False)
-# пауза, затем подъём
-t=20.85
-for ch in[[57,60,64],[53,57,60],[48,52,55]]:
+S=lambda x: x+10.05 if x<25.3 else (x+14.7 if x<35 else x+15.0)
+# воспоминание: тёплые клавиши
+t=0.0
+for ch in hap[:3]:
+    st(ep([c+12 for c in ch],BAR),t,.9,-.2); st(pad(ch,BAR),t,.8); t+=BAR
+for i,n in enumerate([76,79,81,84,81,79]): st(bell(n,1.2),0.4+i*BEAT,.5,(i%2)*.6-.3)
+st(pad([57,60,64],2.0),8.15,1.0)
+groove(S(0.0),S(20.3),sad,False)
+t=S(20.85)
+for ch in[[57,60,64],[53,57,60],[48,52,55],[55,59,62],[53,57,60]]:
     st(pad(ch,BAR),t,1.2); t+=BAR
-for i in range(16):
-    st(bell(72+[0,4,7,12][i%4]-(0 if i<8 else -2),.5),24.5+i*BEAT/2,.6,(-.5+(i%3)*.5))
-rn=t_(1.6); riser=bp(rng.standard_normal(len(rn)),800,7000)*(rn/1.6)**2*.25; st(riser,28.4,1)
-# соединение — радостный грув
-groove(30.0,43.0,hap,True)
+for i,n in enumerate([72,76,79,84,79,76]*4):
+    st(bell(n,.5),34.9+i*BEAT/2,.5,(-.5+(i%3)*.5))
+rn=t_(1.6); riser=bp(rng.standard_normal(len(rn)),800,7000)*(rn/1.6)**2*.25; st(riser,S(28.4),1)
+groove(S(30.0),END,hap,True)
 M=np.stack([L,R],1)
 fade=np.clip((END-np.arange(N)/SR)/2.0,0,1); M*=fade[:,None]
 # ---- звуки ----
@@ -77,19 +82,21 @@ def whoosh(d=.6,up=True):
 def click(): t=t_(.03); return hp(rng.standard_normal(len(t)),2500)*np.exp(-t*200)*.35
 def chime(): t=t_(1.2); return sum(np.sin(2*np.pi*hz(n)*t)*np.exp(-t*4)*np.minimum(1,(t-k*.08).clip(0)*999)*.12 for k,n in enumerate([76,79,84]))
 def impact(): t=t_(2.); sub=np.sin(2*np.pi*np.cumsum(35+80*np.exp(-t*8))/SR)*np.exp(-t*2); return np.tanh((sub+lp(rng.standard_normal(len(t)),2500)*np.exp(-t*5)*.4)*1.5)*.6
-for a in(9.35,11.6,14.2): put(FX,pop(),a)
-for a in(13.1,19.9): put(FX,buzz(),a)
-put(FX,crackle(),16.9,.8); put(FX,pop(500),18.8,1.2)
-put(FX,ding(),21.25); put(FX,whoosh(.7),22.1,.8)
-put(FX,pop(1100),24.45); put(FX,click(),25.7,1.5); put(FX,whoosh(.6),26.0,.7); put(FX,pop(),26.5)
-for i in range(8): put(FX,click(),26.75+i*.12)
-put(FX,chime(),27.85); put(FX,whoosh(1.0),29.2,.9); put(FX,impact(),30.0,.9)
-put(FX,pop(800),31.0); put(FX,pop(1000),31.5); put(FX,whoosh(.6,False),37.55,.7); put(FX,pop(),39.1)
+for a in(9.35,11.6,14.2): put(FX,pop(),S(a))
+for a in(13.1,19.9): put(FX,buzz(),S(a))
+put(FX,crackle(),S(16.9),.8); put(FX,pop(500),S(18.8),1.2)
+put(FX,ding(),S(21.25)); put(FX,whoosh(.7),S(22.1),.8)
+put(FX,whoosh(.5),2.75,.6); put(FX,whoosh(.8,False),6.0,.5); put(FX,whoosh(.7),7.9,.7)
+put(FX,whoosh(.6),34.75,.7); put(FX,whoosh(.4),35.9,.5); put(FX,click(),38.25,1.5); put(FX,chime(),39.7)
+put(FX,pop(1100),39.75); put(FX,click(),40.2,1.5); put(FX,whoosh(.6),S(26.0),.7); put(FX,pop(),S(26.5))
+for i in range(8): put(FX,click(),S(26.75)+i*.12)
+put(FX,chime(),S(27.85)); put(FX,whoosh(1.0),S(29.2),.9); put(FX,impact(),S(30.0),.9)
+put(FX,pop(800),S(31.0)); put(FX,pop(1000),S(31.5)); put(FX,whoosh(.6,False),S(37.55),.7); put(FX,pop(),S(39.1))
 V,_=sf.read('voice.wav'); V=V[:N]
 # приглушение музыки под голос
 e=np.abs(V); k=int(SR*.05); env=np.convolve(e,np.ones(k)/k,'same'); env=np.clip(env/0.05,0,1)
-env=np.convolve(env,np.ones(int(SR*.2))/int(SR*.2),'same'); duck=1-.55*env
-mus=M*duck[:,None]*0.75
-mix=mus+np.stack([V,V],1)*1.0+np.stack([FX,FX],1)*.8
+env=np.convolve(env,np.ones(int(SR*.2))/int(SR*.2),'same'); duck=1-.7*env
+mus=M*duck[:,None]*0.28
+mix=mus+np.stack([V,V],1)*1.25+np.stack([FX,FX],1)*.6
 peak=np.abs(mix).max(); mix=mix/peak*.95 if peak>.95 else mix
 sf.write('mix.wav',mix,SR); print('peak',peak)
