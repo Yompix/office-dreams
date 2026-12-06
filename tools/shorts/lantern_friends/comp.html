@@ -1,0 +1,435 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:IDB;src:url(InterDisplay-Black.otf)}
+@font-face{font-family:IDBo;src:url(InterDisplay-Bold.otf)}
+@font-face{font-family:ISB;src:url(Inter-SemiBold.otf)}
+@font-face{font-family:PIX;src:url(YompixPixel.woff2)}
+html,body{margin:0;background:#000}canvas{display:block}
+</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const C=document.getElementById('c'),X=C.getContext('2d');
+const W=1080,H=1920,PH=960;
+let D=null;
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>{t=cl(t);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2};
+const eo=t=>{t=cl(t);return 1-Math.pow(1-t,3)};
+const back=t=>{t=cl(t);const c1=1.9,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const ramp=(t,a,b)=>cl((t-a)/(b-a));
+const win=(t,a,b,fi=.25,fo=.25)=>Math.min(ramp(t,a,a+fi),1-ramp(t,b-fo,b));
+function hash(n){const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)}
+function noise1(t,seed){const i=Math.floor(t),f=t-i,u=f*f*(3-2*f);return lerp(hash(i+seed*31.7),hash(i+1+seed*31.7),u)*2-1}
+function rr(x,y,w,h,r){X.beginPath();X.moveTo(x+r,y);X.arcTo(x+w,y,x+w,y+h,r);X.arcTo(x+w,y+h,x,y+h,r);X.arcTo(x,y+h,x,y,r);X.arcTo(x,y,x+w,y,r);X.closePath()}
+
+// ---------- backgrounds (pre-rendered, blurred = depth of field) ----------
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const BG={};
+function buildBG(){
+  // Тёма: тёплая комната, ночной город в окне
+  let c=mk(W,PH),g=c.getContext('2d');
+  let gr=g.createLinearGradient(0,0,0,PH);gr.addColorStop(0,'#2a1a14');gr.addColorStop(1,'#3b2418');g.fillStyle=gr;g.fillRect(0,0,W,PH);
+  // окно слева
+  g.fillStyle='#0c1022';g.fillRect(60,120,360,470);
+  let sk=g.createLinearGradient(0,120,0,590);sk.addColorStop(0,'#141a3a');sk.addColorStop(1,'#2b2346');g.fillStyle=sk;g.fillRect(70,130,340,450);
+  for(let i=0;i<9;i++){const bx=70+i*40,bh=120+hash(i+3)*230;g.fillStyle='#0b0d1c';g.fillRect(bx,580-bh,38,bh);
+    for(let yy=580-bh+12;yy<570;yy+=22)for(let xx=bx+5;xx<bx+34;xx+=11)if(hash(xx*3.1+yy)>.55){g.fillStyle=hash(xx+yy*7)>.5?'#ffcf7a':'#ffe9b0';g.fillRect(xx,yy,6,9)}}
+  g.strokeStyle='#4a3022';g.lineWidth=14;g.strokeRect(63,123,354,464);g.beginPath();g.moveTo(240,123);g.lineTo(240,587);g.stroke();
+  // полка и постер справа
+  g.fillStyle='#5a3a26';g.fillRect(700,330,330,16);
+  [['#ff9a3c',730,270,40,60],['#e2584a',790,285,34,45],['#ffd166',845,250,30,80],['#8ecae6',900,280,50,50],['#c77dff',970,265,36,65]].forEach(a=>{g.fillStyle=a[0];g.fillRect(a[1],a[2],a[3],a[4])});
+  g.fillStyle='#1d1220';g.fillRect(720,430,280,360);g.fillStyle='#ff8c42';g.fillRect(740,450,240,320);
+  g.fillStyle='#2a1520';g.beginPath();g.arc(860,590,90,0,7);g.fill();g.fillStyle='#ffd166';g.beginPath();g.arc(860,590,50,0,7);g.fill();
+  // LED-лента
+  let led=g.createLinearGradient(0,PH-60,0,PH);led.addColorStop(0,'rgba(255,140,50,0)');led.addColorStop(1,'rgba(255,140,50,.35)');g.fillStyle=led;g.fillRect(0,PH-60,W,60);
+  BG.T=blur(c,5);
+  // Лёха: холодная комната, снег за окном
+  c=mk(W,PH);g=c.getContext('2d');
+  gr=g.createLinearGradient(0,0,0,PH);gr.addColorStop(0,'#101a2c');gr.addColorStop(1,'#16233a');g.fillStyle=gr;g.fillRect(0,0,W,PH);
+  g.fillStyle='#0a0f1c';g.fillRect(640,110,380,480);
+  sk=g.createLinearGradient(0,120,0,590);sk.addColorStop(0,'#24365e');sk.addColorStop(1,'#5b7bb0');g.fillStyle=sk;g.fillRect(650,120,360,460);
+  g.fillStyle='#dfe9ff';g.beginPath();g.moveTo(650,580);for(let x=650;x<=1010;x+=20)g.lineTo(x,540+Math.sin(x*.05)*12);g.lineTo(1010,580);g.fill();
+  for(let i=0;i<5;i++){g.fillStyle='#1b2846';const bx=660+i*72,bh=80+hash(i+11)*140;g.fillRect(bx,545-bh,60,bh);g.fillStyle='#e8f0ff';g.fillRect(bx-4,545-bh-8,68,10)}
+  g.strokeStyle='#2c3b5c';g.lineWidth=14;g.strokeRect(643,113,374,474);g.beginPath();g.moveTo(830,113);g.lineTo(830,587);g.stroke();
+  // растение и полка слева
+  g.fillStyle='#24324f';g.fillRect(60,360,300,16);
+  g.fillStyle='#7a4b2a';g.fillRect(110,290,70,70);g.fillStyle='#3fae6b';for(let i=0;i<7;i++){g.beginPath();g.ellipse(145+Math.cos(i)*40,270-i*6,22,48,i-.5,0,7);g.fill()}
+  g.fillStyle='#ffb648';g.fillRect(230,300,36,60);g.fillStyle='#4cc9f0';g.fillRect(280,310,50,50);
+  g.fillStyle='#132036';g.fillRect(70,450,330,330);g.strokeStyle='#4cc9f0';g.lineWidth=6;g.strokeRect(95,475,280,280);
+  g.fillStyle='#4cc9f0';g.font='bold 60px sans-serif';g.fillText('GG',180,640);
+  led=g.createLinearGradient(0,PH-60,0,PH);led.addColorStop(0,'rgba(76,201,240,0)');led.addColorStop(1,'rgba(76,201,240,.35)');g.fillStyle=led;g.fillRect(0,PH-60,W,60);
+  BG.L=blur(c,5);
+  BG.world=buildWorld();
+}
+function blur(src,px){const c=mk(src.width,src.height),g=c.getContext('2d');g.filter=`blur(${px}px)`;g.drawImage(src,0,0);return c}
+function buildWorld(){ // общий мир: ночная поляна с костром (свой рисунок, не чужая игра)
+  const c=mk(760,430),g=c.getContext('2d');
+  let gr=g.createLinearGradient(0,0,0,430);gr.addColorStop(0,'#1a1f4a');gr.addColorStop(.6,'#3a2c5c');gr.addColorStop(1,'#2a1d3a');g.fillStyle=gr;g.fillRect(0,0,760,430);
+  for(let i=0;i<60;i++){g.fillStyle=`rgba(255,255,255,${.3+hash(i)*.7})`;g.fillRect(hash(i+1)*760,hash(i+2)*220,2+hash(i+5)*2,2+hash(i+5)*2)}
+  g.fillStyle='#f6f1d5';g.beginPath();g.arc(620,80,34,0,7);g.fill();g.fillStyle='#1a1f4a';g.beginPath();g.arc(606,72,30,0,7);g.fill();
+  g.fillStyle='#22304a';g.beginPath();g.moveTo(0,300);for(let x=0;x<=760;x+=40)g.lineTo(x,250+Math.sin(x*.012)*40+hash(x)*20);g.lineTo(760,430);g.lineTo(0,430);g.fill();
+  g.fillStyle='#1f5a3a';g.beginPath();g.moveTo(0,340);for(let x=0;x<=760;x+=20)g.lineTo(x,330+Math.sin(x*.02)*10);g.lineTo(760,430);g.lineTo(0,430);g.fill();
+  for(let i=0;i<6;i++){const tx=30+i*140+(i>2?60:0);if(tx>300&&tx<460)continue;g.fillStyle='#163c2a';g.beginPath();g.moveTo(tx,330);g.lineTo(tx+34,200);g.lineTo(tx+68,330);g.fill()}
+  return c;
+}
+
+// ---------- персонаж ----------
+const CH={
+  T:{skin:'#f1c19c',skinS:'#d99a74',hair:'#2b1c17',hood:'#ff8a3d',hoodS:'#d9662a',iris:'#5a3b22',set:'#2a2a33',setL:'#ff8a3d'},
+  L:{skin:'#f4cdb2',skinS:'#dba487',hair:'#b5652f',hood:'#5f6b80',hoodS:'#47526a',iris:'#3f7fb5',set:'#20242f',setL:'#4cc9f0',beanie:'#2f6fb0',beanieS:'#255a90'}
+};
+function drawChar(who,cx,cy,s,st){
+  const P=CH[who];X.save();X.translate(cx,cy);X.scale(s,s);
+  // тело (дыхание)
+  const br=st.breath;
+  X.save();X.translate(0,br*4);
+  X.fillStyle=P.hood;X.beginPath();X.moveTo(-300,560);X.bezierCurveTo(-290,330,-200,250,-90,235);X.lineTo(90,235);X.bezierCurveTo(200,250,290,330,300,560);X.closePath();X.fill();
+  X.fillStyle=P.hoodS;X.beginPath();X.moveTo(-300,560);X.bezierCurveTo(-292,400,-250,320,-200,285);X.bezierCurveTo(-230,380,-240,470,-230,560);X.fill();
+  X.beginPath();X.moveTo(300,560);X.bezierCurveTo(292,400,250,320,200,285);X.bezierCurveTo(230,380,240,470,230,560);X.fill();
+  // капюшон-воротник
+  X.fillStyle=P.hoodS;X.beginPath();X.ellipse(0,250,150,48,0,0,7);X.fill();
+  X.strokeStyle='#f3efe6';X.lineWidth=7;X.lineCap='round';X.beginPath();X.moveTo(-40,265);X.quadraticCurveTo(-46,330,-38,380);X.moveTo(40,265);X.quadraticCurveTo(46,330,38,380);X.stroke();
+  X.restore();
+  // шея
+  X.fillStyle=P.skinS;X.fillRect(-48,140,96,110);
+  // голова
+  X.save();X.translate(st.hx,st.hy+br*2);X.rotate(st.tilt);
+  // уши
+  X.fillStyle=P.skinS;X.beginPath();X.ellipse(-138,10,24,36,0,0,7);X.ellipse(138,10,24,36,0,0,7);X.fill();
+  // лицо
+  X.fillStyle=P.skin;X.beginPath();X.moveTo(-140,-40);X.bezierCurveTo(-142,80,-90,165,0,172);X.bezierCurveTo(90,165,142,80,140,-40);X.bezierCurveTo(140,-150,80,-185,0,-185);X.bezierCurveTo(-80,-185,-140,-150,-140,-40);X.fill();
+  // свет монитора снизу
+  let mg=X.createLinearGradient(0,40,0,175);mg.addColorStop(0,'rgba(0,0,0,0)');mg.addColorStop(1,who==='T'?'rgba(255,200,150,.18)':'rgba(140,200,255,.22)');X.fillStyle=mg;X.fill();
+  let sh=X.createRadialGradient(-30,-20,60,0,0,190);sh.addColorStop(0,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(120,50,30,.22)');X.fillStyle=sh;X.fill();
+  // тень от волос
+  X.fillStyle='rgba(120,60,40,.12)';X.beginPath();X.ellipse(0,-95,135,40,0,0,7);X.fill();
+  // румянец
+  const bl=.25+st.blush*.55;X.fillStyle=`rgba(240,110,110,${bl*.45})`;X.beginPath();X.ellipse(-82,62,30,18,0,0,7);X.ellipse(82,62,30,18,0,0,7);X.fill();
+  if(who==='L'){X.fillStyle='rgba(170,90,50,.35)';for(let i=0;i<7;i++){X.beginPath();X.arc(-95+i%4*12+(i>3?118:0)+(i>3?-12:0),45+(i%2)*9,3,0,7);X.fill()}}
+  // глаза
+  const eyeY=-6,ex=56,sc=st.eyeScale,bk=st.blink;
+  for(const sd of[-1,1]){
+    X.save();X.translate(sd*ex,eyeY);
+    X.fillStyle='#fff';X.beginPath();X.ellipse(0,0,27*sc,31*sc*(1-bk*.92),0,0,7);X.fill();
+    if(bk<.85){X.save();X.beginPath();X.ellipse(0,0,27*sc,31*sc*(1-bk*.92),0,0,7);X.clip();
+      const ix=st.lookX*11,iy=st.lookY*9;
+      X.fillStyle=P.iris;X.beginPath();X.arc(ix,iy+3,17*sc,0,7);X.fill();X.fillStyle='#120c0a';X.beginPath();X.arc(ix,iy+3,9*sc,0,7);X.fill();
+      X.fillStyle='#fff';X.beginPath();X.arc(ix+6,iy-4,5.5*sc,0,7);X.fill();X.beginPath();X.arc(ix-5,iy+9,2.5,0,7);X.fill();
+      // верхнее веко (грусть/подозрение)
+      const lid=st.lid*(sd===st.lidSide||st.lidSide===0?1:.3);
+      if(lid>0){X.fillStyle=P.skin;X.fillRect(-35,-40,70,lerp(0,40,lid))}
+      X.restore()}
+    X.strokeStyle='#2a1a14';X.lineWidth=5;X.beginPath();X.ellipse(0,0,27*sc,31*sc*(1-bk*.92),0,Math.PI*1.08,Math.PI*1.92);X.stroke();
+    X.restore();
+  }
+  // брови
+  X.strokeStyle=who==='T'?'#2b1c17':'#8a4a22';X.lineWidth=11;X.lineCap='round';
+  for(const sd of[-1,1]){const up=st.brow+(sd===1?st.browR:st.browL),ang=st.browAng;
+    const y0=-58-up*16;X.beginPath();X.moveTo(sd*30,y0+ang*14);X.quadraticCurveTo(sd*58,y0-8-ang*2,sd*86,y0+4-ang*8);X.stroke()}
+  // нос
+  X.strokeStyle=P.skinS;X.lineWidth=6;X.beginPath();X.moveTo(-4,24);X.quadraticCurveTo(-14,52,2,56);X.stroke();
+  // рот
+  const mo=st.mouth,sm=st.smile;X.save();X.translate(st.mouthX||0,98);
+  if(mo>.06){const w=46+mo*14+sm*10,h=10+mo*44;
+    X.fillStyle='#5a1f24';X.beginPath();X.moveTo(-w,-sm*6);X.bezierCurveTo(-w*.8,h*.9+sm*8,w*.8,h*.9+sm*8,w,-sm*6);X.bezierCurveTo(w*.5,-6-sm*4,-w*.5,-6-sm*4,-w,-sm*6);X.fill();
+    X.save();X.clip();X.fillStyle='#fff';X.fillRect(-w,-14,2*w,13+mo*3);X.fillStyle='#e0727a';X.beginPath();X.ellipse(0,h*.85,w*.55,h*.4,0,0,7);X.fill();X.restore();
+  } else {X.strokeStyle='#7a3a32';X.lineWidth=7;X.beginPath();X.moveTo(-34-sm*6,-sm*8);X.quadraticCurveTo(0,sm*22,34+sm*6,-sm*8);X.stroke()}
+  X.restore();
+  // волосы / шапка
+  if(who==='T'){X.fillStyle=P.hair;X.beginPath();X.moveTo(-148,-30);X.bezierCurveTo(-160,-150,-90,-215,0,-212);X.bezierCurveTo(100,-215,165,-150,148,-30);
+      X.lineTo(130,-70);X.lineTo(110,-95);X.lineTo(80,-80);X.lineTo(55,-110);X.lineTo(20,-88);X.lineTo(-10,-115);X.lineTo(-45,-90);X.lineTo(-75,-112);X.lineTo(-105,-82);X.lineTo(-130,-70);X.closePath();X.fill();
+      X.fillStyle='rgba(255,255,255,.08)';X.beginPath();X.ellipse(-40,-170,60,18,-.3,0,7);X.fill();}
+  else{X.fillStyle=P.hair;X.beginPath();X.ellipse(-120,-40,30,46,.3,0,7);X.ellipse(120,-40,30,46,-.3,0,7);X.fill();
+      X.fillStyle=P.beanie;X.beginPath();X.moveTo(-152,-60);X.bezierCurveTo(-160,-190,-80,-238,0,-238);X.bezierCurveTo(80,-238,160,-190,152,-60);X.closePath();X.fill();
+      X.fillStyle=P.beanieS;rr(-160,-100,320,56,24);X.fill();X.strokeStyle='rgba(0,0,0,.12)';X.lineWidth=6;for(let i=-130;i<=130;i+=26){X.beginPath();X.moveTo(i,-96);X.lineTo(i,-48);X.stroke()}
+      X.fillStyle='#e8eefc';X.beginPath();X.arc(0,-245,24,0,7);X.fill();}
+  // гарнитура
+  X.strokeStyle=P.set;X.lineWidth=18;X.beginPath();X.arc(0,-20,168,Math.PI*1.08,Math.PI*1.92);X.stroke();
+  for(const sd of[-1,1]){X.fillStyle=P.set;rr(sd*150-26,-40,52,96,22);X.fill();X.fillStyle=P.setL;rr(sd*150-(sd<0?26:-18)-4*sd,-20,8,56,4);X.fill()}
+  X.strokeStyle=P.set;X.lineWidth=9;X.beginPath();X.moveTo(-150,40);X.quadraticCurveTo(-130,120,-60,118);X.stroke();X.fillStyle=P.set;X.beginPath();X.ellipse(-56,118,16,12,0,0,7);X.fill();
+  if(st.talking>.05){X.fillStyle=`rgba(80,255,140,${st.talking})`;X.beginPath();X.arc(-56,118,6,0,7);X.fill()}
+  X.restore();
+  X.restore();
+}
+
+// ---------- данные и время ----------
+const VO={T:[[0.25,3.2],[9.2,10.65],[14.05,15.5],[20.8,23.0],[24.5,30.0],[35.8,37.6],[37.9,41.5]],L:[[3.35,9.05],[10.75,13.95],[15.6,20.3],[23.2,24.5],[31.4,35.7]]};
+const speaking=(w,t)=>VO[w].some(([a,b])=>t>=a-.05&&t<=b);
+function env(w,t){if(!D)return 0;const e=D.env[w],f=t*30,i=Math.floor(f),u=f-i;return lerp(e[i]||0,e[i+1]||0,u)}
+function charState(w,t){
+  const s=w==='T'?1:2, talk=speaking(w,t)?1:0;
+  const st={breath:Math.sin(t*2*Math.PI/3.6+s)*1,hx:noise1(t*.6,s)*6,hy:noise1(t*.5,s+4)*4,tilt:noise1(t*.4,s+8)*.03,
+    lookX:noise1(t*.3,s+12)*.35,lookY:.15+noise1(t*.25,s+16)*.2,eyeScale:1,lid:0,lidSide:0,brow:0,browL:0,browR:0,browAng:0,smile:.3,blush:0,talking:talk,mouth:0};
+  // моргание
+  const bt=[0.9,3.7,6.4,8.8,12.1,14.9,17.6,19.2,22.0,25.3,27.9,30.6,33.2,36.4,39.0,41.6].map(v=>v+(w==='L'?.55:0));
+  for(const b of bt){const d=t-b;if(d>=0&&d<.16)st.blink=Math.sin(d/.16*Math.PI)}st.blink=st.blink||0;
+  // рот от громкости + лёгкое дрожание
+  const e=env(w,t);st.mouth=talk?cl(Math.pow(e,.8)*1.05+(e>.1?noise1(t*14,s)*.08:0)):0;
+  if(talk&&e>.15){st.hy+=-e*5;st.tilt+=noise1(t*2.2,s+20)*.04}
+  // эмоции по сюжету
+  const em=(k,a,b)=>win(t,a,b,.3,.3)*k;
+  if(w==='T'){
+    st.brow+=em(.8,0.2,3.3)+em(.6,9.1,10.8)+em(.7,13.9,15.6);st.smile+=em(.5,0.2,3.3);
+    // грусть после «порты»
+    const sad=win(t,19.3,20.9,.4,.3);st.brow-=sad*.2;st.browAng+=sad*.9;st.smile-=sad*.7;st.lookY+=sad*.4;
+    // «Стоп!» — озарение
+    const idea=win(t,21.15,24.4,.12,.4);st.eyeScale+=idea*.18;st.brow+=idea*1.2;st.smile+=idea*.2;st.lookX=lerp(st.lookX,.5,idea);st.lookY=lerp(st.lookY,-.5,idea*.7);
+    st.brow+=em(.7,24.4,30.2);st.smile+=em(.5,24.4,30.2);
+    const joy=win(t,30.4,43,.4,.2);st.smile+=joy*.8;st.brow+=joy*.5;st.blush+=joy*.4;
+    // смотрит на Лёху (вниз) во время его реплик
+    if(!talk&&t>3.3&&t<20.3){st.lookY=lerp(st.lookY,.75,.7)}
+  } else {
+    // вздох и грусть
+    const sad=win(t,3.2,9.2,.3,.4);st.browAng+=sad*1;st.smile-=sad*.8;st.lid+=sad*.35;st.lookY+=sad*.3;st.hy+=sad*8;
+    // скепсис
+    const sk=win(t,10.6,14.1,.3,.3);st.browR+=sk*1.1;st.browL-=sk*.4;st.lid+=sk*.4;st.lidSide=-1;st.smile-=sk*.2;st.lookX=lerp(st.lookX,.6,sk);st.tilt+=sk*.06;
+    // смущение
+    const emb=win(t,15.5,20.5,.3,.4);st.blush+=emb;st.lookX=lerp(st.lookX,-.9,emb);st.lookY=lerp(st.lookY,.2,emb);st.browAng+=emb*.6;st.smile+=emb*.4;st.tilt-=emb*.07;
+    // «Это что ещё?»
+    const cf=win(t,23.1,26.6,.25,.4);st.browL+=cf*1;st.browR-=cf*.3;st.tilt+=cf*.1;st.smile-=cf*.4;
+    // вводит код — смотрит вниз
+    const tp=win(t,26.6,29.6,.3,.3);st.lookY=lerp(st.lookY,1,tp);st.hy+=tp*10;
+    // восторг
+    const wow=win(t,30.6,32.8,.15,.5);st.eyeScale+=wow*.28;st.brow+=wow*1.6;st.smile+=wow*.3;
+    const joy=win(t,32.6,43,.3,.2);st.smile+=joy*1.1;st.brow+=joy*.6;st.blush+=joy*.4;
+    if(!talk&&t<20.3&&t>0.2&&!(t>15.5)){st.lookY=lerp(st.lookY,-.7,.6)} // смотрит на Тёму (вверх)
+  }
+  st.smile=cl(st.smile,-1,1.2);st.lid=cl(st.lid,0,.8);
+  return st;
+}
+
+// ---------- иконки ----------
+function lanternIcon(x,y,s,glow,t){
+  X.save();X.translate(x,y);X.scale(s,s);
+  if(glow>0){const g=X.createRadialGradient(0,10,0,0,10,170);g.addColorStop(0,`rgba(255,182,72,${.55*glow})`);g.addColorStop(1,'rgba(255,182,72,0)');X.fillStyle=g;X.beginPath();X.arc(0,10,170,0,7);X.fill()}
+  X.strokeStyle='#3a2a18';X.lineWidth=8;X.beginPath();X.arc(0,-70,22,Math.PI,0);X.stroke();
+  X.fillStyle='#3a2a18';rr(-46,-58,92,18,6);X.fill();rr(-46,72,92,18,6);X.fill();
+  X.fillStyle='rgba(255,214,140,.25)';rr(-40,-42,80,116,10);X.fill();
+  X.strokeStyle='#3a2a18';X.lineWidth=6;X.strokeRect(-40,-42,80,116);
+  const fl=1+Math.sin(t*9)*.06+Math.sin(t*13.7)*.04;
+  X.save();X.translate(0,40);X.scale(fl,1/fl);
+  let g=X.createRadialGradient(0,-10,2,0,-10,40);g.addColorStop(0,'#fff6d6');g.addColorStop(.5,'#ffb648');g.addColorStop(1,'#ff6b2c');
+  X.fillStyle=g;X.beginPath();X.moveTo(0,-62);X.bezierCurveTo(26,-30,30,-4,0,14);X.bezierCurveTo(-30,-4,-26,-30,0,-62);X.fill();X.restore();
+  X.restore();
+}
+function serverIcon(x,y,s){X.save();X.translate(x,y);X.scale(s,s);for(let i=0;i<3;i++){X.fillStyle='#3a4256';rr(-50,-55+i*38,100,32,6);X.fill();X.fillStyle='#7cf29a';X.beginPath();X.arc(-32,-39+i*38,5,0,7);X.fill();X.fillStyle='#8892a8';X.fillRect(0,-42+i*38,36,6)}X.restore()}
+function routerIcon(x,y,s,sp,t){X.save();X.translate(x,y);X.scale(s,s);
+  X.strokeStyle='#cfd6e6';X.lineWidth=7;X.beginPath();X.moveTo(-34,-10);X.lineTo(-44,-60);X.moveTo(34,-10);X.lineTo(44,-60);X.stroke();
+  X.fillStyle='#e9edf5';rr(-60,-12,120,46,10);X.fill();for(let i=0;i<4;i++){X.fillStyle=sp>0&&hash(Math.floor(t*12)+i)>.5?'#ff4d4d':'#46d16f';X.beginPath();X.arc(-36+i*20,12,5,0,7);X.fill()}
+  if(sp>0){for(let i=0;i<8;i++){const a=i/8*6.28+t*3,r=60+sp*40*hash(i+Math.floor(t*10));X.strokeStyle=`rgba(255,${180+hash(i)*70|0},60,${sp})`;X.lineWidth=5;X.beginPath();X.moveTo(Math.cos(a)*50,Math.sin(a)*30);X.lineTo(Math.cos(a)*r,Math.sin(a)*r*.8);X.stroke()}
+    X.fillStyle=`rgba(60,60,70,${sp*.6})`;X.beginPath();X.arc(20+Math.sin(t*2)*6,-40-((t*40)%40),14,0,7);X.fill()}
+  X.restore()}
+function chip(x,y,text,icon,a,col,t,extra){
+  if(a<=0)return;const s=back(a);X.save();X.globalAlpha=cl(a*1.5);X.translate(x,y);X.scale(s,s);
+  X.font='700 44px IDBo';const tw=X.measureText(text).width,w=tw+150,h=110;
+  X.shadowColor='rgba(0,0,0,.45)';X.shadowBlur=30;X.fillStyle='rgba(18,20,30,.92)';rr(-w/2,-h/2,w,h,28);X.fill();X.shadowBlur=0;
+  X.strokeStyle=col;X.lineWidth=4;rr(-w/2,-h/2,w,h,28);X.stroke();
+  icon(-w/2+60,0);X.fillStyle='#fff';X.textBaseline='middle';X.fillText(text,-w/2+112,2);
+  if(extra)extra(w,h);
+  X.restore();
+}
+function cross(x,y,a,sz){if(a<=0)return;const s=back(a)*sz;X.save();X.translate(x,y);X.rotate(-.12);X.scale(s,s);X.globalAlpha=cl(a*2);X.strokeStyle='#ff3b4f';X.lineWidth=22;X.lineCap='round';X.shadowColor='rgba(255,40,60,.6)';X.shadowBlur=24;X.beginPath();X.moveTo(-70,-70);X.lineTo(70,70);X.moveTo(70,-70);X.lineTo(-70,70);X.stroke();X.restore()}
+
+// ---------- панели ----------
+function panel(w,t,y0,h,merge){
+  X.save();X.beginPath();X.rect(0,y0,W,h);X.clip();
+  const zoom=1+(w==='T'?win(t,21.1,24.4,.15,.6)*.08:win(t,30.5,33,.15,.6)*.08);
+  const dz=1+Math.sin(t*.2+(w==='T'?0:2))*.01;
+  X.save();X.translate(W/2,y0+h/2);X.scale(zoom*dz,zoom*dz);X.translate(-W/2,-(y0+h/2));
+  X.drawImage(BG[w],0,y0+(h-PH)/2,W,PH);
+  // живой фон
+  if(w==='T'){for(let i=0;i<14;i++){const tw=.5+.5*Math.sin(t*(1+hash(i)*2)+i*7);X.fillStyle=`rgba(255,214,140,${.15+tw*.35})`;X.beginPath();X.arc(80+hash(i+40)*330,y0+180+hash(i+50)*380,2+tw*2,0,7);X.fill()}}
+  else{X.save();X.beginPath();X.rect(650,y0+120,360,460);X.clip();for(let i=0;i<60;i++){const sp=40+hash(i)*60,xx=650+((hash(i+9)*360+Math.sin(t*1.3+i)*14)%360),yy=y0+120+((hash(i+3)*460+t*sp)%460);X.fillStyle=`rgba(255,255,255,${.5+hash(i+2)*.5})`;X.beginPath();X.arc(xx,yy,2+hash(i+4)*3,0,7);X.fill()}X.restore()}
+  // персонаж
+  const st=charState(w,t);
+  drawChar(w,W/2-175*win(t,24.15,30.5,.5,.7),y0+h*.53,1.32,st);
+  // цветовой свет
+  const lg=X.createRadialGradient(W/2,y0+h,50,W/2,y0+h,900);lg.addColorStop(0,w==='T'?'rgba(255,150,70,.12)':'rgba(80,180,255,.12)');lg.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=lg;X.fillRect(0,y0,W,h);
+  // тёплый свет LANTERN после соединения
+  if(merge>0){const g=X.createRadialGradient(W/2,w==='T'?y0+h:y0,0,W/2,w==='T'?y0+h:y0,1000);g.addColorStop(0,`rgba(255,182,72,${.28*merge})`);g.addColorStop(1,'rgba(255,182,72,0)');X.fillStyle=g;X.fillRect(0,y0,W,h)}
+  X.restore();
+  // виньетка
+  const vg=X.createRadialGradient(W/2,y0+h/2,h*.35,W/2,y0+h/2,h*.95);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.5)');X.fillStyle=vg;X.fillRect(0,y0,W,h);
+  // интерфейс звонка
+  const nm=w==='T'?'Тёма':'Лёха',tk=speaking(w,t);
+  X.font='700 40px IDBo';const tw=X.measureText(nm).width;
+  const ny=w==='T'?y0+44:y0+h-110;
+  X.fillStyle='rgba(10,12,20,.6)';rr(40,ny,tw+110,66,33);X.fill();
+  X.fillStyle=tk?'#46e07a':'rgba(255,255,255,.35)';X.beginPath();X.arc(78,ny+33,11+(tk?env(w,t)*5:0),0,7);X.fill();
+  X.fillStyle='#fff';X.textBaseline='middle';X.fillText(nm,104,ny+35);
+  if(tk){X.strokeStyle=`rgba(70,224,122,${.5+env(w,t)*.5})`;X.lineWidth=6;X.strokeRect(3,y0+3,W-6,h-6)}
+  X.restore();
+}
+
+// ---------- субтитры ----------
+function chunks(){ // группы по 1-3 слова, разрыв по знакам
+  const out=[];let cur=[];for(const w of D.words){if(w[4])continue;cur.push(w);const end=/[.,!?…]$/.test(w[0]);if(end||cur.length>=3){out.push(cur);cur=[]}}if(cur.length)out.push(cur);return out}
+let CK=null;
+function captions(t,y){
+  if(!CK)CK=chunks();
+  let c=null;for(const g of CK){if(t>=g[0][1]-.08&&t<=g[g.length-1][2]+.25){c=g}}
+  if(!c)return;const who=c[0][3],col=who==='T'?'#ffb070':'#7fd8ff';
+  const a=eo(ramp(t,c[0][1]-.08,c[0][1]+.06));
+  X.save();X.font='900 92px IDB';X.textBaseline='middle';X.textAlign='left';
+  const txt=c.map(w=>w[0].toUpperCase());const ws=txt.map(s=>X.measureText(s).width),sp=26;let tot=ws.reduce((a,b)=>a+b,0)+sp*(ws.length-1);
+  let sc=Math.min(1,960/tot);X.translate(W/2,y);X.scale(sc*(.9+.1*back(a)),sc*(.9+.1*back(a)));let x=-tot/2;
+  for(let i=0;i<c.length;i++){const on=t>=c[i][1]-.03;X.lineWidth=18;X.lineJoin='round';X.strokeStyle='rgba(0,0,0,.85)';X.globalAlpha=a;X.strokeText(txt[i],x,0);
+    X.fillStyle=on?col:'#fff';X.fillText(txt[i],x,0);x+=ws[i]+sp}
+  X.restore();
+}
+
+// ---------- карточки LANTERN ----------
+const CODE='4827 1930';
+function phoneCard(x,y,a,mode,t){
+  if(a<=0)return;const s=back(a);X.save();X.translate(x,y);X.scale(s*.74,s*.74);X.globalAlpha=cl(a*1.6);
+  X.shadowColor='rgba(0,0,0,.6)';X.shadowBlur=50;X.fillStyle='#14110d';rr(-250,-190,500,380,42);X.fill();X.shadowBlur=0;
+  X.strokeStyle='#ffb648';X.lineWidth=5;rr(-250,-190,500,380,42);X.stroke();
+  lanternIcon(-185,-130,.32,0,t);X.fillStyle='#ffb648';X.font='900 46px IDB';X.textBaseline='middle';X.fillText('LANTERN',-140,-128);
+  X.fillStyle='#b9ab95';X.font='600 32px ISB';
+  if(mode.k==='host'){
+    X.fillText(mode.p<.5?'Создать комнату':'Код комнаты',-200,-50);
+    if(mode.p<.5){X.fillStyle=mode.p>.3?'#ffcf80':'#ffb648';rr(-200,0,400,100,24);X.fill();X.fillStyle='#14110d';X.font='900 44px IDB';X.textAlign='center';X.fillText('+ СОЗДАТЬ',0,52)}
+    else{X.fillStyle='#f3eadb';X.font='900 80px IDB';X.textAlign='center';X.fillText(CODE,0,40);X.fillStyle='#8d806c';X.font='600 28px ISB';X.fillText('отправь другу',0,120)}
+  } else {
+    X.fillText(mode.ok?'Ты в комнате друга':'Войти по коду',-200,-50);
+    X.fillStyle='#241e17';rr(-200,-5,400,100,22);X.fill();X.strokeStyle=mode.ok?'#46e07a':'#3a2f22';X.lineWidth=4;rr(-200,-5,400,100,22);X.stroke();
+    const n=Math.floor(mode.p*9);X.fillStyle='#f3eadb';X.font='900 64px IDB';X.textAlign='center';X.fillText(CODE.slice(0,n)+(Math.floor(t*3)%2&&!mode.ok?'|':''),0,48);
+    if(mode.ok){X.fillStyle='#46e07a';X.font='900 38px IDB';X.fillText('✓ ПОДКЛЮЧЕНО',0,140)}
+  }
+  X.restore();
+}
+// общий мир (окно игры) после соединения
+function worldWindow(t,a){
+  if(a<=0)return;const s=lerp(.55,.86,eo(a));X.save();X.translate(W/2,H/2);X.scale(s,s);X.globalAlpha=cl(a*1.5);
+  X.shadowColor='rgba(255,182,72,.5)';X.shadowBlur=60;X.fillStyle='#000';rr(-380,-215,760,430,30);X.fill();X.shadowBlur=0;
+  X.save();rr(-380,-215,760,430,30);X.clip();X.drawImage(BG.world,-380,-215);
+  // костёр
+  const fx=0,fy=120;const g=X.createRadialGradient(fx,fy-10,5,fx,fy-10,220);g.addColorStop(0,'rgba(255,170,60,.55)');g.addColorStop(1,'rgba(255,170,60,0)');X.fillStyle=g;X.fillRect(-380,-215,760,430);
+  X.fillStyle='#5a3418';X.save();X.translate(fx,fy+30);X.rotate(.3);X.fillRect(-50,-8,100,16);X.rotate(-.6);X.fillRect(-50,-8,100,16);X.restore();
+  for(let i=0;i<3;i++){const fl=1+Math.sin(t*10+i*2)*.12;X.save();X.translate(fx+(i-1)*14,fy+22);X.scale(fl,1/fl);X.fillStyle=['#ff6b2c','#ffb648','#fff1c4'][i];const hh=[70,52,30][i];X.beginPath();X.moveTo(0,-hh);X.bezierCurveTo(20,-hh*.5,24,-6,0,6);X.bezierCurveTo(-24,-6,-20,-hh*.5,0,-hh);X.fill();X.restore()}
+  for(let i=0;i<10;i++){const p=(t*.6+hash(i))%1;X.fillStyle=`rgba(255,200,100,${1-p})`;X.beginPath();X.arc(fx+Math.sin(i*3+t*2)*30*p,fy-40-p*160,3,0,7);X.fill()}
+  // два аватара: оранжевая толстовка и синяя шапка
+  const av=(x,col,hat,ph,wave)=>{const bob=Math.abs(Math.sin(t*3+ph))*6;X.save();X.translate(x,fy+40-bob);
+    X.fillStyle='rgba(0,0,0,.35)';X.beginPath();X.ellipse(0,bob+38,34,9,0,0,7);X.fill();
+    X.fillStyle='#2b2b3a';X.fillRect(-16,0,13,38);X.fillRect(3,0,13,38);
+    X.fillStyle=col;rr(-26,-62,52,66,14);X.fill();
+    // рука машет
+    X.save();X.translate(x<0?20:-20,-52);X.rotate((x<0?-1:1)*(2.3+Math.sin(t*9)*.35*wave));X.fillStyle=col;rr(-7,0,14,40,7);X.fill();X.fillStyle='#f1c19c';X.beginPath();X.arc(0,44,8,0,7);X.fill();X.restore();
+    X.fillStyle='#f1c19c';X.beginPath();X.arc(0,-88,28,0,7);X.fill();
+    if(hat){X.fillStyle='#2f6fb0';X.beginPath();X.arc(0,-94,29,Math.PI,0);X.fill();X.fillStyle='#e8eefc';X.beginPath();X.arc(0,-125,8,0,7);X.fill()}
+    else{X.fillStyle='#2b1c17';X.beginPath();X.arc(0,-96,29,Math.PI*1.05,Math.PI*1.95);X.fill()}
+    X.fillStyle='#1a1010';X.fillRect(-11,-92,6,8);X.fillRect(6,-92,6,8);X.strokeStyle='#1a1010';X.lineWidth=3;X.beginPath();X.arc(0,-80,8,.2,Math.PI-.2);X.stroke();
+    X.restore()};
+  const inA=eo(ramp(t,30.9,31.7));
+  av(lerp(-420,-120,inA),'#ff8a3d',false,0,ramp(t,31.6,32));
+  av(lerp(420,120,eo(ramp(t,31.4,32.2))),'#5f6b80',true,1.3,ramp(t,32.2,32.6));
+  X.restore();
+  X.strokeStyle='#ffb648';X.lineWidth=6;rr(-380,-215,760,430,30);X.stroke();
+  X.fillStyle='#ffb648';X.font='900 34px IDB';X.textAlign='center';X.textBaseline='middle';X.fillStyle='rgba(20,17,13,.85)';rr(-150,-245,300,60,30);X.fill();X.fillStyle='#ffb648';X.fillText(window.EN?'ONE ROOM':'ОДНА КОМНАТА',0,-214);
+  X.restore();
+}
+
+// ---------- финал ----------
+function endCard(t,a){
+  if(a<=0)return;X.save();X.globalAlpha=cl(a);
+  let g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1c140c');g.addColorStop(1,'#0c0a08');X.fillStyle=g;X.fillRect(0,0,W,H);
+  for(let i=0;i<40;i++){const p=(t*.08+hash(i))%1;X.fillStyle=`rgba(255,182,72,${.5*(1-p)})`;X.beginPath();X.arc(hash(i+7)*W,H-p*H,2+hash(i+3)*3,0,7);X.fill()}
+  const k=t-37.8;
+  lanternIcon(W/2,520,1.6*back(ramp(k,0,.5)),1,t);
+  X.textAlign='center';X.textBaseline='middle';
+  X.globalAlpha=cl(a)*eo(ramp(k,.2,.6));X.fillStyle='#ffb648';X.font='900 150px IDB';X.fillText('LANTERN',W/2,820);
+  X.globalAlpha=cl(a)*eo(ramp(k,.4,.8));X.fillStyle='#f3eadb';X.font='900 64px IDB';X.fillText('Играй с другом,',W/2,960);X.fillText('как по локалке',W/2,1040);
+  X.fillStyle='#b9ab95';X.font='600 38px ISB';X.fillText('Minecraft и другие LAN-игры',W/2,1140);X.fillText('ПК и Android · вход по коду · в тесте',W/2,1195);
+  // Telegram
+  const ta=eo(ramp(k,1.3,1.8)),ts=back(ramp(k,1.3,1.8));X.globalAlpha=cl(a)*ta;X.save();X.translate(W/2,1430);X.scale(ts,ts);
+  X.fillStyle='#229ED9';rr(-400,-95,800,190,95);X.fill();
+  X.fillStyle='#fff';X.beginPath();X.arc(-300,0,62,0,7);X.fill();X.fillStyle='#229ED9';X.beginPath();X.moveTo(-332,-4);X.lineTo(-262,-34);X.lineTo(-276,30);X.lineTo(-298,12);X.lineTo(-308,26);X.lineTo(-306,6);X.closePath();X.fill();
+  X.fillStyle='#fff';X.textAlign='left';X.font='900 50px IDB';X.fillText('@yompixgames',-215,-22);X.font='600 34px ISB';X.fillText('как скачать — в канале',-215,32);
+  X.restore();
+  X.globalAlpha=cl(a)*eo(ramp(k,2.3,2.7));X.fillStyle='#f3eadb';X.font='900 52px IDB';X.fillText('👇 ссылка в описании',W/2,1620);
+  X.globalAlpha=cl(a)*.55;X.fillStyle='#8d806c';X.font='600 26px ISB';X.fillText('Неофициальное приложение. Не связано с Mojang и Microsoft.',W/2,1840);
+  X.restore();
+}
+
+// ---------- кадр ----------
+function render(t){
+  X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.fillStyle='#000';X.fillRect(0,0,W,H);
+  const merge=eo(ramp(t,30.0,31.2));
+  // разлёт панелей на «800 км»
+  const gap=win(t,5.2,20.5,.8,.6)*90*(1-merge);
+  panel('T',t,0,PH-gap/2,merge);
+  panel('L',t,PH+gap/2,PH-gap/2,merge);
+  // разделитель
+  X.save();
+  if(gap>2){X.fillStyle='#0b0b10';X.fillRect(0,PH-gap/2,W,gap);
+    // маршрут
+    const pa=eo(ramp(t,5.3,6.2));X.strokeStyle='rgba(255,255,255,.5)';X.setLineDash([14,14]);X.lineDashOffset=-t*40;X.lineWidth=5;X.beginPath();X.moveTo(140,PH);X.lineTo(140+800*pa,PH);X.stroke();X.setLineDash([]);
+    X.fillStyle='#ffb070';X.beginPath();X.arc(140,PH,14,0,7);X.fill();X.fillStyle='#7fd8ff';X.beginPath();X.arc(140+800*pa,PH,14,0,7);X.fill();
+    const km=Math.round(800*eo(ramp(t,5.4,6.3)));X.font='900 56px IDB';X.textAlign='center';X.textBaseline='middle';
+    const kw=X.measureText(km+' КМ').width+60;X.fillStyle='#0b0b10';X.fillRect(W/2-kw/2,PH-40,kw,80);X.fillStyle='#fff';X.fillText(km+' КМ',W/2,PH+2);
+  } else if(merge<1){X.fillStyle='rgba(255,255,255,.25)';X.fillRect(0,PH-2,W,4)}
+  // луч LANTERN
+  const beam=win(t,29.4,31.6,.5,.8);
+  if(beam>0){const g=X.createLinearGradient(0,PH-200,0,PH+200);g.addColorStop(0,'rgba(255,182,72,0)');g.addColorStop(.5,`rgba(255,220,150,${.9*beam})`);g.addColorStop(1,'rgba(255,182,72,0)');X.fillStyle=g;X.fillRect(0,PH-200,W,400)}
+  X.restore();
+
+  // ===== события =====
+  // хук сверху
+  const hk=win(t,0.0,3.3,.2,.3);
+  if(hk>0){X.save();X.globalAlpha=hk;X.font='900 64px IDB';X.textAlign='center';X.textBaseline='middle';X.lineWidth=14;X.strokeStyle='rgba(0,0,0,.8)';X.lineJoin='round';
+    const s=back(ramp(t,0,.35));X.translate(W/2,170);X.scale(s,s);X.strokeText('ДРУЗЬЯ 10 ЛЕТ.',0,0);X.fillStyle='#fff';X.fillText('ДРУЗЬЯ 10 ЛЕТ.',0,0);
+    X.strokeText('А ТЕПЕРЬ — РАЗНЫЕ ГОРОДА',0,80);X.fillStyle='#ffb070';X.fillText('А ТЕПЕРЬ — РАЗНЫЕ ГОРОДА',0,80);X.restore()}
+  // сервер
+    const srv=win(t,9.35,15.2,.25,.3);
+  chip(790,230,'Сервер',(x,y)=>serverIcon(x,y,.55),srv,'#8892a8',t,(w,h)=>{});
+  const mon=win(t,11.6,14.0,.25,.3);
+  chip(800,PH+270,'каждый месяц',(x,y)=>{X.font='900 50px IDB';X.fillStyle='#ffd166';X.textAlign='center';X.fillText('₽',x,y+4);X.textAlign='left'},mon,'#ffd166',t);
+  cross(790,230,ramp(t,13.1,13.35)*win(t,13.0,15.2,.01,.3),.7);
+  // порты
+  const prt=win(t,14.2,20.6,.25,.35);
+  chip(760,230,'Открыть порты',(x,y)=>routerIcon(x,y+6,.42,0,t),prt,'#cfd6e6',t);
+  // флешбек Лёхи: роутер искрит
+  const fb=win(t,16.7,20.6,.3,.35);
+  if(fb>0){X.save();X.globalAlpha=fb;const bx=235,by=PH+340;X.fillStyle='rgba(18,20,30,.9)';X.beginPath();X.ellipse(bx,by,175,135,0,0,7);X.fill();
+    X.beginPath();X.arc(bx+150,by+140,22,0,7);X.fill();X.beginPath();X.arc(bx+190,by+185,12,0,7);X.fill();
+    routerIcon(bx,by+10,.95,ramp(t,16.9,17.2),t);X.restore()}
+  const mom=win(t,18.8,20.6,.15,.35);
+  if(mom>0){X.save();X.globalAlpha=cl(mom*1.5);const s=back(mom);X.translate(W/2,PH+800);X.rotate(-.05);X.scale(s,s);X.font='900 60px IDB';X.textAlign='center';X.textBaseline='middle';
+    X.fillStyle='#ff3b4f';rr(-430,-60,860,120,24);X.fill();X.fillStyle='#fff';X.fillText('МАМА: «ГДЕ ИНТЕРНЕТ?!»',0,4);X.restore()}
+  cross(760,230,ramp(t,19.9,20.15)*win(t,19.8,20.6,.01,.35),.8);
+  // «Стоп.» — вспышка идеи и фонарь
+  const st=win(t,21.25,24.0,.1,.4);
+  if(st>0){X.save();X.globalAlpha=st*.35;X.fillStyle='#fff6d6';X.fillRect(0,0,W,PH);X.restore();}
+  const ln=win(t,22.3,30.0,.3,.4);
+  lanternIcon(860,330,.9*back(ramp(t,22.3,22.75))*(ln>0?1:0),ln,t);
+  // карточки LANTERN
+  const hc=win(t,24.4,30.1,.3,.4);
+  phoneCard(825,PH-330,hc,{k:'host',p:ramp(t,25.5,25.9)},t);
+  // летящий код
+  const fly=ramp(t,26.0,26.6);if(fly>0&&fly<1){const y=lerp(PH-300,PH+440,ease(fly));X.save();X.font='900 70px IDB';X.textAlign='center';X.fillStyle='#ffb648';X.shadowColor='#ffb648';X.shadowBlur=30;X.fillText(CODE,825,y);X.restore()}
+  const jc=win(t,26.5,30.1,.25,.4);
+  phoneCard(825,PH+420,jc,{k:'join',p:ramp(t,26.7,27.7),ok:t>27.85},t);
+  // мир
+  worldWindow(t,win(t,30.6,37.9,.5,.4));
+  // субтитры
+  if(t<37.8){
+    let cy=PH;const gp=win(t,5.2,20.5,.8,.6)*90;if(gp>2){const sp=CK&&CK.find(g=>t>=g[0][1]-.08&&t<=g[g.length-1][2]+.25);cy=sp&&sp[0][3]==='L'?PH+gp/2+80:PH-gp/2-80}
+    if(t>24.4&&t<30.2)cy=PH;if(t>30.6)cy=H/2+300;
+    captions(t,cy);
+  }
+  endCard(t,ramp(t,37.6,38.0));
+  // вспышка соединения
+  const fl=win(t,30.0,30.6,.08,.45);if(fl>0){X.fillStyle=`rgba(255,230,180,${fl*.8})`;X.fillRect(0,0,W,H)}
+}
+function poster(){const t=34;X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;
+  let g=X.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1c140c');g.addColorStop(1,'#0c0a08');X.fillStyle=g;X.fillRect(0,0,W,H);
+  for(let i=0;i<40;i++){X.fillStyle=`rgba(255,182,72,${.4*hash(i+2)})`;X.beginPath();X.arc(hash(i+7)*W,hash(i+9)*H,2+hash(i+3)*3,0,7);X.fill()}
+  lanternIcon(W/2,330,1.3,1,t);X.textAlign='center';X.textBaseline='middle';
+  X.fillStyle='#ffb648';X.font='900 150px IDB';X.fillText('LANTERN',W/2,600);
+  X.fillStyle='#f3eadb';X.font='900 62px IDB';X.fillText('Play with a friend',W/2,730);X.fillText('like you are on one LAN',W/2,805);
+  X.save();X.translate(0,250);worldWindow(t,1);X.restore();
+  X.fillStyle='#b9ab95';X.font='600 40px ISB';X.fillText('Room code  ·  Windows + Android  ·  in testing',W/2,1560);
+  X.globalAlpha=.6;X.fillStyle='#8d806c';X.font='600 28px ISB';X.fillText('Unofficial app. Not affiliated with Mojang or Microsoft.',W/2,1840);}
+window.poster=poster;window.render=render;
+window.ready=(async()=>{await document.fonts.load('900 40px IDB');await document.fonts.load('700 40px IDBo');await document.fonts.load('600 40px ISB');
+  D=window.__D;buildBG();render(0);return true})();
+</script></body></html>

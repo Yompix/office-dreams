@@ -15,6 +15,7 @@
 - Не обещать дат, кроме 22 ноября для What the Lake Keeps.
 
 ## Сделано
+- `lantern_friends` (6 дек, RU) — «Два друга и LANTERN»: мини-история, два голоса ElevenLabs, своя 2D-анимация; ведёт в @yompixgames (там пост LANTERN 7 дек с кнопкой скачивания). Исходники — `tools/shorts/lantern_friends/`.
 - `spot` — Spot the anomaly (HTS, 3 раунда «что изменилось на камере»).
 - `rules` — 4 rules of the night shift (HTS).
 

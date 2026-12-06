@@ -42,10 +42,28 @@
     "button": "🎮 Play in Telegram"
   },
   {
+    "id": "2026-11-13-yg-hts-update",
+    "at": "2026-11-12T14:23:00Z",
+    "channel": "@yompixgames",
+    "text": "<b>🌙 Hush Till Six — a big week of fixes</b>\n\nBehind the scenes: both lobby lifts open on the security camera. Until this week the second one opened onto a bare wall. Now there is a dark cabin inside, and you can log it from either lobby camera.\n\nAlso new:\n🎬 all four endings were re-staged\n📓 the anomaly log has 5 buttons instead of 8\n⚙️ language and graphics change without a reload on every tap\n🧹 the janitor no longer mops through walls\n\nPlay free in your browser, phone or PC. The Google Play version is in closed testing.",
+    "button": "▶️ Play in browser",
+    "url": "https://yompix.github.io",
+    "photo": "posts/2026-11-13-yg-hts-update.jpg"
+  },
+  {
     "id": "2026-11-13-airdrop-how",
     "at": "2026-11-13T16:00:00Z",
     "text": "<b>🪂 How the airdrop works — plainly</b>\n\n🎮 You earn airdrop points just by playing: releases, upgrades, quests, floors, daily missions and check-ins. The server counts them from real progress — nothing you can fake.\n✅ Only verified players share the airdrop. Verify once with any contribution (a $1 deposit in SOL, Telegram Stars, or any shop purchase).\n🔔 When the launch fund reaches $5,000, the server freezes everyone's points by itself and splits 90,000,000 OFFX by points. You claim your share in the game.\n\n👉 Check your points in Airdrop → Points.\n<i>Points are not money. Crypto is risky: the OFFX price is set by the market, and can go down.</i>",
     "button": "🪂 Open Airdrop"
+  },
+  {
+    "id": "2026-11-15-yg-yurk-vpn",
+    "at": "2026-11-15T17:00:00Z",
+    "channel": "@yompixgames",
+    "text": "<b>🛡 Meet YURK VPN — my new project</b>\n\nI got tired of VPNs that drop every five minutes, so I built my own. One tap, and every site and video opens — fast, no buffering.\n\n⚡ No speed limits\n🥷 Invisible to DPI: your traffic looks like a normal website (VLESS Reality)\n🌍 Servers in the Netherlands, the USA and Singapore\n📱 Phone, PC and Mac on one subscription\n🔒 No logs: we don't keep which sites you open\n🎁 <b>3 days free</b>, no card needed\n💸 Invite friends and get <b>20%</b> of every payment they make\n\nIt all lives in Telegram: open the bot, tap \"Open YURK\" and you're connected in a minute.\n\nMade by me at Yompix, the studio behind Hush Till Six. The only official bot is @yurkvpn_bot.",
+    "button": "🛡 Try YURK free",
+    "url": "https://t.me/yurkvpn_bot",
+    "photo": "posts/2026-11-15-yg-yurk-vpn.jpg"
   },
   {
     "id": "2026-11-16-city-walk",
@@ -88,24 +106,6 @@
     "button": "🪙 Airdrop → Token"
   },
   {
-    "id": "2026-11-13-yg-hts-update",
-    "at": "2026-11-12T14:23:00Z",
-    "channel": "@yompixgames",
-    "text": "<b>🌙 Hush Till Six — a big week of fixes</b>\n\nBehind the scenes: both lobby lifts open on the security camera. Until this week the second one opened onto a bare wall. Now there is a dark cabin inside, and you can log it from either lobby camera.\n\nAlso new:\n🎬 all four endings were re-staged\n📓 the anomaly log has 5 buttons instead of 8\n⚙️ language and graphics change without a reload on every tap\n🧹 the janitor no longer mops through walls\n\nPlay free in your browser, phone or PC. The Google Play version is in closed testing.",
-    "button": "▶️ Play in browser",
-    "url": "https://yompix.github.io",
-    "photo": "posts/2026-11-13-yg-hts-update.jpg"
-  },
-  {
-    "id": "2026-11-15-yg-yurk-vpn",
-    "at": "2026-11-15T17:00:00Z",
-    "channel": "@yompixgames",
-    "text": "<b>🛡 Meet YURK VPN — my new project</b>\n\nI got tired of VPNs that drop every five minutes, so I built my own. One tap, and every site and video opens — fast, no buffering.\n\n⚡ No speed limits\n🥷 Invisible to DPI: your traffic looks like a normal website (VLESS Reality)\n🌍 Servers in the Netherlands, the USA and Singapore\n📱 Phone, PC and Mac on one subscription\n🔒 No logs: we don't keep which sites you open\n🎁 <b>3 days free</b>, no card needed\n💸 Invite friends and get <b>20%</b> of every payment they make\n\nIt all lives in Telegram: open the bot, tap \"Open YURK\" and you're connected in a minute.\n\nMade by me at Yompix, the studio behind Hush Till Six. The only official bot is @yurkvpn_bot.",
-    "button": "🛡 Try YURK free",
-    "url": "https://t.me/yurkvpn_bot",
-    "photo": "posts/2026-11-15-yg-yurk-vpn.jpg"
-  },
-  {
     "id": "2026-12-05-yg-yomp-store",
     "at": "2026-12-05T17:00:00Z",
     "channel": "@yompixgames",
@@ -124,8 +124,17 @@
     "photo": "posts/2026-11-15-yg-yurk-vpn.jpg"
   },
   {
-    "id": "2026-12-07-yg-yomp-publish",
+    "id": "2026-12-07-yg-lantern",
     "at": "2026-12-07T17:00:00Z",
+    "channel": "@yompixgames",
+    "text": "<b>🏮 LANTERN: how to play with a friend</b>\n\n<b>1. Download</b> (button below): Windows or Android. On Windows unzip the whole folder and open LANTERN.exe. If Windows warns you: More info → Run anyway.\n\n<b>2. You host</b>\n• Java: open your world → Esc → Open to LAN → Start.\n• Bedrock: Settings → Multiplayer → turn on Visible to LAN players.\nThen in LANTERN: Create game → open my Minecraft world to friends. You get a room code.\n\n<b>3. Your friend</b>: LANTERN → Join by code → enters the code. Your world appears in their Minecraft (Java: Multiplayer, Bedrock: Friends).\n\n🎮 Other LAN games: Any games → create a network → friend joins by code → choose LAN in the game.\n\n🧪 In testing. Unofficial app, not affiliated with Mojang or Microsoft.",
+    "button": "⬇️ Download LANTERN",
+    "url": "https://office-dreams-production.up.railway.app/lantern/download",
+    "photo": "posts/2026-12-07-yg-lantern.jpg"
+  },
+  {
+    "id": "2026-12-07-yg-yomp-publish",
+    "at": "2026-12-09T17:00:00Z",
     "channel": "@yompixgames",
     "text": "<b>🎮 Made a game? Put it on YOMP — for free</b>\n\nYOMP is the Yompix store for indie games, mods and apps.\n\n🆓 No listing fee — Steam asks $100 per game, we ask nothing\n⭐ You set the price in Telegram Stars, or make it free\n💰 You keep <b>80%</b> of every sale, plus all tips\n⚡ Auto-check: a clean page goes live in seconds\n🧩 Games, mods (Minecraft and more) and apps\n💸 Payout from 500 ⭐ on request (sent by hand, not instant)\n\n<b>3 steps:</b> open YOMP → Creators → sign in and add your game.\n\nJust want to play? The store is open — try something new today.",
     "button": "🛠 Publish your game",
