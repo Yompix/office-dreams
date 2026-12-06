@@ -48,6 +48,7 @@ function open(file) {
   const pcols = db.prepare('PRAGMA table_info(payments)').all().map((c) => c.name);
   if (!pcols.includes('method')) db.exec("ALTER TABLE payments ADD COLUMN method TEXT DEFAULT 'stars'");
   if (!pcols.includes('usd')) db.exec('ALTER TABLE payments ADD COLUMN usd REAL DEFAULT 0');
+  if (!pcols.includes('refunded')) db.exec('ALTER TABLE payments ADD COLUMN refunded INTEGER DEFAULT 0');
   for (const [c, def] of [['kind', "TEXT DEFAULT 'vps'"], ['ws_path', "TEXT DEFAULT ''"], ['rhost', "TEXT DEFAULT ''"], ['rport', 'INTEGER DEFAULT 0']]) {
     if (!cols.includes(c)) db.exec(`ALTER TABLE nodes ADD COLUMN ${c} ${def}`);
   }
@@ -207,6 +208,10 @@ function open(file) {
       return true;
     },
     paidOutSince: (ts) => (db.prepare("SELECT COALESCE(SUM(cents), 0) AS c FROM withdrawals WHERE status = 'paid' AND ts >= ?").get(ts).c || 0),
+    paymentsOf: (uid) => db.prepare('SELECT * FROM payments WHERE uid = ? ORDER BY ts').all(uid),
+    markRefunded: (charge) => db.prepare('UPDATE payments SET refunded = 1 WHERE charge = ?').run(charge),
+    endSub: (uid, now = Date.now()) => db.prepare('UPDATE users SET expires = MIN(expires, ?) WHERE id = ?').run(now, uid),
+    allUsers: () => db.prepare('SELECT id, name, lang, banned FROM users ORDER BY id').all(),
     kvGet: (k) => (db.prepare('SELECT v FROM kv WHERE k = ?').get(k) || {}).v ?? null,
     kvSet: (k, v) => db.prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, String(v)),
 

@@ -6,6 +6,7 @@ const { DAY } = require('./store.js');
 const Money = require('./money.js');
 const Quota = require('./quota.js');
 const Referral = require('./referral.js');
+const Pause = require('./pause.js');
 
 const fmtDate = (ms) => new Date(ms).toISOString().slice(0, 10).split('-').reverse().join('.');
 
@@ -16,6 +17,8 @@ function create({ cfg, store, tg, cb = null, log = console }) {
   const planById = (id, tier = 'mid') => plansFor(tier).find((p) => p.id === id);
   const send = (chat, text, kb) => tg.call('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) });
   const referral = Referral.create({ cfg, store, send, cb, log });
+  const pause = Pause.create({ cfg, store, tg, send, log });
+  const paused = () => cfg.pause.on;
 
   function menu(u, now = Date.now()) {
     const t = pick(u.lang);
@@ -57,7 +60,7 @@ function create({ cfg, store, tg, cb = null, log = console }) {
     const [cmd, ...a] = text.trim().split(/\s+/);
     if (cmd === '/stats') {
       const s = store.stats();
-      return send(chat, `📊 Пользователей: ${s.users} (+${s.new24h} за сутки)\nАктивных: ${s.active}\nПлатили: ${s.paying}\nОплат: ${s.payments}, звёзд всего: ${s.stars}, за 30 дн.: ${s.stars30d}\nУзлов: ${s.nodes}`);
+      return send(chat, (paused() ? `⏸ ПАУЗА. Хотят вернуть: ${pause.wantCount()} из ${cfg.pause.need} (по ${cfg.pause.price} ⭐)\n` : '') + `📊 Пользователей: ${s.users} (+${s.new24h} за сутки)\nАктивных: ${s.active}\nПлатили: ${s.paying}\nОплат: ${s.payments}, звёзд всего: ${s.stars}, за 30 дн.: ${s.stars30d}\nУзлов: ${s.nodes}`);
     }
     if (cmd === '/money') return send(chat, Money.text(Money.report(store, cfg)));
     if (cmd === '/nodes') {
@@ -93,6 +96,7 @@ function create({ cfg, store, tg, cb = null, log = console }) {
     const { user } = store.ensureUser(m.from, ref, now);
     const t = pick(user.lang);
     if (isAdmin(m.from.id) && /^\/(stats|money|nodes|addnode|node_off|node_on|give|admin)\b/.test(text)) return onAdmin(chat, text);
+    if (paused()) { const s = pause.screen(user); return send(chat, s.text, s.kb); }
     if (text.startsWith('/key')) return showKey(chat, user, now);
     if (text.startsWith('/android') || /^\/start android\b/.test(text)) return sendApk(chat, user);
     if (/^\/start app\b/.test(text)) return send(chat, '📱 YURK', [[{ text: t.bAppLogin, url: `${cfg.publicUrl}/applogin/${user.token}` }]]);
@@ -114,6 +118,12 @@ function create({ cfg, store, tg, cb = null, log = console }) {
     const out = (text, kb) => (mid
       ? tg.call('editMessageText', { chat_id: chat, message_id: mid, text, parse_mode: 'HTML', disable_web_page_preview: true, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}) }).catch(() => send(chat, text, kb))
       : send(chat, text, kb));
+    const wd0 = /^wd_(ok|no):(\d+)$/.exec(d);
+    if (paused() && !(wd0 && isAdmin(q.from.id))) {
+      if (d === 'p:want') { const s = pause.screen(store.user(u.id)); return out(s.text + '\n\n' + await pause.onWant(u), pause.screen(store.user(u.id)).kb); }
+      if (d === 'p:refund') { const r = await pause.onRefund(u); const s = pause.screen(store.user(u.id)); return out(s.text + (r ? '\n\n' + r : ''), s.kb); }
+      const s = pause.screen(u); return out(s.text, s.kb);
+    }
     if (d === 'menu') { const mn = menu(u, now); return out(mn.text, mn.kb); }
     if (d === 'trial') {
       const exp = cfg.trialDays > 0 ? store.startTrial(u.id, cfg.trialDays, now) : 0;
@@ -152,8 +162,8 @@ function create({ cfg, store, tg, cb = null, log = console }) {
   }
 
   async function onPreCheckout(q) {
-    const ok = !!checkPayload(q.invoice_payload, q.currency, q.total_amount);
-    return tg.call('answerPreCheckoutQuery', { pre_checkout_query_id: q.id, ok, ...(ok ? {} : { error_message: 'Plan changed, please try again' }) });
+    const ok = !paused() && !!checkPayload(q.invoice_payload, q.currency, q.total_amount);
+    return tg.call('answerPreCheckoutQuery', { pre_checkout_query_id: q.id, ok, ...(ok ? {} : { error_message: paused() ? 'YURK VPN is paused, nothing was charged' : 'Plan changed, please try again' }) });
   }
 
   async function onPaid(m, now) {
@@ -188,6 +198,7 @@ function create({ cfg, store, tg, cb = null, log = console }) {
 
   // traffic warnings: at 80% and when the limit is reached, once per traffic window
   async function quotaWarn(now = Date.now()) {
+    if (paused()) return;
     for (const u of store.activeUsers(now)) {
       const q = Quota.usage(store, cfg, u, now);
       const lvl = q.over ? 100 : q.share >= 0.8 ? 80 : 0;
@@ -203,6 +214,7 @@ function create({ cfg, store, tg, cb = null, log = console }) {
 
   // reminder a day before the end, once per expiry date
   async function remind(now = Date.now()) {
+    if (paused()) return;
     for (const u of store.toWarn(now, DAY)) {
       store.markWarned(u.id, u.expires);
       const t = pick(u.lang);
@@ -210,7 +222,7 @@ function create({ cfg, store, tg, cb = null, log = console }) {
     }
   }
 
-  return { handle, remind, quotaWarn, menu, fulfil, planById, plansFor, referral, sendApk };
+  return { handle, remind, quotaWarn, menu, fulfil, planById, plansFor, referral, sendApk, pause };
 }
 
 module.exports = { create, fmtDate };

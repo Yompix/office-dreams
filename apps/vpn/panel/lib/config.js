@@ -40,6 +40,8 @@ function load(e = process.env) {
       autoMax: Number(e.REF_AUTO_MAX ?? 50) }, // withdrawals up to this many $ are paid at once; bigger ones wait for the owner
     plans,
     tiers,
+    // пауза VPN: продажи выключены, бот объясняет, сколько людей и звёзд нужно, чтобы вернуть (lib/pause.js)
+    pause: { on: e.VPN_PAUSED === '1', need: Number(e.PAUSE_NEED || 30), price: Number(e.PAUSE_PRICE || 99) },
     // money report: what the owner really gets and what Railway costs
     money: {
       starUsd: Number(e.STAR_USD || 0.013),          // owner's share per Telegram Star

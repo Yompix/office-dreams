@@ -236,6 +236,7 @@ if (require.main === module) {
   const webapp = WebApp.create({ cfg, store, bot, tg, cb });
   http.createServer(createApp({ cfg, store, bot, webapp })).listen(cfg.port, () => console.log(`${cfg.brand} panel on :${cfg.port}, db ${cfg.dbPath}`));
   if (cfg.botToken) startBot(cfg, tg, bot, console).catch((e) => console.error('bot start:', e.message));
+  if (cfg.botToken && cfg.pause.on) setTimeout(() => bot.pause.broadcast().catch((e) => console.error('pause broadcast:', e.message)), 15000).unref();
   else console.warn('BOT_TOKEN is not set: the bot is off');
   setInterval(() => bot.remind().catch(() => {}), 3600e3).unref();
   setInterval(() => bot.quotaWarn().catch((e) => console.error('quota:', e.message)), 600e3).unref();

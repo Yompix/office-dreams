@@ -152,6 +152,7 @@ function create({ cfg, store, bot, tg, cb = cfg.cryptoToken ? cryptoBot(cfg) : n
       if (body.check) await pollCrypto(now).catch((e) => log.error(e.message));
       return [200, view(store.user(user.id), now)];
     }
+    if (cfg.pause && cfg.pause.on && (action === 'trial' || action === 'pay')) return [503, { error: 'paused', text: bot.pause.screen(user).text.replace(/<[^>]+>/g, '') }];
     if (action === 'trial') {
       const ok = cfg.trialDays > 0 && store.startTrial(user.id, cfg.trialDays, now);
       return [ok ? 200 : 409, ok ? view(store.user(user.id), now) : { error: 'trial' }];
