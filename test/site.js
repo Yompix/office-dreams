@@ -173,6 +173,10 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     const wait = async (o, re) => { const x = (await httpJson(base, 'POST', '/api/site/mygame', { game: good(img, o), send: true }, HB)).json; assert.equal(x.game.state, 'pending', JSON.stringify(o)); assert.match(x.game.auto, re); return x.game.id; };
     await wait({ title: 'Бля игра', short: 'Короче, бегай быстро' }, /мат/);
     await wait({ about: 'Run in the forest at night. Hentai mode inside! '.repeat(2) }, /18\+/);
+    // с меткой 18+ мат, взрослое и казино в игре не останавливают автопроверку (владелец, 7 дек: «как в Стиме»)
+    const adult = (await httpJson(base, 'POST', '/api/site/mygame', { game: good(img, { title: 'Ночной город 18', age18: true, about: 'Бандиты, казино и погони по ночному городу. Мат, кровь, эротика — игра только для взрослых.' }), send: true }, HB)).json;
+    assert.equal(adult.game.state, 'live', JSON.stringify(adult.game.auto)); assert.equal(adult.game.draft.age18, true); assert.equal(adult.game.draft.age16, true);
+    ctx.db.run('DELETE FROM site_games WHERE id=?', adult.game.id); ctx.cache.siteGames = null; ctx.siteRL = null;
     await wait({ play: 'https://free-games.example.ru/run' }, /незнакомые сайты: free-games\.example\.ru/);
     ctx.siteLinkCheck = async () => false;
     await wait({ title: 'Run 2' }, /не открываются/);
@@ -181,7 +185,7 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     // чистить, чтобы не упереться в 10 игр на автора
     ctx.db.run("DELETE FROM site_games WHERE acc=? AND state='pending' AND id<>?", B.id, hts);
     const sky = (await httpJson(base, 'POST', '/api/site/mygame', { game: good(img, { title: 'Небо', about: 'Бег по небу и по крышам. Собирай звёзды, не падай. Небо ждёт тебя.' }), send: true }, HB)).json;
-    assert.equal(sky.game.state, 'live', '«небо» — не мат: проверка по началу слова, а не по куску внутри');
+    assert.ok(sky.game, JSON.stringify(sky)); assert.equal(sky.game.state, 'live', '«небо» — не мат: проверка по началу слова, а не по куску внутри');
     ctx.db.run('DELETE FROM site_games WHERE id IN (?, ?)', hts, sky.game.id);
   });
   await test('languages: the author picks language codes; «no text» stands alone', async () => {

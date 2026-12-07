@@ -66,7 +66,7 @@ function clean(d, acc, ctx) {
     price: Math.round(+d.price) >= PRICE_MIN ? Math.min(PRICE_MAX, Math.round(+d.price)) : 0, version: line(d.version, 20), cover: img(d.cover),
     shots: (Array.isArray(d.shots) ? d.shots.map(img).filter(Boolean) : []).slice(0, 6),
     video: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(yt) ? yt : '',
-    age16: !!d.age16, dev: line(d.dev, 40), contact: line(d.contact, 120), agree: !!d.agree,
+    age16: !!d.age16 || !!d.age18, age18: !!d.age18, dev: line(d.dev, 40), contact: line(d.contact, 120), agree: !!d.agree,
   };
 }
 // чего не хватает для отправки на проверку
@@ -135,7 +135,7 @@ async function notifyAuthor(ctx, acc, text) {
 /* 5 дек (владелец: «ты как-то сам автоматически должен проверять игру, у меня не будет времени всех проверить»):
    автопроверка без человека. Всё чисто — игра сразу в магазине, владельцу короткая заметка с /gamehide.
    Что-то не так — игра ждёт владельца (как раньше), в сообщении — что именно смутило.
-   Проверяем: ссылки ведут на известные площадки и открываются; в тексте нет мата, 18+, казино, читов и рекламы;
+   Проверяем: ссылки ведут на известные площадки и открываются; в тексте нет мата, 18+, казино (у игры с меткой 18+ — можно), читов и рекламы;
    название не выдаёт себя за игры студии; у автора не скрывали игры по жалобам. Картинки без нейросети не проверить —
    их закрывают жалобы игроков (3 разных человека — игра скрыта до решения владельца). */
 const TRUST = ['itch.io', 'play.google.com', 'apps.apple.com', 'store.steampowered.com', 'steamcommunity.com', 'github.com', 'github.io', 'gamejolt.com',
@@ -163,7 +163,10 @@ async function reachable(ctx, u) {
 async function autoCheck(ctx, g, acc, id) {
   const why = [];
   const text = [g.title, g.short, g.about, g.how, g.forGame, g.dev, ...(g.feats || [])].join('\n');
-  for (const [name, re] of BAD) if (re.test(text)) why.push(name);
+  // 7 дек (владелец: «всё можно, если 18+… вдруг ГТА какая-то, в Стиме есть и у нас можно»): у игры с меткой 18+
+  // мат, взрослое и казино внутри игры не останавливают автопроверку; без метки — ждёт владельца с подсказкой автору.
+  const ADULT = ['мат', '18+', 'казино/ставки'];
+  for (const [name, re] of BAD) if (!(g.age18 && ADULT.includes(name)) && re.test(text)) why.push(ADULT.includes(name) ? name + ' (если игра для взрослых — поставь метку 18+)' : name);
   if (/(.)\1{7,}/u.test(text)) why.push('спам-символы');
   if (OURS.test(g.title + ' ' + g.dev)) why.push('название как у игр студии');
   const urls = [g.play, ...g.links.map((l) => l.url)].filter(Boolean);
@@ -405,6 +408,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     if (!r) return send(404, { ok: false, err: 'none' });
     if (r.acc === a.id) return send(200, { ok: false, err: 'own' });
     const why = ['virus', 'adult', 'steal', 'broken', 'scam', 'other'].includes(j.why) ? j.why : 'other';
+    if (why === 'adult' && JSON.parse(r.pub).age18) return send(200, { ok: true });   // у игры метка 18+ — «взрослое» не нарушение
     ctx.db.run('INSERT OR IGNORE INTO site_reports(gid,acc,ip,why,ts) VALUES(?,?,?,?,?)', r.id, a.id, String(ip || '').slice(0, 64), why, now);
     const n = ctx.db.get('SELECT COUNT(DISTINCT ip) AS n FROM site_reports WHERE gid=?', r.id).n;
     const t = JSON.parse(r.pub).title;
@@ -447,7 +451,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
         ctx.db.run("UPDATE site_games SET state='pending', note='', sent_ts=?, sent=draft WHERE id=?", now, id);
         const why = await autoCheck(ctx, g, a.id, id);
         const links = [g.play && '▶️ ' + g.play, ...g.links.map((l) => '⬇️ ' + l.url), g.video && '🎬 ' + g.video].filter(Boolean).map(e).join('\n');
-        const head = `<b>${e(g.title)}</b> · ${e(g.kind)}${g.forGame ? ' · ' + e(g.forGame) : ''}${g.age16 ? ' · 16+' : ''}${g.price ? ' · ⭐ ' + g.price : ''}\n${e(g.short)}`;
+        const head = `<b>${e(g.title)}</b> · ${e(g.kind)}${g.forGame ? ' · ' + e(g.forGame) : ''}${g.age18 ? ' · 18+' : g.age16 ? ' · 16+' : ''}${g.price ? ' · ⭐ ' + g.price : ''}\n${e(g.short)}`;
         const who = `👤 ${e(devName(ctx, a.id, g))} · связь: ${e(g.contact || '—')}${a.tg ? ' · tg ' + a.tg : ''}`;
         if (!why.length) {
           ctx.db.run("UPDATE site_games SET auto='ok' WHERE id=?", id);
