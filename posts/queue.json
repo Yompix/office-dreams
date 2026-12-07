@@ -125,7 +125,7 @@
   },
   {
     "id": "2026-12-07-yg-lantern",
-    "at": "2026-12-07T17:00:00Z",
+    "at": "2026-12-07T05:25:00Z",
     "channel": "@yompixgames",
     "text": "<b>🏮 LANTERN: how to play with a friend</b>\n\n<b>1. Download</b> on the Yompix site (button below): Windows or Android. On Windows unzip the whole folder and open LANTERN.exe. If Windows warns you: More info → Run anyway.\n\n<b>2. You host</b>\n• Java: open your world → Esc → Open to LAN → Start.\n• Bedrock: Settings → Multiplayer → turn on Visible to LAN players.\nThen in LANTERN: Create game → open my Minecraft world to friends. You get a room code.\n\n<b>3. Your friend</b>: LANTERN → Join by code → enters the code. Your world appears in their Minecraft (Java: Multiplayer, Bedrock: Friends).\n\n🎮 Other LAN games: Any games → create a network → friend joins by code → choose LAN in the game.\n\n🧪 In testing. Unofficial app, not affiliated with Mojang or Microsoft.",
     "button": "⬇️ Download LANTERN",
