@@ -1,0 +1,7 @@
+@font-face{font-family:IDB;src:url(InterDisplay-Black.otf)}
+@font-face{font-family:IDBo;src:url(InterDisplay-Bold.otf)}
+@font-face{font-family:ISB;src:url(Inter-SemiBold.otf)}
+@font-face{font-family:PIX;src:url(YompixPixel.woff2)}
+@font-face{font-family:HAND;src:url(Caveat-cyr.woff2);unicode-range:U+0400-04FF}
+@font-face{font-family:HAND;src:url(Caveat-lat.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+html,body{margin:0;background:#000}canvas{display:block}
