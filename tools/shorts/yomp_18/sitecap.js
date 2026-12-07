@@ -1,0 +1,57 @@
+// Запись настоящего сайта yompix.github.io/studio для ролика «Не моя игра» (18+). API подменяется — на сервер ничего не уходит.
+const {chromium}=require('playwright'),fs=require('fs');
+const OUT=__dirname+'/site/',BASE=process.env.BASE||'http://localhost:8790/studio/';
+const COVER=fs.readFileSync(OUT+'cover.jpg');
+const G={id:'u-nightcty',title:'Ночной город',kind:'games',genres:['action'],short:'Бандиты, погони и полиция на хвосте. Ночной город не спит.',about:'Экшен в открытом ночном городе: угоняй, уходи от погони, поднимайся в банде. Жестокость и мат — игра для взрослых.',feats:[],how:'',plat:['windows'],play:'',links:[{k:'itch',url:'https://example.itch.io/night-city'}],langs:['ru'],price:0,version:'1.0',cover:'nightcover',shots:[],age16:true,age18:true,dev:'Макс',devSeed:'maks',ts:Date.now()};
+let live=false;
+(async()=>{
+const b=await chromium.launch();
+const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true,locale:'ru-RU',timezoneId:'Europe/Moscow'});
+await ctx.addInitScript(()=>{try{localStorage.setItem('yg_lang','ru');localStorage.setItem('yg_acc',JSON.stringify({id:'MaksDemo_001',key:'demo'}));localStorage.removeItem('yg_ugc');localStorage.removeItem('yg_18')}catch(e){};
+  document.addEventListener('DOMContentLoaded',()=>{const st=document.createElement('style');st.id='capst';st.textContent='html,body{scroll-behavior:auto!important}#toast{visibility:hidden}';document.head.appendChild(st)})});
+await ctx.route('https://office-dreams-production.up.railway.app/**',async r=>{
+  const u=new URL(r.request().url()),p=u.pathname.replace('/api/site/',''),m=r.request().method();
+  const J=o=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(o)});
+  if(m==='OPTIONS')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
+  if(p.startsWith('img/'))return r.fulfill({status:200,contentType:'image/jpeg',headers:{'access-control-allow-origin':'*'},body:COVER});
+  if(p==='img')return J({ok:true,id:'nightcover'});
+  if(p==='games')return J({ok:true,games:live?[G]:[]});
+  if(p==='mygames')return J({ok:true,games:live?[{id:G.id,state:'live',live:true,draft:G,stats:{views:0,wish:0,up:0,down:0}}]:[],dev:{name:'Макс',about:'',site:''},can:true,money:null});
+  if(p.startsWith('mygame')){live=true;return J({ok:true,game:{id:G.id,state:'live',live:true,draft:G,stats:{views:0,wish:0,up:0,down:0}}})}
+  if(p.startsWith('reviews'))return J({ok:true,list:[],up:0,down:0,n:0});
+  if(p==='me')return J({ok:true,data:{},bal:0,items:[],equip:{},tg:false});
+  return J({ok:false});
+});
+const pg=await ctx.newPage();pg.on('pageerror',e=>console.log('PAGEERR',e.message));
+const fr=o=>o&&{x:+(o.x/390).toFixed(3),y:+(o.y/844).toFixed(3),w:+(o.width/390).toFixed(3),h:+(o.height/844).toFixed(3)};
+const ctr=o=>o&&[+((o.x+o.width/2)/390).toFixed(3),+((o.y+o.height/2)/844).toFixed(3)];
+const shot=async n=>{await pg.waitForTimeout(450);await pg.screenshot({path:OUT+n+'.jpg',type:'jpeg',quality:90});console.log('shot',n)};
+const box=async s=>{await pg.waitForTimeout(250);return ctr(await pg.locator(s).first().boundingBox())};
+const P={};
+await pg.goto(BASE+'#publish');await pg.waitForTimeout(1800);await pg.evaluate(()=>scrollTo(0,0));
+P.pbnew=await box('.dv-new [data-pbnew="games"]');await shot('d0');
+await pg.click('.dv-new [data-pbnew="games"]');await pg.waitForTimeout(700);await pg.evaluate(()=>scrollTo(0,0));
+const f=n=>pg.locator('#pbform [name='+n+']');
+await f('title').fill(G.title);await f('short').fill(G.short);await f('about').fill(G.about);await pg.waitForTimeout(400);
+await shot('d1');
+await pg.setInputFiles('#pbform [data-pbimg=cover]',OUT+'cover.jpg');await pg.waitForTimeout(1800);
+await pg.locator('#pbform [data-pblu="0"]').fill(G.links[0].url).catch(()=>{});
+await pg.evaluate(()=>{const b=document.querySelector('[data-f=age]').getBoundingClientRect();scrollBy(0,b.top-innerHeight*.38)});
+P.age18=await box('[data-pbage="18"]');await shot('d2a');
+await pg.click('[data-pbage="18"]');await pg.waitForTimeout(400);
+await pg.evaluate(()=>{const b=document.querySelector('[data-f=age]').getBoundingClientRect();scrollBy(0,b.top-innerHeight*.38)});
+await shot('d2b');
+await pg.locator('#pbform input[name=agree]').check();
+await pg.evaluate(()=>{const b=document.querySelector('[data-pbsend]').getBoundingClientRect();scrollBy(0,b.top-innerHeight*.45)});
+P.send=await box('[data-pbsend]');await shot('d3');
+await pg.evaluate(()=>{document.getElementById('capst').textContent='html,body{scroll-behavior:auto!important}'});
+await pg.click('[data-pbsend]');await pg.waitForTimeout(900);await shot('d4');
+await pg.waitForTimeout(1500);await pg.evaluate(()=>{document.getElementById('capst').textContent='html,body{scroll-behavior:auto!important}#toast{visibility:hidden!important}'});
+await pg.goto(BASE+'#projects');await pg.waitForTimeout(2500);
+await pg.evaluate(()=>{const e=[...document.querySelectorAll('article[data-open="u-nightcty"]')].find(x=>x.offsetParent);const b=e.getBoundingClientRect();scrollBy(0,b.top-innerHeight*.22)});
+P.tile=await box('article[data-open="u-nightcty"]:visible');await shot('d5');
+await pg.locator('article[data-open="u-nightcty"]:visible').first().click();await pg.waitForTimeout(600);
+P.yes=await box('[data-ageyes]');await shot('d6');
+await pg.click('[data-ageyes]');await pg.waitForTimeout(1200);await shot('d7');
+fs.writeFileSync(OUT+'card.json',JSON.stringify({pos:P}));console.log(JSON.stringify(P));
+await b.close()})();
