@@ -29,13 +29,13 @@ const fs = require('fs');
       for (let i = 0; i < N; i++) { n.nightRoll(); n.startScene('sh_' + id); const f = n.shf; n.shSpeed(0);
         const vis = f.ev.filter(e => (e.an || e.radio || e.call || e.hold || e.msg || e.task || e.sms || e.say || e.c13) && !(e.if === 'fphone' && e.sfx)), ids = f.ev.filter(e => e.an).map(e => e.an);
         ev += vis.length; an += ids.length; msg += f.ev.filter(e => e.msg).length; dup += ids.length - new Set(ids).size; }
-      const sec = (n.shf.m1 - n.shf.m0) * g.spm; res[id] = { spm: g.spm, min: +(sec / 60).toFixed(1), ev: +(ev / N).toFixed(1), an: +(an / N).toFixed(1), msg: +(msg / N).toFixed(1), gap: Math.round(sec / (ev / N)), dup }; }
+      const sec = (n.shf.m1 - n.shf.m0) * g.spm * ((S.tempo || {}).base || 1); res[id] = { spm: g.spm, min: +(sec / 60).toFixed(1), ev: +(ev / N).toFixed(1), an: +(an / N).toFixed(1), msg: +(msg / N).toFixed(1), gap: Math.round(sec / (ev / N)), dup }; }
     return res; });
   for (const [id, r] of Object.entries(tempo)) { console.log(`  ${id}: ${r.spm} с/мин → ${r.min} мин; событий ${r.ev} (странностей ${r.an}, сообщений ${r.msg}); одно в ${r.gap} с`);
-    if (r.spm < 6.5 || r.spm > 8) bad(`${id}: темп ${r.spm} с на игровую минуту`); if (r.dup) bad(`${id}: странности повторяются в часе (${r.dup})`); if (r.gap < 34 || r.gap > 70) bad(`${id}: событие раз в ${r.gap} с`); }
+    if (r.spm < 6.5 || r.spm > 8) bad(`${id}: темп ${r.spm} с на игровую минуту`); if (r.dup) bad(`${id}: странности повторяются в часе (${r.dup})`); if (r.gap < 22 || r.gap > 46) bad(`${id}: событие раз в ${r.gap} с`); }
   const common = ['S1', 'S2', 'S3', 'S4'].reduce((a, k) => a + tempo[k].min, 0);
-  ok(common > 32 && common < 38, `общая часть S1–S4: ${common.toFixed(1)} мин`);
-  for (const k of ['S5', 'S6', 'A1']) ok(tempo[k].min >= 9.9 && tempo[k].min <= 13, `${k}: ${tempo[k].min} мин`);
+  ok(common > 20.5 && common < 25, `общая часть S1–S4: ${common.toFixed(1)} мин`);
+  for (const k of ['S5', 'S6', 'A1']) ok(tempo[k].min >= 6.4 && tempo[k].min <= 8.5, `${k}: ${tempo[k].min} мин`);
 
   // ---------- 2. профиль ночи ----------
   console.log('2. Профиль ночи');
@@ -131,14 +131,14 @@ const fs = require('fs');
   ok(await p.evaluate(() => !!document.getElementById('sTempo')), 'после концовки — есть');
   await p.evaluate(() => document.getElementById('sTempo').click()); await p.waitForTimeout(300);
   await p.evaluate(() => { const b = document.getElementById('sTempo'), box = b.closest('.sets'); if (box) box.scrollTop = Math.max(0, b.offsetTop - box.offsetTop - box.clientHeight / 2); }); await p.waitForTimeout(200); await snap('tempo');   // прокрутить список настроек к строке (не scrollIntoView: он сдвигает и сам экран)
-  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('ns1_tempo')) === 'fast' && window.__ns.tempoK === .6), 'быстрый: ns1_tempo = fast, часы × 0,6');
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('ns1_tempo')) === 'fast' && window.__ns.tempoK === .45), 'быстрый: ns1_tempo = fast, часы × 0,45');
   ok(await p.evaluate(() => { const b = document.getElementById('sTempo'); return b.scrollWidth <= b.clientWidth + 2; }), 'строка настройки не обрезана');
   // сколько настоящих секунд идёт игровая минута (в headless кадры редкие, а шаг времени ограничен — сравниваем быстрый темп с обычным, а не с числом)
   const pace = () => p.evaluate(async () => { const n = window.__ns, f = n.shf; n.shSpeed(1); const m0 = f.M, t0 = performance.now(); await new Promise(r => setTimeout(r, 5000)); return (performance.now() - t0) / 1000 / Math.max(1e-6, n.shf.M - m0); });
   await hour('S3'); const fast = await pace(), spmF = await p.evaluate(() => window.__ns.spm);
   await p.evaluate(() => { localStorage.setItem('ns1_tempo', '""'); window.__ns.tempoSet(); });
   await hour('S3'); const norm = await pace(), spmN = await p.evaluate(() => window.__ns.spm);
-  ok(Math.abs(spmN - 7.2) < .01 && Math.abs(spmF - 4.32) < .01, `игровая минута в S3: обычный темп ${spmN} с, быстрый ${spmF.toFixed(2)} с (замер в этом запуске: ${norm.toFixed(1)} и ${fast.toFixed(1)} с — headless рисует редко, шаг времени ограничен)`);
+  ok(Math.abs(spmN - 7.2 * .65) < .01 && Math.abs(spmF - 7.2 * .45) < .01, `игровая минута в S3: обычный темп ${spmN} с, быстрый ${spmF.toFixed(2)} с (замер в этом запуске: ${norm.toFixed(1)} и ${fast.toFixed(1)} с — headless рисует редко, шаг времени ограничен)`);
 
   // ---------- 6. эпилог ----------
   console.log('6. Эпилог «Что стало с ними»');
