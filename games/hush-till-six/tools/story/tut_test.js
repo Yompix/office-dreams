@@ -17,8 +17,7 @@ const { chromium } = require(process.env.PW || '/opt/node-tools/node_modules/pla
   const waitRing = sel => p.waitForFunction(s => { const r = document.getElementById('tutRing'); return r && !r.classList.contains('hide') && (!s || document.querySelector(s)); }, sel, { timeout: 180000 });
   await p.waitForSelector('#tutCard:not(.hide)', { timeout: 60000 }); await p.waitForTimeout(1500); await shot('1_vera');
   await waitRing('button[data-c="03"]'); await shot('2_cam'); await p.click('button[data-c="03"]');
-  await waitRing('#shLog'); await shot('3_lift13'); await p.click('#shLog'); await p.waitForSelector('.sh-grid button'); await shot('4_log');
-  await p.click('.sh-grid button[data-k~="Лифт"]');   // «Лифт»
+  await waitRing('#shLog'); await shot('3_lift13'); await p.click('#shLog'); await p.waitForTimeout(300); await shot('4_log');   // 12 дек: «Записать» — одна кнопка, вид странности берётся сам
   await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('MIC слева вверху: столбики прыгают — звук'), null, { timeout: 180000 }); await p.waitForTimeout(800); await shot('5_mic');
   await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('Кнопка у камеры: свет, вход, лифт'), null, { timeout: 180000 }); await p.click('#shCtl'); await p.waitForTimeout(500); await shot('6_panel');
   await p.waitForFunction(() => document.getElementById('tutDo').textContent === window.tr('Открой «Журнал»'), null, { timeout: 180000 }); await p.click('#shBook'); await p.waitForSelector('.sh-tabs'); await p.waitForTimeout(500); await p.click('#shX');

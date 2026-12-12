@@ -37,7 +37,7 @@ const SCAN = sel => {   // в странице: что не влезает вн�
     await p.evaluate(() => window.__ns.back()); await p.waitForTimeout(500);
     await step('выбор', '#choice', async () => { await p.evaluate(() => window.__ns.startScene('intro', 6)); await p.waitForSelector('#choice button', { timeout: 60000 }); });
     await step('смена', '#mg', async () => { await p.evaluate(() => window.__ns.startScene('sh_S1')); await p.waitForSelector('#shLog', { timeout: 60000 }); await p.waitForTimeout(1500); });
-    await step('записать', '#mg', async () => { await p.click('#shLog'); await p.waitForSelector('.sh-grid button'); });
+    await step('записать', '#mg', async () => { await p.click('#shLog'); await p.waitForSelector('#shPop h3'); });
     await p.evaluate(() => { const x = document.getElementById('shX') || document.querySelector('#shPop .sx'); if (x) x.click(); }).catch(() => {}); await p.waitForTimeout(400);
     for (const [nm, id] of [['кнопка камеры', '#shCtl'], ['журнал', '#shBook'], ['помощь', '#shHelp']]) {
       await step(nm, '#mg', () => p.click(id));

@@ -217,7 +217,7 @@
   "t01": "— Sicurezza Horizon, qui la centrale Scudo, parla Vera. Primo turno? Ti mostro rapidamente cosa c’è sui tuoi monitor.",
   "t02": "— In basso ci sono le telecamere dell’edificio. Toccane una. Prova la tre: gli ascensori.",
   "t03": "— Il tuo lavoro è notare ciò che non va. Vedi il display dell’ascensore? Piano tredici. E l’edificio ne ha solo dodici.",
-  "t04": "— Tocca «Annota» e scegli cos’è. Stavolta, «Ascensore».",
+  "t04": "— Tocca «Annota».",
   "t05": "— Ecco fatto. Una volta annotato, sparisce. Se ne perdi tre in un’ora, sono guai.",
   "t06": "— In alto a sinistra c’è il microfono della telecamera. Se le barre saltano, c’è un suono. Annota anche quello.",
   "t07": "— La console comanda le luci dei piani, l’ingresso e l’ascensore. Entro le dieci chiudi l’ingresso e ferma l’ascensore.",
@@ -917,6 +917,8 @@
   "Три странности за час остались без внимания — и в круге соли три прорехи. Соль держит, только пока круг цел. Смотри камеры, записывай.": "Tre anomalie in un’ora sono passate inosservate, e nel cerchio di sale ci sono tre varchi. Il sale tiene solo finché il cerchio è intero. Guarda le telecamere, annota.",
   "Там, где помехи, кто-то стоит. Засмотрелся — оно позвало, и ты сам шагнул за соль. Запиши и переключи.": "Dove ci sono i disturbi, c’è qualcuno. Sei rimasto a guardare: ha chiamato, e tu stesso hai oltrepassato il sale. Annota e cambia.",
   "Не смотри в тринадцатую камеру. Кто ответил — сам выходит из круга.": "Non guardare la telecamera tredici. Chi risponde esce dal cerchio da solo.",
-  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "COPRI LA CAM. CI GUARDA"
+  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "COPRI LA CAM. CI GUARDA",
+  "Нажми «Записать»": "Tocca Annota",
+  "Заметил, что не так, — нажми «Записать».": "Noti qualcosa di strano? Tocca Annota."
  }
 }

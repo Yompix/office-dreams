@@ -217,7 +217,7 @@
   "t01": "— Wache Horizon, hier Leitstelle Schild, Vera. Erste Schicht? Ich zeig dir schnell, was du auf den Monitoren hast.",
   "t02": "— Unten sind die Kameras. Tipp eine an. Probier die Drei, die Aufzüge.",
   "t03": "— Dein Job: merken, was nicht stimmt. Siehst du die Aufzugsanzeige? Dreizehnter Stock. Das Gebäude hat nur zwölf.",
-  "t04": "— Tipp auf Eintragen und wähl, was es ist. Jetzt: Aufzug.",
+  "t04": "— Tipp auf Eintragen.",
   "t05": "— Genau so. Eingetragen, und es ist weg. Übersiehst du drei in einer Stunde, gibt's Ärger.",
   "t06": "— Oben links ist das Mikro. Springen die Balken, gibt's ein Geräusch. Auch eintragen.",
   "t07": "— Am Pult steuerst du das Licht, den Eingang und den Aufzug. Bis zehn: Eingang abschließen, Aufzug stoppen.",
@@ -917,6 +917,8 @@
   "Три странности за час остались без внимания — и в круге соли три прорехи. Соль держит, только пока круг цел. Смотри камеры, записывай.": "Drei Anomalien in einer Stunde blieben unbemerkt — und im Salzkreis sind drei Lücken. Salz hält nur, solange der Kreis ganz ist. Behalte die Kameras im Blick, trag alles ein.",
   "Там, где помехи, кто-то стоит. Засмотрелся — оно позвало, и ты сам шагнул за соль. Запиши и переключи.": "Wo es rauscht, steht jemand. Du hast hingestarrt — es rief, und du bist selbst über das Salz getreten. Trag es ein und schalte um.",
   "Не смотри в тринадцатую камеру. Кто ответил — сам выходит из круга.": "Schau nicht auf Kamera dreizehn. Wer antwortet, tritt von selbst aus dem Kreis.",
-  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "KAMERA ZU! ES SIEHT DICH"
+  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "KAMERA ZU! ES SIEHT DICH",
+  "Нажми «Записать»": "Tipp auf „Eintragen“",
+  "Заметил, что не так, — нажми «Записать».": "Stimmt etwas nicht? Tippe auf „Eintragen“."
  }
 }

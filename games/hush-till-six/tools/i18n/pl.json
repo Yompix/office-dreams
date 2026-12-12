@@ -217,7 +217,7 @@
   "t01": "— Ochrona Horizonu, tu centrala Tarcza, dyspozytorka Vera. Pierwsza zmiana? Szybko pokażę ci, co masz na monitorach.",
   "t02": "— Na dole masz kamery budynku. Wybierz którąś. Na przykład trzecią — windy.",
   "t03": "— Twoim zadaniem jest zauważać, co jest nie tak. Widzisz wyświetlacz windy? Trzynaste piętro. A budynek ma tylko dwanaście.",
-  "t04": "— Naciśnij „Zapisz” i wybierz, co to jest. Teraz: „Winda”.",
+  "t04": "— Naciśnij „Zapisz”.",
   "t05": "— Właśnie tak. Zapisane — i znika. Przegapisz trzy w ciągu godziny, to będą kłopoty.",
   "t06": "— U góry po lewej jest mikrofon kamery. Skaczą słupki — znaczy, że jest dźwięk. To też zapisuj.",
   "t07": "— „Pulpit” steruje światłem na piętrach, wejściem i windą. Do dziesiątej zamknij wejście i zatrzymaj windę.",
@@ -917,6 +917,8 @@
   "Три странности за час остались без внимания — и в круге соли три прорехи. Соль держит, только пока круг цел. Смотри камеры, записывай.": "Trzy anomalie w ciągu godziny przeszły niezauważone — i w kręgu soli są trzy wyrwy. Sól trzyma tylko, póki krąg jest cały. Obserwuj kamery, zapisuj.",
   "Там, где помехи, кто-то стоит. Засмотрелся — оно позвало, и ты сам шагнул за соль. Запиши и переключи.": "Tam, gdzie zakłócenia, ktoś stoi. Zapatrzyłeś się — zawołało, a ty sam wyszedłeś za sól. Zapisz i przełącz.",
   "Не смотри в тринадцатую камеру. Кто ответил — сам выходит из круга.": "Nie patrz w trzynastą kamerę. Kto odpowie, sam wychodzi z kręgu.",
-  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "ZASŁOŃ KAMERĘ. ONO PATRZY"
+  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "ZASŁOŃ KAMERĘ. ONO PATRZY",
+  "Нажми «Записать»": "Naciśnij „Zapisz”",
+  "Заметил, что не так, — нажми «Записать».": "Widzisz coś nie tak? Naciśnij „Zapisz”."
  }
 }

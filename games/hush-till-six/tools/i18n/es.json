@@ -217,7 +217,7 @@
   "t01": "— Seguridad del Horizon, aquí central Escudo, habla Vera. ¿Primer turno? Te enseño rápido lo que tienes en los monitores.",
   "t02": "— Abajo están las cámaras del edificio. Toca una. Prueba la tres, los ascensores.",
   "t03": "— Tu trabajo es notar lo que está mal. ¿Ves el indicador del ascensor? Piso trece. El edificio solo tiene doce.",
-  "t04": "— Toca «Anotar» y elige qué es. Esta vez, «Ascensor».",
+  "t04": "— Toca «Anotar».",
   "t05": "— Eso es. Una vez anotado, desaparece. Si se te pasan tres en una hora, tendrás problemas.",
   "t06": "— Arriba a la izquierda, el micrófono. Si saltan las barras, hay un sonido. También se anota.",
   "t07": "— El panel controla las luces de los pisos, la entrada y el ascensor. Antes de las diez, cierra la entrada y detén el ascensor.",
@@ -917,6 +917,8 @@
   "Три странности за час остались без внимания — и в круге соли три прорехи. Соль держит, только пока круг цел. Смотри камеры, записывай.": "Tres anomalías en una hora sin anotar, y en el círculo de sal hay tres huecos. La sal aguanta solo mientras el círculo esté entero. Mira las cámaras, anota lo que veas.",
   "Там, где помехи, кто-то стоит. Засмотрелся — оно позвало, и ты сам шагнул за соль. Запиши и переключи.": "Donde hay estática, hay alguien. Te quedaste mirando: eso llamó, y tú mismo cruzaste la sal. Anota y cambia.",
   "Не смотри в тринадцатую камеру. Кто ответил — сам выходит из круга.": "No mires la cámara trece. Quien responde sale del círculo por su propio pie.",
-  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "TAPA LA CÁMARA. ESO MIRA"
+  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "TAPA LA CÁMARA. ESO MIRA",
+  "Нажми «Записать»": "Toca «Anotar»",
+  "Заметил, что не так, — нажми «Записать».": "¿Notas algo raro? Toca «Anotar»."
  }
 }

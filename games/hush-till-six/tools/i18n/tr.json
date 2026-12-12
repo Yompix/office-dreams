@@ -217,7 +217,7 @@
   "t01": "— Horizon güvenlik, burası Kalkan merkezi, ben dispeçer Vera. İlk vardiyanız mı? Monitörlerinizde neler olduğunu hızlıca göstereyim.",
   "t02": "— Altta binanın kameraları var. Birine dokunun. Üç numarayı deneyin: asansörler.",
   "t03": "— İşiniz, ters giden şeyleri fark etmek. Asansör göstergesini görüyor musunuz? On üçüncü kat. Binada yalnızca on iki kat var.",
-  "t04": "— Kaydet'e dokunun ve ne olduğunu seçin. Bu sefer: Asansör.",
+  "t04": "— Kaydet'e dokunun.",
   "t05": "— İşte böyle. Kaydettiğiniz anda kaybolur. Bir saatte üçünü kaçırırsanız başınız derde girer.",
   "t06": "— Sol üstte kameranın mikrofonu var. Çubuklar zıplıyorsa orada ses var demektir. Onu da kaydedin.",
   "t07": "— Panel kat ışıklarını, girişi ve asansörü yönetir. Saat ona kadar girişi kilitleyin, asansörü durdurun.",
@@ -917,6 +917,8 @@
   "Три странности за час остались без внимания — и в круге соли три прорехи. Соль держит, только пока круг цел. Смотри камеры, записывай.": "Bir saatte üç tuhaflık gözden kaçtı — tuz çemberinde de üç boşluk var. Tuz ancak çember bütünken korur. Kameraları izle, gördüklerini kaydet.",
   "Там, где помехи, кто-то стоит. Засмотрелся — оно позвало, и ты сам шагнул за соль. Запиши и переключи.": "Parazitin olduğu yerde biri duruyor. Bakakaldın — o seslendi, sen de kendi ayağınla tuzun dışına çıktın. Kaydet ve geç.",
   "Не смотри в тринадцатую камеру. Кто ответил — сам выходит из круга.": "On üç numaralı kameraya bakma. Cevap veren, çemberden kendi ayağıyla çıkar.",
-  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "KAMERAYI ÖRT. O İZLİYOR"
+  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "KAMERAYI ÖRT. O İZLİYOR",
+  "Нажми «Записать»": "Kaydet'e dokun",
+  "Заметил, что не так, — нажми «Записать».": "Ters bir şey mi gördün? Kaydet'e dokun."
  }
 }

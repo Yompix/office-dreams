@@ -217,7 +217,7 @@
   "t01": "— Sécurité Horizon, ici le central Bouclier, Vera à l’appareil. Première nuit ? Je vous montre vite ce qu’il y a sur vos écrans.",
   "t02": "— En bas, les caméras de l’immeuble. Appuyez sur l’une d’elles. Essayez la trois, les ascenseurs.",
   "t03": "— Votre travail, c’est de repérer ce qui cloche. Vous voyez l’afficheur de l’ascenseur ? Treizième étage. Or l’immeuble n’en a que douze.",
-  "t04": "— Appuyez sur « Noter » et choisissez ce que c’est. Ici, « Ascenseur ».",
+  "t04": "— Appuyez sur « Noter ».",
   "t05": "— Voilà. Une fois noté, ça disparaît. Si vous en ratez trois en une heure, vous aurez des ennuis.",
   "t06": "— En haut à gauche, le micro de la caméra. Quand les barres sautent, il y a un son. Notez-le aussi.",
   "t07": "— La « Console » gère l’éclairage des étages, l’entrée et l’ascenseur. D’ici vingt-deux heures, verrouillez l’entrée et arrêtez l’ascenseur.",
@@ -917,6 +917,8 @@
   "Три странности за час остались без внимания — и в круге соли три прорехи. Соль держит, только пока круг цел. Смотри камеры, записывай.": "Trois anomalies en une heure sont passées inaperçues — et le cercle de sel a trois brèches. Le sel ne tient que tant que le cercle est entier. Surveille les caméras, note ce que tu vois.",
   "Там, где помехи, кто-то стоит. Засмотрелся — оно позвало, и ты сам шагнул за соль. Запиши и переключи.": "Quelqu’un se tient là où il y a des parasites. Tu as trop regardé — ça a appelé, et tu as franchi le sel de toi-même. Note et change.",
   "Не смотри в тринадцатую камеру. Кто ответил — сам выходит из круга.": "Ne regarde pas la caméra treize. Celui qui répond sort du cercle de lui-même.",
-  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "COUVRE LA CAMÉRA. ÇA REGARDE"
+  "КАМЕРУ ЗАВЕСЬ. ОНО СМОТРИТ": "COUVRE LA CAMÉRA. ÇA REGARDE",
+  "Нажми «Записать»": "Touche Noter",
+  "Заметил, что не так, — нажми «Записать».": "Un truc qui cloche ? Touche Noter."
  }
 }
