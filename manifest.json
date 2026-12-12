@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "title": "Dispatch — русская озвучка NikiStudio (эпизоды 1–3), версия 18",
+  "episodes": {
+    "1": [
+      {
+        "src_name": "Ep101Cinematics.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Ep101Cinematics.bank",
+        "size": 152565568,
+        "sha256": "d0a0eb938b8e0482790e4f4b8519c91c2f62a04f9986c4a203859c2feaecf89a"
+      },
+      {
+        "src_name": "SharedShiftVO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_SharedShiftVO.bank",
+        "size": 47995776,
+        "sha256": "7efccd87ec6dbf6d4a75f76817c64f1fc61abc12ea911efe098e49d35f0dafdb"
+      },
+      {
+        "src_name": "Shift01VO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Shift01VO.bank",
+        "size": 11112512,
+        "sha256": "e43c89b0232961efafaba2fbc588e12d4fd71f65ae72bba2d5d29a05aa6f1f5a"
+      }
+    ],
+    "2": [
+      {
+        "src_name": "SharedShiftVO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_SharedShiftVO.bank",
+        "size": 47995776,
+        "sha256": "7efccd87ec6dbf6d4a75f76817c64f1fc61abc12ea911efe098e49d35f0dafdb"
+      },
+      {
+        "src_name": "Ep102Cinematics.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Ep102Cinematics.bank",
+        "size": 140455040,
+        "sha256": "1efe8f87464b41b824e3e6233b0fc6c924f2ff42f318baf16466ebde97614d38"
+      },
+      {
+        "src_name": "Shift2VO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Shift2VO.bank",
+        "size": 13970624,
+        "sha256": "87e595908b56e561b16c545d1d98ae9f23bf6a99ccefdadd5ee20b79557539c8"
+      },
+      {
+        "src_name": "Ep102Barks.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Ep102Barks.bank",
+        "size": 36384,
+        "sha256": "75f12e4a39b356b2d822c1b888c5c3a49debd24a4fb2a44fce9d73117d3382bd"
+      }
+    ],
+    "3": [
+      {
+        "src_name": "SharedShiftVO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_SharedShiftVO.bank",
+        "size": 47995776,
+        "sha256": "7efccd87ec6dbf6d4a75f76817c64f1fc61abc12ea911efe098e49d35f0dafdb"
+      },
+      {
+        "src_name": "Ep103Cinematics.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Ep103Cinematics.bank",
+        "size": 82719168,
+        "sha256": "6e4b38a7d57d38250a8780fa8671e4030a156c0ecc2421c0310e58263aabeb46"
+      },
+      {
+        "src_name": "Shift03AVO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Shift03AVO.bank",
+        "size": 15563872,
+        "sha256": "df1c580178affc0a03408beaf7fa28b0b7a36b293095952182fa4a99b73bbc20"
+      },
+      {
+        "src_name": "Ep103Barks.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Ep103Barks.bank",
+        "size": 4992448,
+        "sha256": "8c503ca9a3b0e4648238115b8573587b98e75b3122bb3f98addf60189cb30fe1"
+      },
+      {
+        "src_name": "Shift03BVO.bank",
+        "url": "https://github.com/Yompix/office-dreams/releases/download/dispatch-ru-voice-v18/Dispatch_Content_FMOD_Desktop_Shift03BVO.bank",
+        "size": 11921824,
+        "sha256": "396a8d75a22d7106151f5e9a0836e5b0099bfa17dece6a7c768f939f0fa0c743"
+      }
+    ]
+  }
+}
