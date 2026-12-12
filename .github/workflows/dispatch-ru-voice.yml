@@ -1,0 +1,44 @@
+# Собирает черновик релиза с озвучкой NikiStudio для Dispatch RU.
+# Запускается пушем в ветку dispatch-ru-voice. Релиз создаётся ЧЕРНОВИКОМ (его видят только владельцы репозитория).
+name: dispatch-ru-voice
+on:
+  push:
+    branches: [dispatch-ru-voice]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: dispatch-ru-voice-v18
+      # Официальный архив NikiStudio (их Telegram, пост 797): release_Dispatch_Chapter_1+2+3_ver.18.7z
+      DRIVE_ID: 1HSfuTMeU7mXOercAA-vUzaDFFI6xP9TC
+    steps:
+      - name: Скачать архив NikiStudio
+        run: |
+          python3 -m pip install --quiet gdown
+          mkdir -p dl && cd dl
+          gdown --id "$DRIVE_ID" -O nikistudio.7z
+          ls -l nikistudio.7z
+          test "$(stat -c %s nikistudio.7z)" -gt 400000000
+      - name: Распаковать и собрать банки
+        run: |
+          mkdir -p x out
+          7z x -y -ox dl/nikistudio.7z > /dev/null
+          echo "== все файлы .bank в архиве =="
+          find x -iname '*.bank' -printf '%s\t%P\n' | sort -k2 | tee out/listing.tsv
+          # имя файла в релизе: путь внутри архива, где / и пробелы заменены на _
+          find x -iname '*.bank' -print0 | while IFS= read -r -d '' f; do
+            rel="${f#x/}"; flat="$(echo "$rel" | tr '/ +' '___' | tr -cd 'A-Za-z0-9._-')"
+            cp "$f" "out/$flat"
+          done
+          (cd out && sha256sum *.bank > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Черновик релиза
+        run: |
+          gh release delete "$TAG" -y -R "$GITHUB_REPOSITORY" --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Dispatch — русская озвучка NikiStudio (эп. 1–3)" \
+            --notes "Русская озвучка Dispatch от NikiStudio (эпизоды 1–3), для установщика Dispatch RU. Автор озвучки — NikiStudio, поддержать: boosty.to/nikistudio." \
+            out/*.bank out/listing.tsv out/SHA256SUMS.txt
