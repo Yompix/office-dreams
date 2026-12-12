@@ -20,7 +20,7 @@ jobs:
         run: |
           python3 -m pip install --quiet gdown
           mkdir -p dl && cd dl
-          gdown --id "$DRIVE_ID" -O nikistudio.7z
+          gdown "$DRIVE_ID" -O nikistudio.7z --retries 3
           ls -l nikistudio.7z
           test "$(stat -c %s nikistudio.7z)" -gt 400000000
       - name: Распаковать и собрать банки
