@@ -34,22 +34,25 @@ function ensure(ctx) {
 const hash = (k) => crypto.createHash('sha256').update(String(k)).digest('hex');
 const cleanNick = (s) => String(s || '').replace(/[^\p{L}\p{N} ._\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 /* 16 дек (владелец: «обезопасить пользователей от любых плохих сценариев»): нельзя назваться администрацией, студией
-   или Telegram, в том числе похожими буквами («аdmin» с русской «а», «adm1n», «yоmpix»). И нельзя мешать в одном слове
-   латиницу с кириллицей или греческим — так подделывают чужие ники. Значок администратора ставит только сервер. */
+   или Telegram, в том числе похожими буквами («аdmin» с русской «а», «adm1n», «yоmpix»). Значок администратора ставит только сервер.
+   Проверяется каждое слово ника отдельно (и части «ВотТак»), чтобы обычные ники не страдали: «Badminton», «Downer», «Modder» — можно.
+   Смесь латиницы и кириллицы сама по себе не запрещена (владелец: людям с уже готовыми никами не придумывать заново) —
+   одинаковые ники всё равно возможны, людей различает #метка рядом с ником. */
 const LOOK = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'є': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l', 'ո': 'n',
   'α': 'a', 'ο': 'o', 'ρ': 'p', 'ν': 'v', 'τ': 't', 'ι': 'i', 'κ': 'k', 'μ': 'm', 'ε': 'e', 'χ': 'x', 'υ': 'u', '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', 'l': 'i', '|': 'i', '@': 'a', '$': 's' };
 const looks = (s) => [...String(s).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')].map((c) => LOOK[c] || c).join('').replace(/[^\p{L}\p{N}]/gu, '');
-const RESERVED = ['admin', 'administrator', 'administration', 'админ', 'администратор', 'администрация', 'адмін', 'адміністратор', 'адміністрація', 'moderator', 'модератор', 'support', 'поддержка', 'підтримка',
-  'yompix', 'yomp', 'official', 'официальн', 'офіційн', 'owner', 'владелец', 'власник', 'staff', 'telegram', 'телеграм', 'durov', 'дуров'].map(looks);
-const SHORT = ['mod', 'мод', 'adm', 'адм', 'tg', 'тг', 'root', 'system', 'система', 'bot', 'бот'].map(looks);
+// слово НАЧИНАЕТСЯ с этого — нельзя («Admin_Real», «Администрация», «TelegramSupport»)
+const STRONG = ['admin', 'админ', 'адмін', 'moderator', 'модератор', 'yompix', 'telegram', 'телеграм', 'durov', 'дуров', 'official', 'официальн', 'офіційн'].map(looks);
+// слово целиком — нельзя («Support», «Staff», «Owner»), а «Supporter» или «Staffy» — можно
+const WORD = ['support', 'поддержка', 'підтримка', 'owner', 'владелец', 'власник', 'staff', 'yomp', 'mod', 'мод', 'adm', 'адм'].map(looks);
+// весь ник целиком — нельзя
+const SHORT = ['tg', 'тг', 'root', 'system', 'система', 'bot', 'бот'].map(looks);
 function nickBad(nick) {
   const n = String(nick || '');
-  for (const w of n.split(/[\s._-]+/)) {
-    const sc = new Set([...w].map((c) => (/\p{Script=Latin}/u.test(c) ? 'L' : /\p{Script=Cyrillic}/u.test(c) ? 'C' : /\p{Script=Greek}/u.test(c) ? 'G' : '')).filter(Boolean));
-    if (sc.size > 1) return true;
-  }
+  const words = n.split(/[\s._-]+/).flatMap((w) => w.split(/(?<=\p{Ll})(?=\p{Lu})/u)).map(looks).filter(Boolean);
+  if (words.some((w) => STRONG.some((r) => w.startsWith(r)) || WORD.includes(w))) return true;
   const x = looks(n);
-  return RESERVED.some((r) => x.includes(r)) || SHORT.includes(x);
+  return STRONG.some((r) => x.startsWith(r)) || SHORT.includes(x) || WORD.includes(x);
 }
 const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const ids = (a, n) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && PID_RE.test(x)))].slice(0, n) : []);
@@ -71,8 +74,10 @@ function cleanData(d) {
 function rl(ctx, key, max, ms) {
   const now = Date.now(), m = (ctx.siteRL = ctx.siteRL || new Map()), h = (m.get(key) || []).filter((t) => now - t < ms);
   if (h.length >= max) return false;
-  h.push(now); m.set(key, h);
-  if (m.size > 50000) m.clear();
+  h.push(now); m.delete(key); m.set(key, h);   // свежие ключи — в конец
+  if (m.size > 50000) {   // 16 дек: раньше очищали всё — заспамив ключами, сбрасывали все лимиты. Теперь убираем самые давние
+    for (const k of m.keys()) { if (m.size <= 40000) break; m.delete(k); }
+  }
   return true;
 }
 

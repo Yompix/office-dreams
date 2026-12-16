@@ -38,7 +38,7 @@ function createContext(cfg, opts = {}) {
 /* ---------- small helpers ---------- */
 function clientIp(ctx, req) {
   if (ctx.cfg.trustProxy) {
-    const cf = req.headers['cf-connecting-ip'];
+    const cf = ctx.cfg.trustCf && req.headers['cf-connecting-ip'];   // 16 дек: раньше верили всегда — подделкой обходили лимиты по адресу
     if (cf) return String(cf);
     const xff = req.headers['x-forwarded-for'];
     if (xff) { const parts = String(xff).split(',').map((s) => s.trim()).filter(Boolean); if (parts.length) return parts[parts.length - 1]; }

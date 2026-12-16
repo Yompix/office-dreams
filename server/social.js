@@ -478,6 +478,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
   if (p === '/api/site/s/block' && req.method === 'POST') {
     const j = (await body(512)) || {}, o = acct(ctx, j.id);
     if (!o || o.id === a.id) return send(400, { ok: false, err: 'bad' });
+    if (!rl(ctx, 'sblk:' + a.id, 200, 3600e3)) return send(429, { ok: false, err: 'slow' });
     if (j.on) {
       ctx.db.run('INSERT OR IGNORE INTO site_blocks(acc,other,ts) VALUES(?,?,?)', a.id, o.id, now);
       ctx.db.run('DELETE FROM site_friends WHERE (a=? AND b=?) OR (a=? AND b=?)', a.id, o.id, o.id, a.id);

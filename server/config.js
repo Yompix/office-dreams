@@ -53,6 +53,7 @@ function build(env) {
     dbPath: str('DB_PATH') === ':memory:' ? ':memory:' : path.resolve(ROOT, str('DB_PATH', 'data/officedreams.sqlite')),
     devAuth: bool('DEV_AUTH', false), // NEVER enable in production: accepts unsigned users
     trustProxy: bool('TRUST_PROXY', false),
+    trustCf: bool('TRUST_CF', false),   // заголовок cf-connecting-ip — только если сайт реально за Cloudflare (иначе его подделает кто угодно)
     channel: normChannel(str('CHANNEL') || str('CHANNEL_URL')), // e.g. @officedreams_news (bot must be admin of the channel)
     channelUrl: str('CHANNEL_URL'),
     postsFile: str('POSTS_FILE'), // channel posts written ahead; default posts/queue.json (see server/posts.js)

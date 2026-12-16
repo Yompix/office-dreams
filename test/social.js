@@ -225,7 +225,7 @@ const YC = require('./social-crypto.js');
       assert.equal(r.nickBad, true, bad);
       assert.equal((await httpJson(base, 'GET', '/api/site/me', undefined, H)).json.data.nick, 'Петро', 'old nick kept: ' + bad);
     }
-    assert.equal((await httpJson(base, 'PUT', '/api/site/me', { data: { nick: 'Robot Вася' } }, H)).json.nickBad, false);
+    for (const fine of ['Badminton', 'Kiрилл', 'Supporter', 'Robot Вася']) assert.equal((await httpJson(base, 'PUT', '/api/site/me', { data: { nick: fine } }, H)).json.nickBad, false, 'ordinary nick allowed: ' + fine);
     // a stranger: 3 messages, then wait for an answer
     for (let i = 0; i < 3; i++) assert.ok((await say(P, Q, 'привет ' + i)).ok);
     assert.equal((await say(P, Q, 'ну ответь')).err, 'wait');
