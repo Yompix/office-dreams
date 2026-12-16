@@ -28,6 +28,9 @@ function ensure(ctx) {
     CREATE TABLE IF NOT EXISTS site_google (sub TEXT PRIMARY KEY, acc TEXT NOT NULL, email TEXT, ts INTEGER);
     CREATE INDEX IF NOT EXISTS site_google_acc ON site_google(acc);`);
   if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'equip')) db.exec('ALTER TABLE site_accounts ADD COLUMN equip TEXT');
+  if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'nick_need')) db.exec('ALTER TABLE site_accounts ADD COLUMN nick_need TEXT');
+  db.exec('CREATE TABLE IF NOT EXISTS site_nicks (k TEXT PRIMARY KEY, acc TEXT NOT NULL UNIQUE, ts INTEGER)');
+  nickMigrate(ctx);
   ctx.siteReady = true;
 }
 
@@ -38,7 +41,7 @@ const cleanNick = (s) => String(s || '').replace(/[^\p{L}\p{N} ._\-]/gu, '').rep
    Проверяется каждое слово ника отдельно (и части «ВотТак»), чтобы обычные ники не страдали: «Badminton», «Downer», «Modder» — можно.
    Смесь латиницы и кириллицы сама по себе не запрещена (владелец: людям с уже готовыми никами не придумывать заново) —
    одинаковые ники всё равно возможны, людей различает #метка рядом с ником. */
-const LOOK = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'є': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l', 'ո': 'n',
+const LOOK = { 'а': 'a', 'в': 'b', 'г': 'r', 'п': 'n', 'ь': 'b', 'е': 'e', 'ё': 'e', 'є': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l', 'ո': 'n',
   'α': 'a', 'ο': 'o', 'ρ': 'p', 'ν': 'v', 'τ': 't', 'ι': 'i', 'κ': 'k', 'μ': 'm', 'ε': 'e', 'χ': 'x', 'υ': 'u', '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', 'l': 'i', '|': 'i', '@': 'a', '$': 's' };
 const looks = (s) => [...String(s).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')].map((c) => LOOK[c] || c).join('').replace(/[^\p{L}\p{N}]/gu, '');
 // слово НАЧИНАЕТСЯ с этого — нельзя («Admin_Real», «Администрация», «TelegramSupport»)
@@ -54,6 +57,86 @@ function nickBad(nick) {
   const x = looks(n);
   return STRONG.some((r) => x.startsWith(r)) || SHORT.includes(x) || WORD.includes(x);
 }
+/* 16 дек (владелец: «чтоб не могли создавать белеберду … и ники других если они есть»): ник у каждого свой.
+   Сравниваем не буквы, а «как выглядит»: без регистра, без точек и пробелов, похожие буквы склеены (а/a, о/o/0, l/I/1, rn/m) —
+   «Lite», «LITE», «L1te», «Lіte» с украинской і — один и тот же ник. Занят — значит занят (err 'taken'), старый ник остаётся.
+   Новые ники ещё проверяются на набор букв с клавиатуры («qwerty», «фывап», «ааааа», «hjkdfsl») и на мат. */
+const nickKey = (n) => looks(n).replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/(.)\1+/g, '$1$1');   // «Liiite» = «Liite»
+const VOW = /[aeiouyаеёиоуыэюяіїє]/;
+const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', 'qazwsxedcrfvtgbyhnujmikolp', 'йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю', '1234567890'];
+const rowRun = (x) => { for (let i = 0; i + 5 <= x.length; i++) { const w = x.slice(i, i + 5), r = [...w].reverse().join(''); if (ROWS.some((k) => k.includes(w) || k.includes(r))) return true; } return false; };
+const ROOTS = ['хуй', 'хуе', 'хуё', 'хуя', 'пизд', 'ебан', 'ебат', 'ёбан', 'еблан', 'уеб', 'бляд', 'блят', 'мудак', 'мудил', 'пидор', 'пидар', 'педик', 'гандон', 'шлюх', 'залуп', 'дебил', 'fuck', 'cunt', 'nigg', 'fagg', 'whore', 'hitler', 'гитлер', 'гітлер', 'нацист', 'pidor', 'pidar', 'pidr', 'pizd', 'blyad', 'blyat', 'bljad', 'ebat', 'eban', 'yeban', 'mudak', 'mudil', 'gandon', 'zalup', 'shluh', 'debil', 'huesos', 'хуесос'].map(looks);
+const RWORD = ['сука', 'суки', 'shit', 'dick', 'bitch', 'чмо', 'лох', 'нахуй', 'porn', 'порно', 'sex', 'секс', 'suka', 'suki', 'xxx', 'nahui', 'nahuy', 'naxui', 'chmo'].map(looks);
+function nickRude(n) {
+  const x = looks(n), xu = x.replace(/y/g, 'u'), words = String(n).split(/[\s._-]+/).flatMap((w) => w.split(/(?<=\p{Ll})(?=\p{Lu})/u)).map(looks).filter(Boolean);
+  return ROOTS.some((r) => x.includes(r) || xu.includes(r)) || words.some((w) => RWORD.includes(w) || RWORD.includes(w.replace(/y/g, 'u'))) || RWORD.includes(x);
+}
+// '' — нормальный ник; 'short' — меньше двух букв; 'junk' — набор букв; 'rude' — мат или оскорбление
+function nickJunk(n) {
+  const plain = String(n).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, ''), letters = plain.replace(/[^\p{L}]/gu, '');
+  if (letters.length < 2) return 'short';
+  if (nickRude(n)) return 'rude';
+  const flat = plain.replace(/[^\p{L}\p{N}]/gu, '');
+  if (/(.)\1{3,}/u.test(flat) || /(.{2,3})\1{3,}/u.test(flat) || rowRun(flat)) return 'junk';
+  for (const w of plain.split(/[^\p{L}]+/u).filter(Boolean)) {
+    if (/[^aeiouyаеёиоуыэюяіїє\p{N}]{6,}/u.test(w) && /^[a-zа-яёіїєґ]+$/u.test(w)) return 'junk';   // 6+ согласных подряд
+    if (w.length >= 7 && !VOW.test(w) && /^[a-zа-яёіїєґ]+$/u.test(w)) return 'junk';
+  }
+  if (letters.length >= 10 && /^[a-zа-яёіїєґ]+$/u.test(letters) && (letters.match(/[aeiouyаеёиоуыэюяіїє]/gu) || []).length / letters.length < 0.12) return 'junk';
+  return '';
+}
+const nickProblem = (n) => (!n ? 'short' : nickBad(n) ? 'bad' : nickJunk(n));
+// занять ник за аккаунтом ('' — получилось, 'taken' — уже чей-то). Старый ник аккаунта освобождается.
+function claimNick(ctx, acc, n) {
+  const k = nickKey(n);
+  if (!k) return 'short';
+  const o = ctx.db.get('SELECT acc FROM site_nicks WHERE k=?', k);
+  if (o) return o.acc === acc ? '' : 'taken';
+  try { ctx.db.tx(() => { ctx.db.run('DELETE FROM site_nicks WHERE acc=?', acc); ctx.db.run('INSERT INTO site_nicks(k,acc,ts) VALUES(?,?,?)', k, acc, Date.now()); }); } catch { return 'taken'; }
+  return '';
+}
+// поставить новый ник аккаунту: проверка, занятость, запись. Возвращает { nick, err } (при ошибке ник прежний)
+function setNick(ctx, a, raw) {
+  const n = cleanNick(raw), cur = a.nick || '';
+  if (!n || n === cur) return { nick: cur, err: '' };
+  if (cur && nickKey(n) === nickKey(cur)) { ctx.db.run('UPDATE site_accounts SET nick=? WHERE id=?', n, a.id); return { nick: n, err: '' }; }   // «lite» → «Lite»
+  const err = nickProblem(n) || claimNick(ctx, a.id, n);
+  if (err) return { nick: cur, err };
+  ctx.db.run('UPDATE site_accounts SET nick=?, nick_need=NULL WHERE id=?', n, a.id);
+  return { nick: n, err: '' };
+}
+/* Один раз при обновлении: ники, которые уже есть. Первый по времени аккаунт оставляет ник, у остальных он снимается
+   (nick_need = почему + какой был) — сайт один раз просит придумать новый и объясняет почему; всё остальное у них остаётся.
+   Мат тоже снимается. «Похожие на администрацию» не трогаем (они и так скрыты в «Друзьях»). */
+function nickMigrate(ctx) {
+  const db = ctx.db;
+  if (db.get('SELECT 1 AS x FROM site_nicks LIMIT 1')) return;
+  const rows = db.all("SELECT id, nick, data FROM site_accounts WHERE nick IS NOT NULL AND nick<>'' ORDER BY created ASC, rowid ASC");
+  if (!rows.length) return;
+  let moved = 0;
+  db.tx(() => {
+    const seen = new Set();
+    for (const r of rows) {
+      const n = cleanNick(r.nick), k = nickKey(n);
+      const why = !k ? '' : nickRude(n) ? 'rude' : seen.has(k) ? 'taken' : '';
+      if (!why) { if (k) { seen.add(k); db.run('INSERT OR IGNORE INTO site_nicks(k,acc,ts) VALUES(?,?,?)', k, r.id, Date.now()); } continue; }
+      let d = {}; try { d = JSON.parse(r.data || '{}') || {}; } catch {}
+      d.nick = '';
+      db.run('UPDATE site_accounts SET nick=?, nick_need=?, data=? WHERE id=?', '', JSON.stringify({ why, old: n }), JSON.stringify(d), r.id);
+      moved++;
+    }
+  });
+  if (moved) console.log('[site] nicks: ' + moved + ' duplicate or rude nicks asked to rename');
+}
+// новый аккаунт: ник из профиля браузера ставим через ту же проверку (занят или плохой — аккаунт без ника, сайт попросит)
+function initNick(ctx, id, d) {
+  if (!d.nick) return '';
+  const r = setNick(ctx, { id, nick: '' }, d.nick);
+  if (r.err) { d.nick = ''; ctx.db.run('UPDATE site_accounts SET data=? WHERE id=?', JSON.stringify(d), id); }
+  return r.err;
+}
+const needOf = (r) => { try { return r.nick_need ? JSON.parse(r.nick_need) : null; } catch { return null; } };
+
 const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const ids = (a, n) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && PID_RE.test(x)))].slice(0, n) : []);
 
@@ -67,7 +150,7 @@ function cleanData(d) {
     seen: ids(d.seen, 60), own: ids(d.own, 60), wish: ids(d.wish, 60), recent: ids(d.recent, 8),
     days: (Array.isArray(d.days) ? d.days.filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)) : []).slice(-30),
     badges: (Array.isArray(d.badges) ? d.badges.filter((x) => /^[a-z]{2,16}$/.test(x)) : []).slice(0, 30),
-    nick: nickBad(cleanNick(d.nick)) ? '' : cleanNick(d.nick), f,
+    nick: nickBad(cleanNick(d.nick)) ? '' : cleanNick(d.nick), f,   // окончательно ник ставит setNick (уникальность)
   };
 }
 
@@ -140,7 +223,7 @@ function wallet(ctx, r) {
 }
 const mailOf = (ctx, acc) => { const m = ctx.db.get('SELECT email FROM site_mail WHERE acc=?', acc); return m ? m.email.replace(/^(.)[^@]*(@.*)$/, '$1***$2') : ''; };
 const googleOf = (ctx, acc) => { const g = ctx.db.get('SELECT email FROM site_google WHERE acc=?', acc); return g ? String(g.email || 'Google').replace(/^(.)[^@]*(@.*)$/, '$1***$2') : ''; };
-const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, mail: mailOf(ctx, r.id), google: googleOf(ctx, r.id), ...wallet(ctx, r) });
+const view = (ctx, r) => ({ ok: true, id: r.id, data: r.data ? JSON.parse(r.data) : null, nick: r.nick || '', nickNeed: needOf(r), mail: mailOf(ctx, r.id), google: googleOf(ctx, r.id), ...wallet(ctx, r) });
 /* 5 дек (владелец: «верификация через почту или Google-сервисы, а не код переноса»): «Войти через Google».
    Сайт получает от Google ID-токен (Google Identity Services), сервер проверяет его у Google (tokeninfo):
    aud = наш GOOGLE_CLIENT_ID, издатель Google, не просрочен, почта подтверждена. Профиль: тот же Google → тот же аккаунт;
@@ -164,6 +247,40 @@ const CODE_TTL = 15 * 60e3;
 const mailOn = () => true;
 const mailCode = (ctx) => !!(ctx.siteMailSend || (ctx.cfg.mail && ctx.cfg.mail.key && ctx.cfg.mail.from));
 const normMail = (e) => { e = String(e || '').trim().toLowerCase(); return e.length <= 254 && MAIL_RE.test(e) && !e.includes('..') ? e : ''; };
+/* 16 дек (владелец: «чтоб не могли создавать белеберду на почте»): письма с кодом пока не настроены, поэтому почту проверяем сами:
+   у домена должна быть почта (MX-запись), временные почты-однодневки нельзя, «asdfgh@…» и «aaaaaa@…» — нельзя.
+   Чужой настоящий адрес так не остановить — это умеет только письмо с кодом (BREVO_KEY на Railway). */
+const TEMP_MAIL = new Set(['mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'sharklasers.com', 'grr.la', '10minutemail.com', '10minutemail.net', 'tempmail.com', 'temp-mail.org',
+  'temp-mail.io', 'tempmail.net', 'tempmailo.com', 'throwawaymail.com', 'yopmail.com', 'yopmail.net', 'yopmail.fr', 'trashmail.com', 'trashmail.de', 'getnada.com', 'nada.email', 'dispostable.com',
+  'maildrop.cc', 'mailnesia.com', 'mintemail.com', 'mohmal.com', 'emailondeck.com', 'fakeinbox.com', 'mailcatch.com', 'spamgourmet.com', 'tempinbox.com', 'mytemp.email', 'tempr.email',
+  'discard.email', 'burnermail.io', 'moakt.com', 'tmail.ws', 'tmpmail.org', 'tmpmail.net', 'emailfake.com', 'generator.email', 'inboxkitten.com', 'mail.tm', 'mail.gw', 'cuvox.de',
+  'armyspy.com', 'dayrep.com', 'einrot.com', 'fleckens.hu', 'gustr.com', 'jourrapide.com', 'rhyta.com', 'superrito.com', 'teleworm.us', 'mailpoof.com', 'spambox.us', 'trbvm.com', '1secmail.com',
+  '1secmail.net', '1secmail.org', 'kzccv.com', 'qiott.com', 'wuuvo.com', 'icznn.com', 'ezztt.com', 'vjuum.com', 'laafd.com', 'txcct.com', 'byom.de', 'temp-mail.ru', 'tempmail.plus', 'firemail.cc', 'minuteinbox.com']);
+const mxCache = new Map();
+async function hasMail(ctx, dom) {
+  if (ctx.siteMxCheck) return ctx.siteMxCheck(dom);   // тесты
+  const c = mxCache.get(dom); if (c && Date.now() - c.ts < 864e5) return c.ok;
+  const dns = require('dns').promises, t = (pr) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('t'), { code: 'TIMEOUT' })), 4000))]);
+  const gone = (e) => e && (e.code === 'ENOTFOUND' || e.code === 'ENODATA');
+  let ok = true;
+  try { const mx = await t(dns.resolveMx(dom)); ok = mx.some((m) => m.exchange && m.exchange !== '.'); }
+  catch (e) {
+    if (gone(e)) { try { ok = (await t(dns.resolve4(dom))).length > 0; } catch (e2) { ok = !gone(e2); } }   // нет MX — бывает почта на самом домене
+    // сеть или DNS не ответили — не мешаем человеку (ok остаётся true)
+  }
+  if (mxCache.size > 5000) mxCache.clear();
+  mxCache.set(dom, { ok, ts: Date.now() });
+  return ok;
+}
+async function mailJunk(ctx, email) {
+  const [local, dom] = email.split('@');
+  const parts = dom.split('.');
+  for (let i = 0; i < parts.length - 1; i++) if (TEMP_MAIL.has(parts.slice(i).join('.'))) return 'temp';
+  const lp = local.replace(/[^a-z0-9]/g, ''), lt = lp.replace(/[0-9]/g, '');
+  if (/(.)\1{4,}/.test(lp) || (lt.length >= 5 && rowRun(lt) && lt.length <= 8 && ROWS.some((k) => k.includes(lt) || k.includes([...lt].reverse().join(''))))) return 'junk';
+  if (!(await hasMail(ctx, dom))) return 'nomx';
+  return '';
+}
 const goodPass = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 128;
 function passHash(p) { const salt = crypto.randomBytes(16); return salt.toString('base64url') + ':' + crypto.scryptSync(p, salt, 32, { N: 16384 }).toString('base64url'); }
 function passOk(p, ph) {
@@ -232,6 +349,29 @@ function linkTg(ctx, accId, tg) {
   return ctx.db.run('UPDATE site_accounts SET tg=? WHERE id=?', tg, accId).changes > 0;
 }
 
+/* 16 дек: чистка мусорных аккаунтов раз в сутки. Удаляется только совсем пустой аккаунт: нет ника, Telegram, почты, Google,
+   опыта, игр в библиотеке, отзывов, покупок, своих игр, друзей, сообщений, постов, блокировки — и в нём ничего не меняли 90 дней. */
+function sweepJunk(ctx, now) {
+  ensure(ctx);
+  now = now || Date.now();
+  const db = ctx.db, have = new Set(db.all("SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name));
+  const refs = [['site_mail', 'acc'], ['site_google', 'acc'], ['site_reviews', 'acc'], ['site_items', 'acc'], ['site_ledger', 'acc'], ['site_games', 'acc'], ['site_devs', 'acc'], ['site_owns', 'acc'],
+    ['site_ekeys', 'acc'], ['site_friends', 'a'], ['site_friends', 'b'], ['site_posts', 'acc'], ['site_comments', 'acc'], ['site_msgs', 'fr'], ['site_msgs', 'too'], ['site_sban', 'acc'], ['site_sadmin', 'acc'],
+    ['site_imgs', 'acc'], ['site_reports', 'acc']].filter(([t]) => have.has(t));
+  const cond = refs.map(([t, c]) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE ${t}.${c}=a.id)`).join(' AND ');
+  const rows = db.all(`SELECT a.id, a.data FROM site_accounts a WHERE (a.nick IS NULL OR a.nick='') AND a.tg IS NULL AND COALESCE(a.xp,0)=0 AND a.nick_need IS NULL AND COALESCE(a.updated,a.created,0) < ?` + (cond ? ' AND ' + cond : '') + ' LIMIT 5000', now - 90 * 864e5);
+  let n = 0;
+  db.tx(() => {
+    for (const r of rows) {
+      let d = {}; try { d = JSON.parse(r.data || '{}') || {}; } catch {}
+      if ((d.own || []).length || (d.wish || []).length || (d.seen || []).length || (d.badges || []).length) continue;
+      db.run('DELETE FROM site_keys WHERE acc=?', r.id); db.run('DELETE FROM site_nicks WHERE acc=?', r.id); db.run('DELETE FROM site_accounts WHERE id=?', r.id); n++;
+    }
+  });
+  if (n) console.log('[site] removed ' + n + ' empty accounts (untouched 90+ days)');
+  return n;
+}
+
 function hideReview(ctx, acc, pid, hidden) {
   ensure(ctx);
   ctx.cache.siteScores = null;
@@ -251,8 +391,9 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     const j = await body(32768);
     const id = crypto.randomBytes(9).toString('base64url'), key = crypto.randomBytes(24).toString('base64url');
     const d = cleanData(j && j.data);
-    ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, hash(key), JSON.stringify(d), d.nick, d.xp, now, now, '');   // 16 дек: IP не храним (анонимная сеть)
-    return send(200, { ok: true, id, key, data: d, sup: 0 });
+    ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, hash(key), JSON.stringify(d), '', d.xp, now, now, '');   // 16 дек: IP не храним (анонимная сеть)
+    const nickErr = initNick(ctx, id, d);
+    return send(200, { ok: true, id, key, data: d, sup: 0, nickErr });
   }
   if (p === '/api/site/me') {
     const a = auth(ctx, req);
@@ -263,10 +404,12 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       const j = await body(32768);
       if (!j) return send(400, { ok: false, err: 'bad' });
       const d = cleanData(j.data);
-      if (!d.nick && a.nick) d.nick = a.nick;   // 16 дек: новое устройство с пустым профилем не стирает ник (нужен для «Друзей»)
-      ctx.db.run('UPDATE site_accounts SET data=?, nick=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.nick, d.xp, now, a.id);
-      const raw = cleanNick(j.data && j.data.nick);
-      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a), nickBad: !!raw && nickBad(raw) });
+      // 16 дек: пустой ник с нового устройства не стирает старый; новый ник — только свободный и нормальный (иначе остаётся прежний)
+      const ns = setNick(ctx, a, cleanNick(j.data && j.data.nick));
+      d.nick = ns.nick;
+      ctx.db.run('UPDATE site_accounts SET data=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.xp, now, a.id);
+      const r2 = ctx.db.get('SELECT nick_need FROM site_accounts WHERE id=?', a.id) || {};
+      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a), nick: ns.nick, nickErr: ns.err, nickBad: ns.err === 'bad', nickNeed: needOf(r2) });
     }
     return send(405, { ok: false });
   }
@@ -318,7 +461,8 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       else if (email && ctx.db.get('SELECT acc FROM site_mail WHERE email=?', email)) acc = ctx.db.get('SELECT acc FROM site_mail WHERE email=?', email).acc;
       else {
         acc = crypto.randomBytes(9).toString('base64url'); const d = cleanData(j.data);
-        ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(d), d.nick, d.xp, now, now, 'google');
+        ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(d), '', d.xp, now, now, 'google');
+        initNick(ctx, acc, d);
       }
       ctx.db.run('INSERT OR IGNORE INTO site_google(sub,acc,email,ts) VALUES(?,?,?,?)', sub, acc, email, now);
     }
@@ -344,6 +488,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       if (act === 'reg') {
         if (!goodPass(j.pass)) return send(200, { ok: false, err: 'pass' });
         if (have) return send(200, { ok: false, err: 'taken' });
+        const mj = await mailJunk(ctx, email); if (mj) return send(200, { ok: false, err: 'email', why: mj });
       } else {
         if (!goodPass(j.pass)) return send(200, { ok: false, err: 'pass' });
         if (!have) return send(200, { ok: true, ttl: CODE_TTL });   // не выдаём, есть ли такая почта
@@ -364,7 +509,9 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       let acc = hint && ctx.db.get('SELECT id FROM site_accounts WHERE id=?', hint) && !ctx.db.get('SELECT 1 AS x FROM site_mail WHERE acc=?', hint) ? hint : null;
       if (!acc) {
         acc = crypto.randomBytes(9).toString('base64url');
-        ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(cleanData(j.data)), cleanData(j.data).nick, cleanData(j.data).xp, now, now, 'mail');
+        const d = cleanData(j.data);
+        ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', acc, hash(crypto.randomBytes(24).toString('base64url')), JSON.stringify(d), '', d.xp, now, now, 'mail');
+        initNick(ctx, acc, d);
       }
       ctx.db.run('INSERT INTO site_mail(email,acc,ph,ts) VALUES(?,?,?,?)', email, acc, ph, now);
       return keyOut(acc, 'mail');
@@ -459,4 +606,4 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   return send(404, { ok: false });
 }
 
-module.exports = { handle, nickBad, equipOf, supStars, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };
+module.exports = { handle, sweepJunk, nickJunk, nickBad, nickKey, needOf, setNick, nickProblem, equipOf, supStars, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };

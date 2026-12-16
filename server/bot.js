@@ -251,7 +251,9 @@ async function handleMessage(ctx, m) {
     await send(ctx, m.chat.id, '🎮 Office Dreams', playMarkup(ctx, lang));
   } else if (name === 'site') {
     const pm = playMarkup(ctx, lang);
-    await send(ctx, m.chat.id, '🌐 ' + ctx.cfg.publicUrl + '/site' + (lang === 'en' ? '' : '?lang=' + lang), pm && { inline_keyboard: [pm.inline_keyboard[1]] });
+    // 16 дек: бот, сайт студии и сеть «Друзья» — одна экосистема YOMPIX
+    const eco = { ru: '👥 Сеть «Друзья» и студия YOMPIX', uk: '👥 Мережа «Друзі» і студія YOMPIX', en: '👥 YOMPIX studio and the Friends network' }[lang] || '👥 YOMPIX';
+    await send(ctx, m.chat.id, '🌐 ' + ctx.cfg.publicUrl + '/site' + (lang === 'en' ? '' : '?lang=' + lang) + '\n\n' + eco + ': https://yompix.github.io/studio/#social', pm && { inline_keyboard: [pm.inline_keyboard[1]] });
   } else if (name === 'giveaway' && !(isOwner(ctx, from.id) && arg !== 'me')) {
     const r = giveawayMsg(ctx, from.id, lang);
     await send(ctx, m.chat.id, r.text, r.markup);

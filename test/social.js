@@ -243,6 +243,97 @@ const YC = require('./social-crypto.js');
     assert.equal((await S(Q, 'ttl', { with: P.id, ttl: 0 })).json.ttl, 0);
     assert.equal((await say(Q, P, 'навсегда')).msg.exp, 0);
   });
+  await test('spam: same text twice, one text from many accounts, links from new accounts; search finds look-alike nicks; rename reason shown', async () => {
+    ctx.siteRL = null;
+    const X = await mk('Спамер Икс'), Y = await mk('Игрек'), Z = await mk('Зет');
+    const post = async (u, text) => (await S(u, 'post', { text })).json;
+    assert.equal((await post(X, 'Всем привет, я тут новенький')).ok, true);
+    assert.equal((await post(X, 'всем ПРИВЕТ!!! я тут новенький')).err, 'dup', 'the same text again');
+    const ring = 'Заходите в мой канал лучшие скины бесплатно';
+    assert.equal((await post(Y, ring)).ok, true); assert.equal((await post(Z, ring)).ok, true);
+    assert.equal((await post(X, ring)).err, 'dup', 'the third account with the same text');
+    assert.equal((await post(X, 'смотри a.com b.com c.com')).err, 'links', 'at most 2 links in a post');
+    assert.equal((await post(X, 'мой сайт example.com')).ok, true, 'one link from an old account');
+    ctx.db.run('UPDATE site_accounts SET created=? WHERE id=?', Date.now(), Z.id);
+    { const r = await post(Z, 'мой блог example.org'); assert.equal(r.err, 'links', 'a new account posts no links ' + JSON.stringify(r)); }
+    const pid = (await post(Y, 'Обычный пост')).post.id;
+    assert.equal((await S(X, 'comment', { post: pid, text: 'a.com и b.com' })).json.err, 'links', '1 link in a comment');
+    const f = (await S(X, 'find?q=' + encodeURIComponent('Иrpeк'))).json.list;   // латинские r, p, e
+    assert.ok(f.some((u) => u.id === Y.id), 'search by look-alike letters');
+    ctx.db.run('UPDATE site_accounts SET nick_need=? WHERE id=?', JSON.stringify({ why: 'taken', old: 'Зет' }), Z.id);
+    assert.equal((await S(Z, 'me')).json.nickNeed.why, 'taken');
+  });
+  await test('reports: the owner gets the first report on a thing, not a flood', async () => {
+    ctx.siteRL = null;
+    const W = await mk('Жалобщик'), V = await mk('Втор'), U = await mk('Автор');
+    const pid = (await S(U, 'post', { text: 'Пост для жалоб' })).json.post.id;
+    const n0 = env.mock.calls.length;
+    await S(W, 'report', { kind: 'post', ref: String(pid), why: 'спам' }); await sleep(50);
+    const n1 = env.mock.calls.filter((c, i) => i >= n0 && c.method === 'sendMessage').length;
+    await S(V, 'report', { kind: 'post', ref: String(pid), why: 'спам' }); await sleep(50);
+    const n2 = env.mock.calls.filter((c, i) => i >= n0 && c.method === 'sendMessage').length;
+    assert.ok(n1 >= 1, 'first report reaches the owner'); assert.equal(n2, n1, 'the second report on the same post does not');
+  });
+  await test('voice calls (test): friends only, through the server, scrambled frames pass, limits hold', async () => {
+    ctx.siteRL = null;
+    const call = require('../server/call.js'), WS = require('../apps/lantern/relay/node_modules/ws');
+    ctx.db.run('DELETE FROM site_sban'); ctx.db.run('DELETE FROM site_blocks');
+    const h = call.attach(env.server, ctx, { origins: ['https://yompix.github.io'] });
+    const wsUrl = base.replace('http', 'ws') + call.CFG.path;
+    const open = async (x, origin) => {
+      const t = (await httpJson(base, 'POST', '/api/site/s/call/ticket', {}, H(x))).json; assert.ok(t.ok, JSON.stringify(t));
+      const ws = new WS(wsUrl + '?t=' + t.t, { origin: origin || 'https://yompix.github.io' }); ws.got = [];
+      ws.on('message', (d, bin) => ws.got.push(bin ? Buffer.from(d) : JSON.parse(String(d))));
+      await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); ws.on('unexpected-response', (q, res) => j(new Error('http ' + res.statusCode))); });
+      ws.wait = async (f, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const m = ws.got.find(f); if (m) return m; await sleep(10); } throw new Error('no msg; got ' + JSON.stringify(ws.got.filter((m) => !Buffer.isBuffer(m)))); };
+      return ws;
+    };
+    const n = () => require('crypto').randomBytes(16).toString('base64url');
+    // чужой сайт и повторный билет не пускают
+    const t1 = (await httpJson(base, 'POST', '/api/site/s/call/ticket', {}, H(A))).json;
+    await assert.rejects(new Promise((r, j) => { const w = new WS(wsUrl + '?t=' + t1.t, { origin: 'https://evil.example' }); w.on('open', r); w.on('error', j); w.on('unexpected-response', (q, res) => j(new Error(String(res.statusCode)))); }), /403/);
+    await assert.rejects(new Promise((r, j) => { const w = new WS(wsUrl + '?t=' + t1.t, { origin: 'https://yompix.github.io' }); w.on('open', r); w.on('error', j); w.on('unexpected-response', (q, res) => j(new Error(String(res.statusCode)))); }), /401/, 'a ticket works once');
+    assert.equal((await httpJson(base, 'POST', '/api/site/s/call/ticket', {}, H(G))).json.err, 'key', 'no key — no calls');
+    const wa = await open(A), wb = await open(B), wc = await open(C);
+    // не друзья — нельзя
+    wc.send(JSON.stringify({ t: 'call', to: A.id, n: n() })); assert.equal((await wc.wait((m) => m.t === 'fail')).why, 'friends');
+    // Аня звонит Боре, Боря отвечает
+    wa.send(JSON.stringify({ t: 'call', to: B.id, n: n() }));
+    const ring = await wb.wait((m) => m.t === 'ring'); assert.equal(ring.from.id, A.id);
+    await wa.wait((m) => m.t === 'ringing');
+    wc.got.length = 0; wc.send(JSON.stringify({ t: 'call', to: B.id, n: n() })); assert.equal((await wc.wait((m) => m.t === 'fail')).why, 'friends');
+    wb.send(JSON.stringify({ t: 'accept', id: ring.id, n: n() }));
+    await wa.wait((m) => m.t === 'live'); await wb.wait((m) => m.t === 'live');
+    const fr = Buffer.alloc(120, 7); fr[0] = 1; wa.send(fr);
+    const got = await wb.wait((m) => Buffer.isBuffer(m)); assert.ok(got.equals(fr), 'frame passes unchanged (server cannot read it)');
+    wa.send(Buffer.alloc(2000)); await sleep(100); assert.equal(wb.got.filter((m) => Buffer.isBuffer(m)).length, 1, 'huge frame dropped');
+    // Вика не может влезть в чужой звонок
+    wc.send(JSON.stringify({ t: 'end', id: ring.id })); await sleep(50); assert.ok(ctx.calls.calls.has(ring.id), 'stranger cannot end the call');
+    wb.send(JSON.stringify({ t: 'end', id: ring.id })); assert.equal((await wa.wait((m) => m.t === 'end')).why, 'hangup');
+    assert.ok(!ctx.calls.calls.has(ring.id));
+    // отклонить
+    wa.got.length = 0; wb.got.length = 0;
+    wa.send(JSON.stringify({ t: 'call', to: B.id, n: n() })); const r2 = await wb.wait((m) => m.t === 'ring');
+    wb.send(JSON.stringify({ t: 'end', id: r2.id })); assert.equal((await wa.wait((m) => m.t === 'end')).why, 'declined');
+    // лимит звонков в час
+    for (let i = 0; i < 12; i++) { wa.got.length = 0; wa.send(JSON.stringify({ t: 'call', to: B.id, n: n() })); const m = await wa.wait((x) => x.t === 'ringing' || x.t === 'fail'); if (m.t === 'fail') { assert.equal(m.why, 'hour'); break; } wa.send(JSON.stringify({ t: 'end', id: m.id })); await wa.wait((x) => x.t === 'end' || x.t === 'fail').catch(() => {}); if (i === 11) assert.fail('no hourly limit'); }
+    // блок рвёт возможность звонить
+    ctx.calls.hist.clear(); ctx.db.run('INSERT INTO site_blocks(acc,other,ts) VALUES(?,?,?)', B.id, A.id, Date.now());
+    wa.got.length = 0; wa.send(JSON.stringify({ t: 'call', to: B.id, n: n() })); assert.equal((await wa.wait((m) => m.t === 'fail')).why, 'blocked');
+    ctx.db.run('DELETE FROM site_blocks WHERE acc=? AND other=?', B.id, A.id);
+    // разрыв связи у одного — звонок заканчивается у другого
+    wa.got.length = 0; wb.got.length = 0; wa.send(JSON.stringify({ t: 'call', to: B.id, n: n() })); const r3 = await wb.wait((m) => m.t === 'ring');
+    wb.send(JSON.stringify({ t: 'accept', id: r3.id, n: n() })); await wa.wait((m) => m.t === 'live');
+    wb.close(); assert.equal((await wa.wait((m) => m.t === 'end')).why, 'lost');
+    wa.close(); wc.close(); h.close();
+    // ключ звонка: у обоих один и тот же, у чужого — другой; новые случайные числа — новый ключ
+    const kA = await YC.callKey(A.jwk, B.pk, 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb'), kB = await YC.callKey(B.jwk, A.pk, 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb');
+    const iv = new Uint8Array(12); iv[0] = 1; iv[11] = 1;
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, kA, new Uint8Array([1, 2, 3]));
+    assert.deepEqual([...new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, kB, ct))], [1, 2, 3]);
+    const kC = await YC.callKey(C.jwk, A.pk, 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb'), kA2 = await YC.callKey(A.jwk, B.pk, 'aaaaaaaaaaaaaaaa', 'cccccccccccccccc');
+    await assert.rejects(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, kC, ct)); await assert.rejects(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, kA2, ct));
+  });
   await env.close();
   summary();
 })();

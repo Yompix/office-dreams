@@ -6,6 +6,7 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
 (async () => {
   const env = await makeEnv();
   const { base, ctx } = env;
+  ctx.siteMxCheck = async (d) => !/nomx/.test(d);   // без сети: почта есть у всех доменов, кроме «nomx»
   const wh = (u) => httpJson(base, 'POST', '/tg/' + ctx.cfg.webhookSecret, u, { 'x-telegram-bot-api-secret-token': ctx.cfg.webhookSecret });
   let A, B;
   console.log('Studio site');
@@ -401,6 +402,71 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     ctx.siteGoogleCheck = async () => { throw new Error('down'); };
     assert.equal((await httpJson(base, 'POST', '/api/site/google', { credential: 'tok.good.1' })).json.err, 'send');
     ctx.siteGoogleCheck = null; ctx.cfg.googleClientId = ''; ctx.siteRL = null;
+  });
+  await test('nicks: one per person (case, look-alike letters), junk and swearing refused, old nick kept, rename frees it', async () => {
+    ctx.siteRL = null;
+    const acc = async (nick) => (await httpJson(base, 'POST', '/api/site/acc', { data: { nick } })).json;
+    const H = (x) => ({ authorization: 'Bearer ' + x.id + '.' + x.key });
+    const put = async (x, nick) => (await httpJson(base, 'PUT', '/api/site/me', { data: { nick } }, H(x))).json;
+    const P1 = await acc('Мираж');
+    assert.equal(P1.data.nick, 'Мираж'); assert.equal(P1.nickErr, '');
+    for (const twin of ['мираж', 'МИРАЖ', 'Mиpaж', 'M и р а ж', 'Мираж.']) {   // латинские M, p, a; пробелы; точка
+      const r = await acc(twin);
+      assert.equal(r.nickErr, 'taken', twin); assert.equal(r.data.nick, '', 'a new account without the taken nick');
+    }
+    const P2 = await acc('Буря');
+    let r = await put(P2, 'мИраЖ'); assert.equal(r.nickErr, 'taken'); assert.equal(r.nick, 'Буря', 'the old nick stays');
+    assert.equal((await httpJson(base, 'GET', '/api/site/me', undefined, H(P2))).json.nick, 'Буря');
+    for (const [n, e] of [['asdfgh', 'junk'], ['йцукен', 'junk'], ['ааааа', 'junk'], ['hjkdfsl', 'junk'], ['Сука', 'rude'], ['xyйлo', 'rude'], ['Admin', 'bad'], ['7', 'short']]) assert.equal((await put(P2, n)).nickErr, e, n);
+    r = await put(P1, 'мираж'); assert.equal(r.nickErr, ''); assert.equal(r.nick, 'мираж', 'own nick, other case — fine');
+    r = await put(P1, 'Мираж Второй'); assert.equal(r.nickErr, '');
+    r = await put(P2, 'Мираж'); assert.equal(r.nickErr, '', 'the old nick is free after a rename'); assert.equal(r.nick, 'Мираж');
+    ctx.siteRL = null;
+    for (const ok of ['Badminton', 'Kiрилл', 'Robot Вася', 'Strength', 'Ян']) { const x = await acc(ok); assert.equal(x.nickErr, '', ok); }
+  });
+  await test('nicks that already exist: the earliest account keeps the name, later ones are asked once (data kept)', async () => {
+    const db = ctx.db, mk = (id, nick, created) => db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, 'x'.repeat(64), JSON.stringify({ nick, xp: 9, own: ['p1'] }), nick, 9, created, created, '');
+    db.run('DELETE FROM site_nicks');
+    mk('mig_aaaaaaaa', 'Тень', 1000); mk('mig_bbbbbbbb', 'тень', 2000); mk('mig_cccccccc', 'Teнь', 3000); mk('mig_dddddddd', 'Хуйло', 1500);
+    ctx.siteReady = false;
+    require('../server/site.js').ensure(ctx);
+    const row = (id) => db.get('SELECT nick, nick_need, data, xp FROM site_accounts WHERE id=?', id);
+    assert.equal(row('mig_aaaaaaaa').nick, 'Тень', 'the earliest keeps it');
+    for (const id of ['mig_bbbbbbbb', 'mig_cccccccc']) {
+      const x = row(id); assert.equal(x.nick, ''); assert.deepEqual(JSON.parse(x.nick_need), { why: 'taken', old: id === 'mig_bbbbbbbb' ? 'тень' : 'Teнь' });
+      assert.equal(x.xp, 9); assert.deepEqual(JSON.parse(x.data).own, ['p1'], 'the rest of the profile stays');
+    }
+    assert.equal(JSON.parse(row('mig_dddddddd').nick_need).why, 'rude');
+    // человек с ником «тень» заходит: сайт видит причину, ставит новый ник — просьба уходит
+    const key = 'k'.repeat(32); db.run('UPDATE site_accounts SET key_hash=? WHERE id=?', require('crypto').createHash('sha256').update(key).digest('hex'), 'mig_bbbbbbbb');
+    const H = { authorization: 'Bearer mig_bbbbbbbb.' + key };
+    assert.equal((await httpJson(base, 'GET', '/api/site/me', undefined, H)).json.nickNeed.why, 'taken');
+    let r = (await httpJson(base, 'PUT', '/api/site/me', { data: { nick: 'тень' } }, H)).json;
+    assert.equal(r.nickErr, 'taken'); assert.equal(r.nickNeed.old, 'тень');
+    r = (await httpJson(base, 'PUT', '/api/site/me', { data: { nick: 'Тень Ночи' } }, H)).json;
+    assert.equal(r.nickErr, ''); assert.equal(r.nickNeed, null);
+    ctx.siteReady = false; require('../server/site.js').ensure(ctx);   // повторный запуск ничего не трогает
+    assert.equal(row('mig_aaaaaaaa').nick, 'Тень'); assert.equal(row('mig_bbbbbbbb').nick, 'Тень Ночи');
+  });
+  await test('e-mail without a letter: no throwaway mail, no keyboard-mash, the domain must take mail', async () => {
+    ctx.siteRL = null;
+    const reg = async (email) => (await httpJson(base, 'POST', '/api/site/mail/reg', { email, pass: '12345678' })).json;
+    assert.equal((await reg('kto@mailinator.com')).why, 'temp');
+    assert.equal((await reg('kto@sub.yopmail.com')).why, 'temp');
+    assert.equal((await reg('asdfgh@gmail.com')).why, 'junk');
+    assert.equal((await reg('zzzzzz@gmail.com')).why, 'junk');
+    assert.equal((await reg('ivan@nomx-site.com')).why, 'nomx');
+    assert.equal((await reg('ivan.petrenko@gmail.com')).ok, true);
+  });
+  await test('cleanup: only fully empty accounts untouched for 90 days are removed', async () => {
+    const db = ctx.db, old = Date.now() - 100 * 864e5, mk = (id, data, extra) => db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip,tg) VALUES(?,?,?,?,?,?,?,?,?)', id, 'x'.repeat(64), JSON.stringify(data), '', 0, old, old, '', extra || null);
+    mk('jnk_empty001', {}); mk('jnk_libr0001', { own: ['p1'] }); mk('jnk_tg000001', {}, 777); mk('jnk_mail0001', {}); mk('jnk_fresh001', {});
+    db.run('INSERT INTO site_mail(email,acc,ph,ts) VALUES(?,?,?,?)', 'jnk@x.co', 'jnk_mail0001', 'h', old);
+    db.run('UPDATE site_accounts SET updated=? WHERE id=?', Date.now(), 'jnk_fresh001');
+    const n = require('../server/site.js').sweepJunk(ctx);
+    const left = (id) => !!db.get('SELECT 1 AS x FROM site_accounts WHERE id=?', id);
+    assert.ok(n >= 1); assert.equal(left('jnk_empty001'), false);
+    for (const id of ['jnk_libr0001', 'jnk_tg000001', 'jnk_mail0001', 'jnk_fresh001']) assert.equal(left(id), true, id);
   });
   await test('account creation is rate-limited per address', async () => {
     let st = 200;

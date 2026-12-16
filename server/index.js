@@ -49,6 +49,9 @@ function main() {
       });
     } catch (e) { lantern = null; ctx.log('lantern relay disabled:', e.message); }
   }
+  // 16 дек: голосовые звонки «Друзей» (тест) — WebSocket /api/site/call/ws, звук идёт через сервер, шифруется на устройствах
+  let calls = null;
+  if (process.env.CALLS !== 'off') { try { calls = require('./call.js').attach(server, ctx); } catch (e) { ctx.log('calls disabled:', e.message); } }
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 70000;
   server.listen(cfg.port, cfg.host, () => ctx.log(`Office Dreams listening on http://${cfg.host}:${cfg.port}  (public: ${cfg.publicUrl || 'not set'})`));
@@ -65,6 +68,8 @@ function main() {
   timers.push(setInterval(() => { try { ctx.db.raw.exec('PRAGMA wal_checkpoint(PASSIVE)'); } catch (_) { /* ignore */ } }, 10 * 60000));
   // копия базы раз в день (server/backup.js), первая — через 2 мин после старта
   { const bk = () => require('./backup.js').tick(ctx); setTimeout(bk, 120000); timers.push(setInterval(bk, 3 * 3600e3)); }
+  // 16 дек: чистка совсем пустых аккаунтов сайта (старше 90 дней без изменений) — раз в сутки
+  { const sj = () => { try { require('./site.js').sweepJunk(ctx); } catch (e) { ctx.log('site sweep', e.message); } }; timers.push(setTimeout(sj, 600000)); timers.push(setInterval(sj, 24 * 3600e3)); }
   // SOL payments: credit transfers that arrived after the player closed the game; keep the SOL price fresh
   timers.push(setInterval(() => { SolPay.sweep(ctx).then((r) => { if (r.paid) ctx.log('sol payments credited', r); }).catch((e) => ctx.log('sol sweep', e.message)); }, 30000));
   // airdrop: starts by itself once the launch fund reaches its goal
@@ -100,6 +105,7 @@ function main() {
     timers.forEach(clearInterval);
     if (poller) poller.stop();
     if (lantern) try { lantern.close(); } catch (_) { /* ignore */ }
+    if (calls) try { calls.close(); } catch (_) { /* ignore */ }
     server.close(() => { ctx.db.close(); process.exit(0); });
     setTimeout(() => process.exit(0), 5000).unref();
   };

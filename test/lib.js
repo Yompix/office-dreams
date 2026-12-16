@@ -25,7 +25,7 @@ async function makeEnv(envExtra = {}) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port;
   return {
-    cfg, ctx, base, mock, clock,
+    cfg, ctx, base, mock, clock, server,
     advance(ms) { clock.t += ms; },
     async close() { await new Promise((r) => server.close(r)); ctx.db.close(); await mock.close(); },
   };
