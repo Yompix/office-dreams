@@ -224,7 +224,20 @@ async function handleMessage(ctx, m) {
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
     const mk = await Sp.invoiceMarkup(ctx, from.id);
-    return send(ctx, m.chat.id, '🔦 <b>HUSH TILL SIX</b> · YOMPIX GAMES\n\nСпасибо, что хочешь поддержать игру! 🖤\nВыбери сумму в звёздах Telegram ⭐\n\n🎬 <b>Твоё имя появится в игре</b> — в списке «Спонсоры игры» на экране концовки и на сайте игр.\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -\n\n🎮 Играть: https://yompix.github.io', mk);
+    // 16 дек (владелец: «просто поддержать наш сервис или разработку, профессионально, на всех языках»)
+    const P = (a) => L7.pick(a, from.language_code);
+    return send(ctx, m.chat.id, '<b>YOMPIX GAMES</b>\n\n' + P([
+      'Спасибо, что поддерживаете разработку Yompix Games.\nВыберите сумму в звёздах Telegram ⭐\n\n🎬 Ваше имя появится в списке спонсоров — в игре Hush Till Six и на сайте студии.\n\n✏️ Изменить имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -',
+      'Дякуємо, що підтримуєте розробку Yompix Games.\nОберіть суму в зірках Telegram ⭐\n\n🎬 Ваше ім\'я з\'явиться в списку спонсорів — у грі Hush Till Six і на сайті студії.\n\n✏️ Змінити ім\'я: /sponsor Ім\'я\n🙈 Сховати себе: /sponsor -',
+      'Thank you for supporting Yompix Games development.\nChoose an amount in Telegram Stars ⭐\n\n🎬 Your name will appear in the sponsor list — in Hush Till Six and on the studio website.\n\n✏️ Change name: /sponsor Name\n🙈 Hide yourself: /sponsor -',
+      'Gracias por apoyar el desarrollo de Yompix Games.\nElige una cantidad en Estrellas de Telegram ⭐\n\n🎬 Tu nombre aparecerá en la lista de patrocinadores, en Hush Till Six y en la web del estudio.\n\n✏️ Cambiar nombre: /sponsor Nombre\n🙈 Ocultarte: /sponsor -',
+      'Obrigado por apoiar o desenvolvimento da Yompix Games.\nEscolha um valor em Estrelas do Telegram ⭐\n\n🎬 Seu nome vai aparecer na lista de patrocinadores, em Hush Till Six e no site do estúdio.\n\n✏️ Mudar nome: /sponsor Nome\n🙈 Ocultar-se: /sponsor -',
+      'Danke, dass Sie die Entwicklung von Yompix Games unterstützen.\nWählen Sie einen Betrag in Telegram-Sternen ⭐\n\n🎬 Ihr Name erscheint in der Sponsorenliste – in Hush Till Six und auf der Website des Studios.\n\n✏️ Namen ändern: /sponsor Name\n🙈 Ausblenden: /sponsor -',
+      'Merci de soutenir le développement de Yompix Games.\nChoisissez un montant en Étoiles Telegram ⭐\n\n🎬 Votre nom apparaîtra dans la liste des sponsors, dans Hush Till Six et sur le site du studio.\n\n✏️ Changer de nom : /sponsor Nom\n🙈 Vous masquer : /sponsor -',
+      'Dziękujemy za wsparcie rozwoju Yompix Games.\nWybierz kwotę w Gwiazdkach Telegram ⭐\n\n🎬 Twoje imię pojawi się na liście sponsorów — w Hush Till Six i na stronie studia.\n\n✏️ Zmień imię: /sponsor Imię\n🙈 Ukryj się: /sponsor -',
+      'Yompix Games’in geliştirilmesini desteklediğiniz için teşekkürler.\nTelegram Yıldızları ile bir miktar seçin ⭐\n\n🎬 Adınız sponsor listesinde yer alacak: Hush Till Six’te ve stüdyonun sitesinde.\n\n✏️ Adı değiştir: /sponsor Ad\n🙈 Gizlen: /sponsor -',
+      'Grazie per sostenere lo sviluppo di Yompix Games.\nScegli un importo in Stelle di Telegram ⭐\n\n🎬 Il tuo nome apparirà nella lista degli sponsor, in Hush Till Six e sul sito dello studio.\n\n✏️ Cambia nome: /sponsor Nome\n🙈 Nasconditi: /sponsor -',
+    ]) + '\n\n🎮 https://yompix.github.io', mk);
   } else if (['games', 'gameok', 'gameno', 'gamehide', 'payouts', 'payok', 'payno'].includes(name) && isOwner(ctx, from.id)) {
     // 6 дек: проверка игр, которые авторы выкладывают на сайте студии (server/sitegames.js)
     return send(ctx, m.chat.id, (await require('./sitegames.js').moderate(ctx, name, arg)) || '?');
