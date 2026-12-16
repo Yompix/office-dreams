@@ -18,7 +18,15 @@
      настоящее). 3 разных человека скрывают пост/комментарий, 5 разных за 7 дней — человек молчит 24 ч; в счёт идут только
      аккаунты старше суток. Владельцу — в бота с командами
      /sban id [дней], /sunban id, /shide post|comment|msg id, /sshow post|comment id.
-   - Уведомления в бота о новом сообщении, заявке, подарке (если человек давно не заходил; не чаще раза в 10 мин). */
+   - Уведомления в бота о новом сообщении, заявке, подарке (если человек давно не заходил; не чаще раза в 10 мин).
+   - Защита (владелец 16 дек: «обезопасить пользователей от любых плохих сценариев»):
+     · ник, похожий на администрацию/студию/Telegram или с русскими и латинскими буквами в одном слове, не принимается
+       (site.js nickBad); значок администратора ставит только сервер;
+     · незнакомому — не больше 3 сообщений, пока он не ответит (err 'wait'); заявок в друзья 60/20 в день, не больше 200 ждущих;
+     · исчезающие сообщения: таймер на пару (site_dmttl, 1 ч / 1 день / 7 дней), site_msgs.exp, sweep() удаляет строки;
+     · текст разобранных жалоб стирается через 90 дней;
+     · в браузере: код безопасности (сверить ключи), предупреждение и запрет писать при смене ключа собеседника,
+       PIN на ключ устройства (PBKDF2 600 000) с автоблокировкой. */
 const ID_RE = /^[A-Za-z0-9_-]{12}$/;
 const NUM_RE = /^\d{1,12}$/;
 const DAY = 24 * 3600e3;
@@ -47,6 +55,10 @@ function ensure(ctx) {
   // IP при создании аккаунта больше не храним (анонимность): стираем то, что успело записаться раньше
   ctx.db.run("UPDATE site_accounts SET ip='' WHERE ip NOT IN ('', 'tg', 'google', 'mail')");
   for (const c of ['text TEXT', 'done INTEGER DEFAULT 0']) { try { ctx.db.raw.exec('ALTER TABLE site_sreports ADD COLUMN ' + c); } catch {} }   // текст, который открыл жалобщик; «разобрано»
+  // исчезающие сообщения: exp — когда стереть с сервера; таймер — на пару людей (ставит любой из двух)
+  try { ctx.db.raw.exec('ALTER TABLE site_msgs ADD COLUMN exp INTEGER'); } catch {}
+  ctx.db.raw.exec(`CREATE INDEX IF NOT EXISTS site_msgs_exp ON site_msgs(exp) WHERE exp IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS site_dmttl (a TEXT NOT NULL, b TEXT NOT NULL, ttl INTEGER NOT NULL, by TEXT, ts INTEGER, PRIMARY KEY(a, b));`);
   ctx.socialReady = true;
 }
 
@@ -81,6 +93,17 @@ function powOk(acc, pk, nonce) {
   let bits = 0;
   for (const byte of h) { if (byte === 0) { bits += 8; continue; } bits += Math.clz32(byte) - 24; break; }
   return bits >= POW_BITS;
+}
+const TTLS = [0, 3600, 86400, 7 * 86400];   // исчезающие: выкл, час, сутки, неделя (секунды)
+const pairOf = (x, y) => (x < y ? [x, y] : [y, x]);
+const ttlOf = (ctx, x, y) => ctx.db.get('SELECT ttl, by, ts FROM site_dmttl WHERE a=? AND b=?', ...pairOf(x, y)) || { ttl: 0, by: '', ts: 0 };
+const expFor = (ctx, x, y, now) => { const t = ttlOf(ctx, x, y).ttl; return t ? now + t * 1000 : null; };
+// уборка: исчезнувшие сообщения стираем с сервера; текст разобранных жалоб — через 90 дней
+function sweep(ctx, now) {
+  if (now - (ctx.socialSwept || 0) < 10e3) return;
+  ctx.socialSwept = now;
+  ctx.db.run('DELETE FROM site_msgs WHERE exp IS NOT NULL AND exp<?', now);
+  ctx.db.run('UPDATE site_sreports SET text=NULL WHERE done=1 AND text IS NOT NULL AND ts<?', now - 90 * DAY);
 }
 const OLD = (ctx, acc) => { const r = ctx.db.get('SELECT created FROM site_accounts WHERE id=?', acc); return !!r && Date.now() - (r.created || 0) >= DAY; };
 // box — шифр сообщения: c (текст AES-GCM), iv, w (ключ сообщения, завёрнутый общим ключом ECDH), wiv
@@ -117,7 +140,8 @@ function tgName(ctx, r) {
 function pub(ctx, r, me) {
   if (!r) return null;
   let d = {}; try { d = JSON.parse(r.data || '{}') || {}; } catch {}
-  return { id: r.id, nick: r.nick || '', seed: r.id.slice(0, 6), xp: r.xp || 0, eq: S().equipOf ? S().equipOf(ctx, r) : {}, sup: !!r.tg && S().supStars(ctx, r.tg) > 0,
+  const nk = r.nick && !isAdmin(ctx, r.id) && S().nickBad && S().nickBad(r.nick) ? '' : r.nick || '';   // ник «под администрацию», заданный до проверки, не показываем
+  return { id: r.id, nick: nk, seed: r.id.slice(0, 6), xp: r.xp || 0, eq: S().equipOf ? S().equipOf(ctx, r) : {}, sup: !!r.tg && S().supStars(ctx, r.tg) > 0,
     badges: Array.isArray(d.badges) ? d.badges.slice(0, 30) : [], own: Array.isArray(d.own) ? d.own.slice(0, 60) : [],
     tg: tgName(ctx, r), gift: !!r.tg, pk: keyOf(ctx, r.id), fr: me && me !== r.id ? friendState(ctx, me, r.id) : '', me: me === r.id, admin: isAdmin(ctx, r.id) };
 }
@@ -243,6 +267,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
   if (!p.startsWith('/api/site/s/')) return false;
   ensure(ctx);
   const now = Date.now(), q = (k) => String(url.searchParams.get(k) || '');
+  sweep(ctx, now);
   const opt = req.headers.authorization ? auth(ctx, req) : null;
 
   // публичное: профиль и лента (без входа видно, писать нельзя)
@@ -366,7 +391,18 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     const before = NUM_RE.test(q('before')) ? +q('before') : 1e15;
     const list = ctx.db.all('SELECT * FROM site_msgs WHERE ((fr=? AND too=?) OR (fr=? AND too=?)) AND hidden=0 AND id<? ORDER BY id DESC LIMIT 60', a.id, o.id, o.id, a.id, before).reverse().map(msgView);
     ctx.db.run('UPDATE site_msgs SET seen=1 WHERE fr=? AND too=? AND seen=0', o.id, a.id);
-    return send(200, { ok: true, user: pub(ctx, o, a.id), list, blocked: blocked(ctx, a.id, o.id), more: list.length >= 60 });
+    const tt = ttlOf(ctx, a.id, o.id);
+    return send(200, { ok: true, user: pub(ctx, o, a.id), list, blocked: blocked(ctx, a.id, o.id), more: list.length >= 60, ttl: tt.ttl, ttlBy: tt.by || '' });
+  }
+  if (p === '/api/site/s/ttl' && req.method === 'POST') {   // таймер исчезающих сообщений в этом чате (видят оба)
+    const j = (await body(256)) || {}, o = acct(ctx, j.with), ttl = +j.ttl;
+    if (!o || o.id === a.id || !TTLS.includes(ttl)) return send(400, { ok: false, err: 'bad' });
+    if (blocked(ctx, a.id, o.id)) return send(200, { ok: false, err: 'blocked' });
+    if (!rl(ctx, 'sttl:' + a.id, 30, 3600e3)) return send(429, { ok: false, err: 'slow' });
+    const [x, y] = pairOf(a.id, o.id);
+    if (ttl) ctx.db.run('INSERT INTO site_dmttl(a,b,ttl,by,ts) VALUES(?,?,?,?,?) ON CONFLICT(a,b) DO UPDATE SET ttl=excluded.ttl, by=excluded.by, ts=excluded.ts', x, y, ttl, a.id, now);
+    else ctx.db.run('DELETE FROM site_dmttl WHERE a=? AND b=?', x, y);
+    return send(200, { ok: true, ttl, ttlBy: a.id });
   }
   if (p === '/api/site/s/msgs' && req.method === 'POST') {
     const j = (await body(4096)) || {}, o = acct(ctx, j.to), box = boxIn(j.box);
@@ -378,11 +414,14 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     if (j.rpk !== rpk) return send(200, { ok: false, err: 'newkey', pk: rpk });   // у человека новый ключ — браузер зашифрует заново
     if (!rl(ctx, 'smsg:' + a.id, 20, 60e3) || !rl(ctx, 'smsgh:' + a.id, 400, 3600e3)) return send(429, { ok: false, err: 'slow' });
     const talked = ctx.db.get('SELECT 1 AS x FROM site_msgs WHERE fr=? AND too=?', o.id, a.id) || friendState(ctx, a.id, o.id) === 'ok' || isAdmin(ctx, o.id) || isAdmin(ctx, a.id);   // администрации и от администрации — всегда можно
-    if (!talked && !ctx.db.get('SELECT 1 AS x FROM site_msgs WHERE fr=? AND too=?', a.id, o.id)) {   // первое сообщение незнакомому — строже
-      if (settings(ctx, o.id).who) return send(200, { ok: false, err: 'closed' });   // пишут только друзья
-      if (!rl(ctx, 'snew:' + a.id, OLD(ctx, a.id) ? 15 : 5, DAY)) return send(429, { ok: false, err: 'slow' });
+    if (!talked) {
+      const sent = ctx.db.get('SELECT COUNT(*) AS n FROM site_msgs WHERE fr=? AND too=?', a.id, o.id).n;
+      if (!sent) {   // первое сообщение незнакомому — строже
+        if (settings(ctx, o.id).who) return send(200, { ok: false, err: 'closed' });   // пишут только друзья
+        if (!rl(ctx, 'snew:' + a.id, OLD(ctx, a.id) ? 15 : 5, DAY)) return send(429, { ok: false, err: 'slow' });
+      } else if (sent >= 3) return send(200, { ok: false, err: 'wait' });   // незнакомому — не больше 3 сообщений, пока он не ответит (защита от спама)
     }
-    const id = ctx.db.run('INSERT INTO site_msgs(fr,too,box,ts) VALUES(?,?,?,?)', a.id, o.id, JSON.stringify({ ...box, spk, rpk }), now).lastInsertRowid;
+    const id = ctx.db.run('INSERT INTO site_msgs(fr,too,box,ts,exp) VALUES(?,?,?,?,?)', a.id, o.id, JSON.stringify({ ...box, spk, rpk }), now, expFor(ctx, a.id, o.id, now)).lastInsertRowid;
     ping(ctx, o.id, 'msg', a, '');
     return send(200, { ok: true, msg: msgView(ctx.db.get('SELECT * FROM site_msgs WHERE id=?', id)) });
   }
@@ -404,7 +443,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
       if (S().balanceOf(ctx, a.tg) < it.price) { err = 'money'; return; }
       S().addLedger(ctx, a.tg, -it.price, 'gift', item + ':' + o.id, a.id);
       ctx.db.run('INSERT INTO site_items(tg,item,price,acc,ts) VALUES(?,?,?,?,?)', o.tg, item, 0, o.id, now);
-      mid = ctx.db.run('INSERT INTO site_msgs(fr,too,box,gift,ts) VALUES(?,?,?,?,?)', a.id, o.id, gbox, item, now).lastInsertRowid;
+      mid = ctx.db.run('INSERT INTO site_msgs(fr,too,box,gift,ts,exp) VALUES(?,?,?,?,?,?)', a.id, o.id, gbox, item, now, expFor(ctx, a.id, o.id, now)).lastInsertRowid;
     });
     const w = S().balance(ctx, a.tg);
     if (err) return send(200, { ok: false, err, bal: w });
@@ -430,7 +469,8 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     }
     if (act === 'accept') return send(200, { ok: false, err: 'none' });
     if (st) return send(200, { ok: true, fr: st });
-    if (!rl(ctx, 'sfr:' + a.id, 60, DAY)) return send(429, { ok: false, err: 'slow' });
+    if (!rl(ctx, 'sfr:' + a.id, OLD(ctx, a.id) ? 60 : 20, DAY)) return send(429, { ok: false, err: 'slow' });   // новые аккаунты — меньше заявок
+    if (ctx.db.get("SELECT COUNT(*) AS n FROM site_friends WHERE a=? AND state='req'", a.id).n >= 200) return send(200, { ok: false, err: 'slow' });
     ctx.db.run("INSERT INTO site_friends(a,b,state,ts) VALUES(?,?,'req',?)", a.id, o.id, now);
     ping(ctx, o.id, 'req', a, '');
     return send(200, { ok: true, fr: 'out' });
@@ -500,7 +540,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
 function msgView(x) {
   if (!x) return null;
   let box = null; try { box = x.box ? JSON.parse(x.box) : null; } catch {}
-  return { id: x.id, fr: x.fr, to: x.too, box, gift: x.gift || '', ts: x.ts, seen: !!x.seen };
+  return { id: x.id, fr: x.fr, to: x.too, box, gift: x.gift || '', ts: x.ts, seen: !!x.seen, exp: x.exp || 0 };
 }
 const unread = (ctx, acc) => ctx.db.get('SELECT COUNT(*) AS n FROM site_msgs WHERE too=? AND seen=0 AND hidden=0 AND fr NOT IN (SELECT other FROM site_blocks WHERE acc=?)', acc, acc).n;
 

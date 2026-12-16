@@ -33,6 +33,24 @@ function ensure(ctx) {
 
 const hash = (k) => crypto.createHash('sha256').update(String(k)).digest('hex');
 const cleanNick = (s) => String(s || '').replace(/[^\p{L}\p{N} ._\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+/* 16 дек (владелец: «обезопасить пользователей от любых плохих сценариев»): нельзя назваться администрацией, студией
+   или Telegram, в том числе похожими буквами («аdmin» с русской «а», «adm1n», «yоmpix»). И нельзя мешать в одном слове
+   латиницу с кириллицей или греческим — так подделывают чужие ники. Значок администратора ставит только сервер. */
+const LOOK = { 'а': 'a', 'в': 'b', 'е': 'e', 'ё': 'e', 'є': 'e', 'к': 'k', 'м': 'm', 'н': 'h', 'о': 'o', 'р': 'p', 'с': 'c', 'т': 't', 'у': 'y', 'х': 'x', 'і': 'i', 'ї': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'ӏ': 'l', 'ո': 'n',
+  'α': 'a', 'ο': 'o', 'ρ': 'p', 'ν': 'v', 'τ': 't', 'ι': 'i', 'κ': 'k', 'μ': 'm', 'ε': 'e', 'χ': 'x', 'υ': 'u', '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', 'l': 'i', '|': 'i', '@': 'a', '$': 's' };
+const looks = (s) => [...String(s).toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')].map((c) => LOOK[c] || c).join('').replace(/[^\p{L}\p{N}]/gu, '');
+const RESERVED = ['admin', 'administrator', 'administration', 'админ', 'администратор', 'администрация', 'адмін', 'адміністратор', 'адміністрація', 'moderator', 'модератор', 'support', 'поддержка', 'підтримка',
+  'yompix', 'yomp', 'official', 'официальн', 'офіційн', 'owner', 'владелец', 'власник', 'staff', 'telegram', 'телеграм', 'durov', 'дуров'].map(looks);
+const SHORT = ['mod', 'мод', 'adm', 'адм', 'tg', 'тг', 'root', 'system', 'система', 'bot', 'бот'].map(looks);
+function nickBad(nick) {
+  const n = String(nick || '');
+  for (const w of n.split(/[\s._-]+/)) {
+    const sc = new Set([...w].map((c) => (/\p{Script=Latin}/u.test(c) ? 'L' : /\p{Script=Cyrillic}/u.test(c) ? 'C' : /\p{Script=Greek}/u.test(c) ? 'G' : '')).filter(Boolean));
+    if (sc.size > 1) return true;
+  }
+  const x = looks(n);
+  return RESERVED.some((r) => x.includes(r)) || SHORT.includes(x);
+}
 const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
 const ids = (a, n) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && PID_RE.test(x)))].slice(0, n) : []);
 
@@ -46,7 +64,7 @@ function cleanData(d) {
     seen: ids(d.seen, 60), own: ids(d.own, 60), wish: ids(d.wish, 60), recent: ids(d.recent, 8),
     days: (Array.isArray(d.days) ? d.days.filter((x) => /^\d{4}-\d\d-\d\d$/.test(x)) : []).slice(-30),
     badges: (Array.isArray(d.badges) ? d.badges.filter((x) => /^[a-z]{2,16}$/.test(x)) : []).slice(0, 30),
-    nick: cleanNick(d.nick), f,
+    nick: nickBad(cleanNick(d.nick)) ? '' : cleanNick(d.nick), f,
   };
 }
 
@@ -242,7 +260,8 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       const d = cleanData(j.data);
       if (!d.nick && a.nick) d.nick = a.nick;   // 16 дек: новое устройство с пустым профилем не стирает ник (нужен для «Друзей»)
       ctx.db.run('UPDATE site_accounts SET data=?, nick=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.nick, d.xp, now, a.id);
-      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a) });
+      const raw = cleanNick(j.data && j.data.nick);
+      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a), nickBad: !!raw && nickBad(raw) });
     }
     return send(405, { ok: false });
   }
@@ -435,4 +454,4 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   return send(404, { ok: false });
 }
 
-module.exports = { handle, equipOf, supStars, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };
+module.exports = { handle, nickBad, equipOf, supStars, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };

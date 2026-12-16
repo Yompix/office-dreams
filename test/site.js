@@ -10,10 +10,10 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
   let A, B;
   console.log('Studio site');
   await test('account: create, read, save; the server keeps only known fields', async () => {
-    const r = await httpJson(base, 'POST', '/api/site/acc', { data: { xp: 40, wish: ['hts', 'x<y', 'dub'], nick: 'Тимур<script>', evil: 1, f: { patron: 1, 'a b': 1 } } });
+    const r = await httpJson(base, 'POST', '/api/site/acc', { data: { xp: 40, wish: ['hts', 'x<y', 'dub'], nick: 'Tim<script>', evil: 1, f: { patron: 1, 'a b': 1 } } });
     assert.equal(r.status, 200);
     A = r.json; assert.match(A.id, /^[A-Za-z0-9_-]{12}$/); assert.ok(A.key.length >= 20);
-    assert.deepEqual(A.data.wish, ['hts', 'dub']); assert.equal(A.data.nick, 'Тимурscript'); assert.equal(A.data.evil, undefined); assert.deepEqual(A.data.f, { patron: 1 });
+    assert.deepEqual(A.data.wish, ['hts', 'dub']); assert.equal(A.data.nick, 'Timscript'); assert.equal(A.data.evil, undefined); assert.deepEqual(A.data.f, { patron: 1 });
     const H = { authorization: 'Bearer ' + A.id + '.' + A.key };
     assert.equal((await httpJson(base, 'PUT', '/api/site/me', { data: { xp: 99, own: ['minus'], nick: 'Тим' } }, H)).status, 200);
     const me = (await httpJson(base, 'GET', '/api/site/me', undefined, H)).json;

@@ -159,7 +159,8 @@ const YC = require('./social-crypto.js');
   });
   await test('admin: only the owner names one; badge from the server, not the nickname; anyone can write to the admin; reports and bans', async () => {
     if (ctx.siteRL) ctx.siteRL.clear();   // лимит новых аккаунтов с одного адреса
-    const owner = 5550, D = await mk('Админ'), F = await mk('Фейк');
+    const owner = 5550, D = await mk('Дмитро'), F = await mk('Фейк');
+    assert.equal((await mk('Админ')).data.nick, '', 'a nick that looks like staff is refused');
     const E = await mk('Ёж'); await S(E, 'set', { friendsOnly: true });
     await S(F, 'post', { text: 'пост' });
     assert.equal((await S(null, 'u/' + D.id)).json.user.admin, false);
@@ -214,6 +215,33 @@ const YC = require('./social-crypto.js');
     from = env.mock.calls.length;
     await say(B, A, 'Спишь?'); await sleep(50);
     assert.ok(!sent7001(from), 'off means off');
+  });
+  await test('safety: staff-like nicks refused, 3 messages to a stranger until they answer, disappearing messages', async () => {
+    if (ctx.siteRL) ctx.siteRL.clear();
+    const P = await mk('Петро'), Q = await mk('Кира');
+    const H = { authorization: 'Bearer ' + P.id + '.' + P.key };
+    for (const bad of ['Администратор', 'аdmin', 'yоmpix', 'Telegram Support', 'Мод']) {
+      const r = (await httpJson(base, 'PUT', '/api/site/me', { data: { nick: bad } }, H)).json;
+      assert.equal(r.nickBad, true, bad);
+      assert.equal((await httpJson(base, 'GET', '/api/site/me', undefined, H)).json.data.nick, 'Петро', 'old nick kept: ' + bad);
+    }
+    assert.equal((await httpJson(base, 'PUT', '/api/site/me', { data: { nick: 'Robot Вася' } }, H)).json.nickBad, false);
+    // a stranger: 3 messages, then wait for an answer
+    for (let i = 0; i < 3; i++) assert.ok((await say(P, Q, 'привет ' + i)).ok);
+    assert.equal((await say(P, Q, 'ну ответь')).err, 'wait');
+    assert.ok((await say(Q, P, 'привет')).ok);
+    assert.ok((await say(P, Q, 'ура')).ok, 'after an answer the limit is gone');
+    // disappearing messages: either side sets it, both see it, old messages stay, new ones get an end time
+    assert.equal((await S(P, 'ttl', { with: Q.id, ttl: 5 })).status, 400, 'only the offered times');
+    assert.equal((await S(P, 'ttl', { with: Q.id, ttl: 3600 })).json.ttl, 3600);
+    const v = (await S(Q, 'msgs?with=' + P.id)).json; assert.equal(v.ttl, 3600); assert.equal(v.ttlBy, P.id);
+    const m = (await say(Q, P, 'исчезну')).msg; assert.ok(m.exp > Date.now() + 3500e3 && m.exp < Date.now() + 3700e3);
+    ctx.db.run('UPDATE site_msgs SET exp=? WHERE id=?', Date.now() - 1, m.id); ctx.socialSwept = 0;
+    const after = (await S(P, 'msgs?with=' + Q.id)).json.list;
+    assert.ok(!after.some((x) => x.id === m.id), 'gone from the server'); assert.equal(after.length, 5, 'older ones stay');
+    assert.ok(!ctx.db.get('SELECT 1 AS x FROM site_msgs WHERE id=?', m.id), 'deleted, not hidden');
+    assert.equal((await S(Q, 'ttl', { with: P.id, ttl: 0 })).json.ttl, 0);
+    assert.equal((await say(Q, P, 'навсегда')).msg.exp, 0);
   });
   await env.close();
   summary();
