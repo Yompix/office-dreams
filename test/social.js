@@ -1,0 +1,177 @@
+'use strict';
+/* 16 дек: анонимная сеть на сайте студии — друзья, зашифрованные сообщения, лента, подарки, жалобы (server/social.js). */
+const assert = require('assert');
+const { makeEnv, httpJson, test, summary } = require('./lib.js');
+process.env.SOCIAL_POW_BITS = '8';   // в проде 20 (~1–2 с в браузере)
+const YC = require('./social-crypto.js');
+
+(async () => {
+  const env = await makeEnv();
+  const { base, ctx } = env;
+  const site = require('../server/site.js');
+  const wh = (u) => httpJson(base, 'POST', '/tg/' + ctx.cfg.webhookSecret, u, { 'x-telegram-bot-api-secret-token': ctx.cfg.webhookSecret });
+  const H = (x) => ({ authorization: 'Bearer ' + x.id + '.' + x.key });
+  const S = (x, path, body) => httpJson(base, body === undefined ? 'GET' : 'POST', '/api/site/s/' + path, body, x ? H(x) : {});
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const mk = async (nick, tg, noKey) => {
+    const r = (await httpJson(base, 'POST', '/api/site/acc', { data: { nick } })).json; if (tg) site.linkTg(ctx, r.id, tg);
+    ctx.db.run('UPDATE site_accounts SET created=? WHERE id=?', Date.now() - 3 * 86400e3, r.id);   // «старый» аккаунт
+    if (noKey) return r;
+    const k = await YC.newKey(); r.jwk = k.jwk; r.pk = k.pk;
+    const j = (await S(r, 'key', { pk: k.pk, pow: await YC.pow(r.id, k.pk, 8) })).json; assert.ok(j.ok, JSON.stringify(j));
+    return r;
+  };
+  const say = async (from, to, text) => (await S(from, 'msgs', { to: to.id, rpk: to.pk, box: await YC.seal(from.jwk, to.pk, text) })).json;
+  const read = (me, box) => YC.open(me.jwk, box.spk === me.pk ? box.rpk : box.spk, box);
+  const sent7001 = (from) => env.mock.calls.slice(from).some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '7001');
+  let A, B, C, G;
+  console.log('Social');
+  await test('anonymous: no Telegram or mail needed, only a device key that passed the browser work', async () => {
+    A = await mk('Аня', 7001); B = await mk('Боря', 7002); C = await mk('Вика'); G = await mk('Гость', 0, true);
+    assert.equal((await S(null, 'feed')).status, 200);
+    assert.equal((await S(null, 'me')).status, 401);
+    assert.equal((await S(G, 'me')).json.can, 'key');
+    assert.equal((await S(C, 'me')).json.can, null, 'no Telegram, still can write');
+    const k = await YC.newKey();
+    assert.equal((await S(G, 'key', { pk: k.pk, pow: 'zz' })).json.err, 'pow', 'no work, no key');
+    assert.equal((await S(G, 'key', { pk: 'abc', pow: '1' })).status, 400);
+    assert.equal(ctx.db.get('SELECT ip FROM site_accounts WHERE id=?', C.id).ip, '', 'IP not kept');
+  });
+  await test('friends: a request, then accept; both see each other', async () => {
+    assert.equal((await S(A, 'friend', { id: B.id, act: 'add' })).json.fr, 'out');
+    assert.equal((await S(B, 'me')).json.inReq[0].id, A.id);
+    assert.equal((await S(B, 'friend', { id: A.id, act: 'accept' })).json.fr, 'ok');
+    assert.equal((await S(A, 'me')).json.friends[0].id, B.id);
+    assert.equal((await S(B, 'me')).json.friends[0].id, A.id);
+    assert.equal((await S(C, 'friend', { id: A.id, act: 'accept' })).json.err, 'none', 'accept without a request does nothing');
+  });
+  await test('messages: encrypted in the browser, the server keeps only the cipher', async () => {
+    const r = await say(A, B, 'Привет, Боря');
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.equal(await read(A, r.msg.box), 'Привет, Боря', 'sender reads own message');
+    assert.ok(!JSON.stringify(ctx.db.get('SELECT * FROM site_msgs WHERE id=?', r.msg.id)).includes('Боря'), 'no plain text on the server');
+    assert.equal((await S(A, 'msgs', { to: B.id, text: 'открытым текстом' })).status, 400, 'plain text is refused');
+    let chats = (await S(B, 'chats')).json.list;
+    assert.equal(chats[0].user.id, A.id); assert.equal(chats[0].unread, 1);
+    const poll = (await S(B, 'poll?after=0')).json; assert.equal(poll.unread, 1); assert.equal(poll.msgs.length, 1);
+    const hist = (await S(B, 'msgs?with=' + A.id)).json; assert.equal(hist.list.length, 1);
+    assert.equal(await read(B, hist.list[0].box), 'Привет, Боря', 'receiver decrypts');
+    const evil = await YC.newKey();
+    assert.equal(await YC.open(evil.jwk, A.pk, hist.list[0].box), null, 'another key cannot read it');
+    chats = (await S(B, 'chats')).json.list; assert.equal(chats[0].unread, 0);
+  });
+  await test('strangers: «only friends» closes the chat; a stale key makes the browser re-encrypt', async () => {
+    await S(B, 'set', { friendsOnly: true });
+    assert.equal((await say(C, B, 'привет')).err, 'closed');
+    await S(B, 'set', { friendsOnly: false });
+    assert.equal((await S(C, 'msgs', { to: A.id, rpk: C.pk, box: await YC.seal(C.jwk, A.pk, 'x') })).json.err, 'newkey');
+    assert.ok((await say(C, A, 'Привет, играла в Hush Till Six?')).ok);
+    assert.equal((await S(A, 'chats')).json.list.find((c) => c.user.id === C.id).req, true, 'shown as a request');
+    assert.equal((await S(C, 'msgs', { to: G.id, rpk: '', box: await YC.seal(C.jwk, A.pk, 'x') })).json.err, 'nokey');
+  });
+  await test('block: the blocked one cannot write, the friend link is gone', async () => {
+    await S(A, 'friend', { id: C.id, act: 'add' }); await S(C, 'friend', { id: A.id, act: 'accept' });
+    assert.ok((await S(A, 'block', { id: C.id, on: true })).json.ok);
+    assert.equal((await say(C, A, 'ау')).err, 'blocked');
+    assert.ok(!(await S(A, 'me')).json.friends.some((f) => f.id === C.id));
+    assert.ok(!(await S(A, 'chats')).json.list.some((c) => c.user.id === C.id));
+    await S(A, 'block', { id: C.id, on: false });
+    assert.ok((await say(C, A, 'снова привет')).ok);
+  });
+  await test('gift: pays from the sender balance once, item goes to the friend, no double gift', async () => {
+    site.addLedger(ctx, 7001, 100, 'test', 't', A.id);
+    assert.equal(site.balance(ctx, 7001), 100);
+    assert.equal((await S(A, 'gift', { to: B.id, item: 'f_void' })).json.err, 'money');
+    assert.equal(site.balance(ctx, 7001), 100, 'nothing charged on refusal');
+    const r = (await S(A, 'gift', { to: B.id, item: 'f_neon', rpk: B.pk, box: await YC.seal(A.jwk, B.pk, 'С наступающим!') })).json;
+    assert.ok(r.ok, JSON.stringify(r)); assert.equal(r.bal, 50); assert.equal(r.msg.gift, 'f_neon');
+    assert.equal(await read(B, r.msg.box), 'С наступающим!');
+    assert.ok(ctx.db.get("SELECT 1 AS x FROM site_items WHERE tg=7002 AND item='f_neon' AND price=0"));
+    assert.equal((await S(A, 'gift', { to: B.id, item: 'f_neon' })).json.err, 'has');
+    assert.equal(site.balance(ctx, 7001), 50);
+    assert.equal(site.balance(ctx, 7002), 0, 'a gift is not money for the receiver');
+    assert.equal((await S(A, 'gift', { to: C.id, item: 'c_pink' })).json.err, 'notg', 'gifts need a linked Telegram');
+    assert.equal((await S(A, 'gift', { to: B.id, item: 'nope' })).status, 400);
+  });
+  let post;
+  await test('feed: post, like, comment; friends tab shows friends only; search by nick', async () => {
+    post = (await S(B, 'post', { text: 'Прошёл первую ночь!' })).json.post;
+    assert.ok(post.id);
+    assert.equal((await S(A, 'like', { post: post.id, on: true })).json.likes, 1);
+    assert.ok((await S(A, 'comment', { post: post.id, text: 'Круто!' })).json.ok);
+    assert.equal((await S(null, 'comments?post=' + post.id)).json.list.length, 1);
+    assert.ok((await S(A, 'feed?tab=friends')).json.posts.some((p) => p.id === post.id));
+    assert.ok(!(await S(C, 'feed?tab=friends')).json.posts.some((p) => p.id === post.id));
+    assert.equal((await S(B, 'post', { text: 'казино ставки бонус' })).json.err, 'words');
+    assert.equal((await S(null, 'u/' + B.id)).json.posts.length, 1);
+    assert.ok((await S(A, 'find?q=бор')).json.list.some((u) => u.id === B.id));
+  });
+  await test('reports: three old accounts hide a post; five in a week mute; new accounts do not count', async () => {
+    ctx.cfg.adminTgIds = [5550];
+    const D = await mk('Дима'), E = await mk('Ева');
+    for (const x of [A, C, D]) assert.ok((await S(x, 'report', { kind: 'post', ref: String(post.id), why: 'спам' })).json.ok);
+    assert.equal(ctx.db.get('SELECT hidden FROM site_posts WHERE id=?', post.id).hidden, 2);
+    assert.ok(!(await S(null, 'feed')).json.posts.some((p) => p.id === post.id));
+    await sleep(50);
+    assert.ok(env.mock.calls.some((c) => c.method === 'sendMessage' && String(c.body.chat_id) === '5550' && /Жалоба/.test(c.body.text)));
+    assert.equal((await S(B, 'report', { kind: 'post', ref: String(post.id) })).json.err, 'self');
+    const N = await mk('Новичок'); ctx.db.run('UPDATE site_accounts SET created=? WHERE id=?', Date.now(), N.id);
+    for (const x of [E, N, G]) await S(x, 'report', { kind: 'user', ref: B.id });
+    assert.equal((await S(B, 'me')).json.can, null, 'only 4 old accounts with a key so far');
+    const F = await mk('Фёдор');
+    await S(F, 'report', { kind: 'user', ref: B.id });
+    assert.equal((await S(B, 'me')).json.can, 'banned', '5 people in a week -> 24 h mute');
+    assert.equal((await say(B, A, 'эй')).err, 'banned');
+  });
+  await test('report a message: the receiver opens the key of that one message only', async () => {
+    const m = await say(C, A, 'реклама казино 777');
+    assert.equal((await S(A, 'report', { kind: 'msg', ref: String(m.msg.id), k: 'A'.repeat(43) })).json.err, 'key', 'a fake key is refused');
+    const before = env.mock.calls.length;
+    const k = await YC.msgKey(A.jwk, C.pk, m.msg.box);
+    assert.ok((await S(A, 'report', { kind: 'msg', ref: String(m.msg.id), k })).json.ok);
+    await sleep(50);
+    assert.ok(env.mock.calls.slice(before).some((c) => c.method === 'sendMessage' && /реклама казино 777/.test(c.body.text)), 'owner sees the reported text');
+    assert.ok(!JSON.stringify(ctx.db.all('SELECT * FROM site_sreports')).includes(k), 'the key is not stored');
+    assert.equal((await S(C, 'report', { kind: 'msg', ref: String(m.msg.id), k })).json.err, 'bad', 'only the receiver can report');
+  });
+  await test('backup code brings the account and its chats to a new device', async () => {
+    const r = YC.restore(YC.backup(A.id, A.key, A.jwk));
+    assert.equal(r.id, A.id); assert.equal(await YC.pkOf(r.jwk), A.pk);
+    const h = (await S({ id: r.id, key: r.key }, 'msgs?with=' + B.id)).json;
+    assert.equal(await YC.open(r.jwk, B.pk, h.list[0].box), 'Привет, Боря');
+    assert.equal(YC.restore('YOMP1-xyz'), null);
+  });
+  await test('owner commands in the bot: /sunban, /sban, /shide', async () => {
+    const owner = 5550;
+    await wh({ update_id: 9801, message: { message_id: 1, from: { id: owner }, chat: { id: owner, type: 'private' }, text: '/sunban ' + B.id } });
+    await sleep(60);
+    assert.equal((await S(B, 'me')).json.can, null);
+    await wh({ update_id: 9802, message: { message_id: 2, from: { id: owner }, chat: { id: owner, type: 'private' }, text: '/sban ' + C.id + ' 7' } });
+    await sleep(60);
+    assert.equal((await S(C, 'me')).json.can, 'banned');
+    const m = ctx.db.get('SELECT id FROM site_msgs WHERE fr=? ORDER BY id LIMIT 1', A.id).id;   // скрыть можно, прочитать нельзя
+    await wh({ update_id: 9803, message: { message_id: 3, from: { id: owner }, chat: { id: owner, type: 'private' }, text: '/shide msg ' + m } });
+    await sleep(60);
+    assert.equal(ctx.db.get('SELECT hidden FROM site_msgs WHERE id=?', m).hidden, 1);
+    await wh({ update_id: 9804, message: { message_id: 4, from: { id: 7002 }, chat: { id: 7002, type: 'private' }, text: '/sban ' + A.id } });
+    await sleep(60);
+    assert.equal((await S(A, 'me')).json.can, null, 'only the owner can ban');
+  });
+  await test('notify: only people who linked Telegram; no message text in the bot; not twice in 10 min; off means off', async () => {
+    assert.ok((await S(A, 'set', { notify: true })).json.set.notify);
+    ctx.db.run('UPDATE site_social SET pinged=0, seen=0 WHERE acc=?', A.id);
+    let from = env.mock.calls.length;
+    assert.ok((await say(B, A, 'Ты тут?')).ok); await sleep(50);
+    assert.ok(sent7001(from));
+    assert.ok(!env.mock.calls.slice(from).some((c) => /Ты тут/.test(c.body.text || '')), 'the bot never gets the text');
+    from = env.mock.calls.length;
+    await say(B, A, 'Ау?'); await sleep(50);
+    assert.ok(!sent7001(from), 'no second ping within 10 min');
+    await S(A, 'set', { notify: false }); ctx.db.run('UPDATE site_social SET pinged=0 WHERE acc=?', A.id);
+    from = env.mock.calls.length;
+    await say(B, A, 'Спишь?'); await sleep(50);
+    assert.ok(!sent7001(from), 'off means off');
+  });
+  await env.close();
+  summary();
+})();

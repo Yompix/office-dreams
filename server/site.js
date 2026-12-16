@@ -228,7 +228,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     const j = await body(32768);
     const id = crypto.randomBytes(9).toString('base64url'), key = crypto.randomBytes(24).toString('base64url');
     const d = cleanData(j && j.data);
-    ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, hash(key), JSON.stringify(d), d.nick, d.xp, now, now, String(ip || '').slice(0, 64));
+    ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, hash(key), JSON.stringify(d), d.nick, d.xp, now, now, '');   // 16 дек: IP не храним (анонимная сеть)
     return send(200, { ok: true, id, key, data: d, sup: 0 });
   }
   if (p === '/api/site/me') {
@@ -426,10 +426,12 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     }
     return send(200, { ok: true, scores: ctx.cache.siteScores.v });
   }
+  // 16 дек: друзья, сообщения, лента, подарки (server/social.js)
+  if (p.startsWith('/api/site/s/')) return require('./social.js').handle(ctx, req, res, p, url, ip, send, body, auth, rl);
   // 6 дек: игры авторов (server/sitegames.js)
   const G = await require('./sitegames.js').handle(ctx, req, res, p, url, ip, send, body, auth, rl);
   if (G) return true;
   return send(404, { ok: false });
 }
 
-module.exports = { handle, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };
+module.exports = { handle, equipOf, supStars, linkTg, hideReview, cleanData, ensure, SHOP, SLOTS, loginTg, loginAlive, addLedger, balanceOf, auth, balance: (ctx, tg) => { ensure(ctx); return balanceOf(ctx, tg); } };

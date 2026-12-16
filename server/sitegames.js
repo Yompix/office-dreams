@@ -409,7 +409,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     if (r.acc === a.id) return send(200, { ok: false, err: 'own' });
     const why = ['virus', 'adult', 'steal', 'broken', 'scam', 'other'].includes(j.why) ? j.why : 'other';
     if (why === 'adult' && JSON.parse(r.pub).age18) return send(200, { ok: true });   // у игры метка 18+ — «взрослое» не нарушение
-    ctx.db.run('INSERT OR IGNORE INTO site_reports(gid,acc,ip,why,ts) VALUES(?,?,?,?,?)', r.id, a.id, String(ip || '').slice(0, 64), why, now);
+    ctx.db.run('INSERT OR IGNORE INTO site_reports(gid,acc,ip,why,ts) VALUES(?,?,?,?,?)', r.id, a.id, require('crypto').createHmac('sha256', String(ctx.cfg.sessionSecret || ctx.cfg.webhookSecret || 'yomp')).update(String(ip || '')).digest('base64url').slice(0, 16), why, now);   // 16 дек: не сам IP, а его отпечаток — только чтобы один человек не жаловался за многих
     const n = ctx.db.get('SELECT COUNT(DISTINCT ip) AS n FROM site_reports WHERE gid=?', r.id).n;
     const t = JSON.parse(r.pub).title;
     if (n >= REPORTS_HIDE) {
@@ -468,4 +468,4 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
   return send(404, { ok: false });
 }
 
-module.exports = { handle, moderate, ensure, clean, missing, autoCheck, GENRES, PLATS, LINKS, LANGS, TIPS, PROMO };
+module.exports = { handle, moderate, ensure, clean, missing, autoCheck, BAD, GENRES, PLATS, LINKS, LANGS, TIPS, PROMO };
