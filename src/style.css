@@ -1313,3 +1313,6 @@ img[src*="/portrait-"][src$="#m0"] { filter: saturate(0.45) brightness(0.8) sepi
 .gwnone .hint { flex: 1; min-width: 180px; margin: 0; }
 .c-btns .btn.skip { opacity: 0.85; }
 .ct-found { opacity: 0.85; }
+/* 16 дек: окно опроса */
+.poll-t { margin: 6px 0 14px; font-size: 15px; line-height: 1.45; color: var(--ink); white-space: pre-line; }
+.poll-in { height: auto; min-height: 84px; padding: 10px 12px; margin: 12px 0 8px; font-family: inherit; font-weight: 500; font-size: 14px; line-height: 1.35; resize: vertical; }

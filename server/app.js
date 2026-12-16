@@ -288,6 +288,9 @@ async function handleApi(ctx, req, res, url, ip) {
   const u0 = U.getUser(ctx, uid);
   if (!u0 || u0.deleted) return bad(res, 404, 'nouser');
 
+  // 16 дек: опрос «развивать ли игру» (server/poll.js) — окно один раз, один голос на игрока
+  if (method === 'GET' && p === '/api/poll') return sendJson(res, 200, require('./poll.js').view(ctx, uid, now));
+  if (method === 'POST' && p === '/api/poll') return sendJson(res, 200, require('./poll.js').act(ctx, uid, body, now));
   if (method === 'POST' && p === '/api/checkin') {
     const out = ctx.db.tx(() => {
       const u = U.getUser(ctx, uid);

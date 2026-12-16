@@ -323,6 +323,8 @@ const netApi = {
   market: (range) => api('GET', '/api/market?range=' + encodeURIComponent(range || '24h')),
   marketBal: () => api('GET', '/api/market/bal'),
   adClaim: () => api('POST', '/api/ads/claim', {}),
+  poll: () => api('GET', '/api/poll'),
+  pollAct: (body) => api('POST', '/api/poll', body),
 };
 // make sure the server has seen our latest actions before a call that depends on the game state
 async function syncThen(fn) {

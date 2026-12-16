@@ -76,6 +76,9 @@ function main() {
   // channel posts written ahead in posts/queue.json go out when their time comes
   const po = () => require('./posts.js').tick(ctx).catch((e) => ctx.log('posts', e.message));
   setTimeout(po, 20000); timers.push(setInterval(po, 60000));
+  // 16 дек: опрос игроков — пост в канал один раз (server/poll.js)
+  const pl = () => require('./poll.js').tick(ctx).catch((e) => ctx.log('poll', e.message));
+  setTimeout(pl, 30000); timers.push(setInterval(pl, 60000));
   const sp = () => SolPay.refreshPrice(ctx).catch(() => {});
   sp(); timers.push(setInterval(sp, 10 * 60000));
 

@@ -178,8 +178,10 @@ async function handleMessage(ctx, m) {
   if (m.successful_payment) return handlePayment(ctx, m);
   if (m.chat.type !== 'private') return;
   const cmd = /^\/(\w+)(?:@\w+)?(?:\s+(.*))?$/.exec(text);
-  if (!cmd) return;
+  if (!cmd) { await require('./poll.js').onText(ctx, m, send, ctx.now()); return; } // 16 дек: отзыв к опросу (только после «✍️ Написать»)
   const name = cmd[1].toLowerCase(), arg = (cmd[2] || '').trim();
+  if (name === 'start' && arg === 'poll') return require('./poll.js').onStart(ctx, m, send, ctx.now());
+  if (name === 'poll' && isOwner(ctx, from.id)) return send(ctx, m.chat.id, require('./poll.js').report(ctx, ctx.now()));
   if (name === 'start' && arg === 'lantern') {
     // LANTERN (PC app, «Поддержать»): the same Stars sponsor invoices as the games site (game_sponsors, not the Office fund)
     const mk = await Sp.invoiceMarkup(ctx, from.id);
@@ -348,13 +350,17 @@ async function handleUpdate(ctx, up) {
     } else if (up.callback_query) {
       const q = up.callback_query, d = String(q.data || '');
       const lc = String((q.from && q.from.language_code) || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
-      if (/^login:[A-Za-z0-9_-]{22}$/.test(d)) {
+      if (d === 'poll:up') {
+        await require('./poll.js').onCallback(ctx, q, ctx.now());
+      } else if (/^login:[A-Za-z0-9_-]{22}$/.test(d)) {
         const r = require('./site.js').loginTg(ctx, d.slice(6), q.from.id);
         await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id, text: r ? ['✅ Готово — вернись на сайт', '✅ Готово — повернись на сайт', '✅ Done — go back to the site'][L] : ['⌛ Ссылка устарела', '⌛ Посилання застаріло', '⌛ Link expired'][L] }).catch(() => null);
         if (q.message) await ctx.tg.call('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: 'HTML',
           text: r ? ['✅ <b>Вход выполнен.</b> Вернись на сайт — профиль уже открыт.', '✅ <b>Вхід виконано.</b> Повернись на сайт — профіль уже відкрито.', '✅ <b>Signed in.</b> Go back to the site — your profile is open.'][L]
             : ['⌛ Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', '⌛ Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', '⌛ This sign-in link has expired. Press «Sign in with Telegram» on the site again.'][L] }).catch(() => null);
       } else await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id }).catch(() => null);
+    } else if (up.message_reaction_count) {
+      require('./poll.js').onReactions(ctx, up.message_reaction_count);
     } else if (up.my_chat_member) {
       const c = up.my_chat_member;
       if (c.chat.type === 'private') {
@@ -421,7 +427,7 @@ async function setup(ctx) {
     out.webhook = await tg.call('setWebhook', {
       url: `${cfg.publicUrl}/tg/${cfg.webhookSecret}`,
       secret_token: cfg.webhookSecret,
-      allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member', 'callback_query'],
+      allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member', 'callback_query', 'message_reaction_count'],
       drop_pending_updates: false,
     });
   } else if (cfg.botMode === 'polling') {
@@ -436,7 +442,7 @@ function startPolling(ctx) {
   let offset = Number(ctx.db.kvGet('tg_offset', 0));
   (async () => {
     while (!stop) {
-      const r = await ctx.tg.call('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member', 'callback_query'] }, 40000);
+      const r = await ctx.tg.call('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'pre_checkout_query', 'my_chat_member', 'callback_query', 'message_reaction_count'] }, 40000);
       if (!r.ok) { await new Promise((res) => setTimeout(res, r.network ? 3000 : 1500)); continue; }
       for (const up of r.result) {
         offset = up.update_id + 1;

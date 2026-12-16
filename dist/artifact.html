@@ -1316,6 +1316,9 @@ img[src*="/portrait-"][src$="#m0"] { filter: saturate(0.45) brightness(0.8) sepi
 .gwnone .hint { flex: 1; min-width: 180px; margin: 0; }
 .c-btns .btn.skip { opacity: 0.85; }
 .ct-found { opacity: 0.85; }
+/* 16 дек: окно опроса */
+.poll-t { margin: 6px 0 14px; font-size: 15px; line-height: 1.45; color: var(--ink); white-space: pre-line; }
+.poll-in { height: auto; min-height: 84px; padding: 10px 12px; margin: 12px 0 8px; font-family: inherit; font-weight: 500; font-size: 14px; line-height: 1.35; resize: vertical; }
 /* ============================================================
    ART 2 skin (test mode, ?art=2). Every rule hangs off body.art2,
    so the classic look never changes.
@@ -8645,6 +8648,8 @@ const netApi = {
   market: (range) => api('GET', '/api/market?range=' + encodeURIComponent(range || '24h')),
   marketBal: () => api('GET', '/api/market/bal'),
   adClaim: () => api('POST', '/api/ads/claim', {}),
+  poll: () => api('GET', '/api/poll'),
+  pollAct: (body) => api('POST', '/api/poll', body),
 };
 // make sure the server has seen our latest actions before a call that depends on the game state
 async function syncThen(fn) {
@@ -13868,6 +13873,7 @@ const ACT = {
       });
     }
   },
+  poll: (what) => pollAct(what),
   chal: (ans) => answerChallenge(ans),
   retry: () => location.reload(),
   mkbuy: () => { const m = UI.hub.mkt; if (m && m.buy) { openLink(m.buy); haptic && haptic('medium'); } },
@@ -14484,6 +14490,40 @@ function splash(text, err) {
   if (st) st.textContent = text || '';
   sp.classList.toggle('err', !!err);
 }
+/* 16 дек: опрос «развивать ли игру» (server/poll.js). Текст одобрен владельцем дословно и только по-русски.
+   Окно показывается один раз (сервер помнит), голос — один на игрока, отзыв — до 500 знаков. */
+async function pollCheck() {
+  const r = await netApi.poll().catch(() => null);
+  const p = r && r.ok && r.poll;
+  if (!p || p.seen) return;
+  UI.poll = p;
+  modalOrQueue(showPoll);
+}
+function showPoll() {
+  const p = UI.poll;
+  if (!p) return;
+  if (!p.seen) { p.seen = true; netApi.pollAct({ act: 'seen' }).catch(() => null); }
+  openModal(`<h2 class="h2">💬 Office Dreams</h2>
+    <p class="poll-t">${esc(p.text)}</p>
+    <button class="btn big ${p.up ? 'ghost' : 'glow'}" data-act="poll:up" ${p.up ? 'disabled' : ''}>${p.up ? '👍 Голос учтён, спасибо!' : '👍'}</button>
+    ${p.canNote ? `<textarea id="pollin" class="inp poll-in" maxlength="${p.max || 500}" rows="3" placeholder="Чего не хватает в игре?"></textarea>
+    <button class="btn big" data-act="poll:send">✍️ Отправить</button>` : `<p class="sub">✍️ Твой отзыв уже у нас. Спасибо!</p>`}
+    <button class="btn ghost wide" data-act="close" style="margin-top:8px">Не сейчас</button>`, { id: 'poll' });
+}
+async function pollAct(what) {
+  const p = UI.poll;
+  if (!p) return;
+  if (what === 'up' && !p.up) {
+    const r = await netApi.pollAct({ act: 'up' }).catch(() => null);
+    if (r && r.ok) { p.up = true; toast('Спасибо! Голос учтён 👍', 'good'); haptic('ok'); showPoll(); } else errToast((r && r.r) || (r && r.err));
+  } else if (what === 'send') {
+    const inp = $('#pollin'), v = inp ? inp.value.trim() : '';
+    if (v.length < 2) { if (inp) inp.focus(); return; }
+    const r = await netApi.pollAct({ act: 'note', note: v }).catch(() => null);
+    if (r && r.ok) { p.note = true; p.canNote = false; toast('🙏 Спасибо! Записал.', 'good'); haptic('ok'); closeModal(); }
+    else toast(r && r.err === 'limit' ? 'Твой отзыв уже у нас. Спасибо!' : r && r.err === 'closed' ? 'Опрос уже закончился.' : 'Не получилось отправить. Проверь интернет и попробуй ещё раз.', 'bad');
+  }
+}
 async function boot() {
   artOn();
   if (TG) {
@@ -14538,6 +14578,7 @@ async function boot() {
   else if (S.pending) setTimeout(() => modalOrQueue(showEvent), 700);
   if (NET.mode === 'online') { setTimeout(() => loadHub('tasks'), 1500); }
   setTimeout(pvCheckDuel, 1200);
+  if (NET.mode === 'online') setTimeout(pollCheck, 4000);
   setTimeout(() => { if (checkinReady() && lsGet('od2_ci') !== String(Math.floor(Date.now() / 86400000))) modalOrQueue(showCheckin); }, 2500);
 }
 

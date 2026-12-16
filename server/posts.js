@@ -123,6 +123,8 @@ async function tick(ctx, now = Date.now(), list = load(ctx)) {
       if (r && r.ok) {
         ctx.db.run("UPDATE posts_sent SET status='sent', msg_id=?, err=NULL WHERE id=?", (r.result && r.result.message_id) || null, p.id);
         ctx.log && ctx.log('posts: published', p.id);
+        // 16 дек: пост, о сбое которого владельцу уже писали, вышел — сказать и это (иначе непонятно, ушёл ли)
+        if (tries > 1) await tellOwner(ctx, `✅ Пост <code>${esc(p.id)}</code> всё-таки вышел (с ${tries}-й попытки).`);
         return p.id;
       }
       // a timeout may still have reached the channel: never repeated (no double post), the owner checks
