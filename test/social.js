@@ -428,7 +428,7 @@ const YC = require('./social-crypto.js');
     const eb = echo.banOf(ctx, E.id); assert.ok(eb && eb.until > Date.now() && eb.until < Date.now() + 2 * 86400e3, 'one day off echo');
     we2.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); assert.equal((await we2.wait((m) => m.t === 'e_fail')).why, 'banned_e');
     ctx.rate.clear(); wb.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); assert.equal((await wb.wait((m) => m.t === 'e_fail')).why, 'banned_e', 'same network is closed for a day too');
-    assert.ok(env.mock.calls.some((c) => c.method === 'sendMessage' && /Strayvo: автоматика/.test(c.body.text || '')), 'owner told');
+    assert.ok(env.mock.calls.some((c) => c.method === 'sendMessage' && /Gabbo: автоматика/.test(c.body.text || '')), 'owner told');
     ctx.echo.ipBan.clear();
     assert.match(echo.moderate(ctx, 'seunban', E.id), /Снова/); assert.ok(!echo.banOf(ctx, E.id));
     // «похоже младше 18» — 2 жалобы, и без «Эха» до проверки

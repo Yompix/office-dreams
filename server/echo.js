@@ -173,7 +173,7 @@ function report(ctx, ws, whyR) {
   if (!inserted) return null;
   // и в общий список жалоб администратора (там видно, кто это, и можно заблокировать)
   const text = target.lines.map((l) => '— ' + l).join('\n').slice(0, 500);
-  try { ctx.db.run('INSERT OR IGNORE INTO site_sreports(fr,kind,ref,who,why,ts,text) VALUES(?,?,?,?,?,?,?)', acc, 'echo', target.who, target.who, 'Strayvo: ' + reason, now, text); } catch (e) {}
+  try { ctx.db.run('INSERT OR IGNORE INTO site_sreports(fr,kind,ref,who,why,ts,text) VALUES(?,?,?,?,?,?,?)', acc, 'echo', target.who, target.who, 'Gabbo: ' + reason, now, text); } catch (e) {}
   if (now - target.t0 < CFG.minTalkMs && reason !== 'minor') return null;   // «жалоба» через секунду после встречи — в автоматику не идёт
   const rows = ctx.db.all('SELECT fr, why FROM site_ereports WHERE who=? AND ts>?', target.who, now - DAY);
   const n = new Set(rows.map((r) => r.fr)).size, minor = new Set(rows.filter((r) => r.why === 'minor').map((r) => r.fr)).size;
@@ -193,7 +193,7 @@ function report(ctx, ws, whyR) {
     const q = inPair(ctx, target.who); if (q) end(ctx, q, 'skip');
     for (const w of [...s.q]) if (w._acc === target.who || (target.ipk && w._ipk === target.ipk)) { leaveQueue(ctx, w); sendJ(w, { t: 'e_fail', why: 'banned_e' }); }
     const w = x.acct(ctx, target.who) || {};
-    x.toOwner(ctx, '🎧 <b>Strayvo: автоматика</b>\n' + note + '\nКто: <b>' + x.esc(w.nick || 'без ника') + '</b> (<code>' + x.esc(target.who) + '</code>)' + (text ? '\n' + x.esc(text.slice(0, 300)) : '') + '\n\nВернуть: <code>/seunban ' + x.esc(target.who) + '</code> · заблокировать везде: <code>/sban ' + x.esc(target.who) + ' 7</code>');
+    x.toOwner(ctx, '🎧 <b>Gabbo: автоматика</b>\n' + note + '\nКто: <b>' + x.esc(w.nick || 'без ника') + '</b> (<code>' + x.esc(target.who) + '</code>)' + (text ? '\n' + x.esc(text.slice(0, 300)) : '') + '\n\nВернуть: <code>/seunban ' + x.esc(target.who) + '</code> · заблокировать везде: <code>/sban ' + x.esc(target.who) + ' 7</code>');
   }
   return null;
 }
@@ -292,7 +292,7 @@ function tick(ctx) {
 function moderate(ctx, name, arg) {
   ensure(ctx);
   const id = String(arg || '').trim().split(/\s+/)[0];
-  if (name === 'seunban') return ctx.db.run('DELETE FROM site_eban WHERE acc=?', id).changes ? 'Снова может в Strayvo.' : 'Его и не убирали из Strayvo.';
+  if (name === 'seunban') return ctx.db.run('DELETE FROM site_eban WHERE acc=?', id).changes ? 'Снова может в Gabbo.' : 'Его и не убирали из Gabbo.';
   return null;
 }
 
