@@ -334,6 +334,117 @@ const YC = require('./social-crypto.js');
     const kC = await YC.callKey(C.jwk, A.pk, 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb'), kA2 = await YC.callKey(A.jwk, B.pk, 'aaaaaaaaaaaaaaaa', 'cccccccccccccccc');
     await assert.rejects(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, kC, ct)); await assert.rejects(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, kA2, ct));
   });
+  await test('echo (random voice chat, test): anonymous pairs, filtered text, both must add, reports and auto-ban', async () => {
+    ctx.siteRL = null; ctx.rate && ctx.rate.clear && ctx.rate.clear();
+    const call = require('../server/call.js'), echo = require('../server/echo.js'), WS = require('../apps/lantern/relay/node_modules/ws');
+    ctx.db.run('DELETE FROM site_sban'); ctx.db.run('DELETE FROM site_blocks'); if (ctx.calls) ctx.calls.hist.clear();
+    const D = await mk('Тимур'), E = await mk('Женя');
+    const h = call.attach(env.server, ctx, { origins: ['https://yompix.github.io'] });
+    const wsUrl = base.replace('http', 'ws') + call.CFG.path;
+    const open = async (x) => {
+      const t = (await httpJson(base, 'POST', '/api/site/s/call/ticket', {}, H(x))).json; assert.ok(t.ok, JSON.stringify(t));
+      const ws = new WS(wsUrl + '?t=' + t.t, { origin: 'https://yompix.github.io' }); ws.got = [];
+      ws.on('message', (d, bin) => ws.got.push(bin ? Buffer.from(d) : JSON.parse(String(d))));
+      await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+      ws.wait = async (f, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const i = ws.got.findIndex(f); if (i >= 0) return ws.got.splice(i, 1)[0]; await sleep(10); } throw new Error('no msg; got ' + JSON.stringify(ws.got.filter((m) => !Buffer.isBuffer(m)))); };
+      ws.j = (o) => ws.send(JSON.stringify(o));
+      return ws;
+    };
+    const pk = () => require('crypto').randomBytes(65).toString('base64url');
+    const wa = await open(A), wb = await open(B), wc = await open(C), wd = await open(D), we = await open(E);
+    const pairOf = (id) => ctx.echo.pairs.get(id);
+    // без «мне 18» и без ключа — не пускает
+    wa.j({ t: 'e_join', lang: 'ru', pk: pk() }); assert.equal((await wa.wait((m) => m.t === 'e_fail')).why, 'adult');
+    wa.j({ t: 'e_join', adult: true, lang: 'ru', pk: 'x' }); assert.equal((await wa.wait((m) => m.t === 'e_fail')).why, 'bad');
+    await sleep(1600);
+    // Аня и Тимур: оба «ru» — встретились; друг про друга знают только одноразовый ключ
+    const pa = pk(), pd = pk();
+    wa.j({ t: 'e_join', adult: true, lang: 'ru', topic: 'games', pk: pa }); await wa.wait((m) => m.t === 'e_wait');
+    wd.j({ t: 'e_join', adult: true, lang: 'ru', topic: 'games', pk: pd });
+    const ma = await wa.wait((m) => m.t === 'e_match'), md = await wd.wait((m) => m.t === 'e_match');
+    assert.equal(ma.pk, pd); assert.equal(md.pk, pa); assert.equal(ma.id, md.id); assert.equal(ma.topic, 'games');
+    const raw = JSON.stringify(ma) + JSON.stringify(md);
+    for (const s of [A.id, D.id, 'Аня', 'Тимур']) assert.ok(!raw.includes(s), 'no account info leaks: ' + s);
+    // звук идёт только внутри пары
+    const fr = Buffer.alloc(100, 5); fr[0] = 1; wa.send(fr);
+    assert.ok((await wd.wait((m) => Buffer.isBuffer(m))).equals(fr));
+    wb.send(fr); await sleep(80); assert.equal(wa.got.filter((m) => Buffer.isBuffer(m)).length, 0, 'outsider frames go nowhere');
+    // текст: обычный проходит, ссылки / телефоны / почта / @ники / «пиши в тг» — нет
+    wa.j({ t: 'e_txt', s: 'привет, во что играешь?' }); assert.equal((await wd.wait((m) => m.t === 'e_txt')).s, 'привет, во что играешь?');
+    for (const [s, w] of [['заходи t.me/xyz', 'link'], ['мой номер +380 97 123 45 67', 'phone'], ['пиши a.b@mail.ru', 'mail'], ['я @durov там', 'contact'], ['мой тг: kot', 'contact'], ['го в дискорд', 'contact']]) {
+      wa.j({ t: 'e_txt', s }); assert.equal((await wa.wait((m) => m.t === 'e_txtno')).why, w, s);
+    }
+    await sleep(60); assert.ok(!wd.got.some((m) => m.t === 'e_txt'), 'blocked text never reaches the other side');
+    // «добавить в друзья»: сначала поговорить, потом — только если нажали оба
+    wa.j({ t: 'e_friend' }); assert.equal((await wa.wait((m) => m.t === 'e_txtno')).why, 'early');
+    pairOf(ma.id).t0 -= 20e3;
+    wa.j({ t: 'e_friend' }); await wd.wait((m) => m.t === 'e_fwant');
+    assert.ok(!wa.got.some((m) => m.t === 'e_friends'), 'one side alone reveals nothing');
+    wd.j({ t: 'e_friend' });
+    const fa = await wa.wait((m) => m.t === 'e_friends'), fd = await wd.wait((m) => m.t === 'e_friends');
+    assert.equal(fa.user.nick, 'Тимур'); assert.equal(fd.user.nick, 'Аня');
+    assert.equal((await S(A, 'u/' + D.id)).json.user.fr, 'ok');
+    // пока Аня в «Эхе», звонок ей — «занято»
+    wb.j({ t: 'call', to: A.id, n: 'aaaaaaaaaaaaaaaa' }); assert.equal((await wb.wait((m) => m.t === 'fail')).why, 'busy');
+    // «Дальше»: Дима узнаёт только, что разговор закончился; эти двое полчаса не встретятся снова
+    await sleep(1600);
+    wa.j({ t: 'e_next', pk: pk() }); assert.equal((await wd.wait((m) => m.t === 'e_end')).why, 'skip'); await wa.wait((m) => m.t === 'e_wait');
+    await sleep(1600); wd.j({ t: 'e_join', adult: true, lang: 'ru', pk: pk() }); await wd.wait((m) => m.t === 'e_wait');
+    await sleep(300); assert.ok(!wa.got.some((m) => m.t === 'e_match'), 'recent pair does not meet again');
+    wd.j({ t: 'e_leave' }); await wd.wait((m) => m.t === 'e_left');
+    // язык: «en» и «ru» не встречаются, «any» — да
+    wb.j({ t: 'e_join', adult: true, lang: 'en', pk: pk() }); await wb.wait((m) => m.t === 'e_wait'); await sleep(200);
+    assert.ok(!wa.got.some((m) => m.t === 'e_match'));
+    await sleep(1600); wb.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() });
+    const mb = await wb.wait((m) => m.t === 'e_match'); await wa.wait((m) => m.t === 'e_match');
+    // жалоба: сразу обрывает разговор, другой узнаёт только «закончил»; больше не встретятся никогда
+    pairOf(mb.id).t0 -= 10e3;
+    wa.j({ t: 'e_txt', s: 'ты дурак' }); await wb.wait((m) => m.t === 'e_txt');
+    wb.j({ t: 'e_rep', why: 'rude' }); assert.equal((await wb.wait((m) => m.t === 'e_repd')).err, '');
+    assert.equal((await wa.wait((m) => m.t === 'e_end')).why, 'skip');
+    assert.ok(ctx.db.get('SELECT 1 AS x FROM site_ereports WHERE fr=? AND who=?', B.id, A.id));
+    const sr = ctx.db.get("SELECT * FROM site_sreports WHERE kind='echo' AND fr=? AND ref=?", B.id, A.id); assert.ok(sr && sr.text.includes('ты дурак'), 'admin sees the reported lines');
+    ctx.echo.recent.clear();
+    await sleep(1600); wa.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); await wa.wait((m) => m.t === 'e_wait');
+    await sleep(1600); wb.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); await wb.wait((m) => m.t === 'e_wait'); await sleep(300);
+    assert.ok(!wa.got.some((m) => m.t === 'e_match'), 'reported pair never meets again');
+    wa.j({ t: 'e_leave' }); wb.j({ t: 'e_leave' }); await wa.wait((m) => m.t === 'e_left'); await wb.wait((m) => m.t === 'e_left');
+    // разрыв связи у одного — второй узнаёт сразу
+    wd.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); we.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() });
+    await wd.wait((m) => m.t === 'e_match'); await we.wait((m) => m.t === 'e_match');
+    we.close(); assert.equal((await wd.wait((m) => m.t === 'e_end')).why, 'lost');
+    await sleep(100); assert.equal(ctx.echo.pairs.size, 0);
+    // автоматика: Женя получает 3 жалобы от разных людей — без «Эха» на сутки, и с его сети тоже
+    const we2 = await open(E), reporters = [wa, wc, wd];
+    for (const w of reporters) {
+      ctx.echo.recent.clear(); ctx.rate.clear();
+      w.got.length = 0; we2.got.length = 0;
+      w.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); we2.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() });
+      const m = await w.wait((x) => x.t === 'e_match' || x.t === 'e_fail'); assert.equal(m.t, 'e_match', JSON.stringify(m));
+      pairOf(m.id).t0 -= 10e3;
+      w.j({ t: 'e_rep', why: 'sex' }); await w.wait((x) => x.t === 'e_repd');
+      await sleep(1600);
+    }
+    const eb = echo.banOf(ctx, E.id); assert.ok(eb && eb.until > Date.now() && eb.until < Date.now() + 2 * 86400e3, 'one day off echo');
+    we2.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); assert.equal((await we2.wait((m) => m.t === 'e_fail')).why, 'banned_e');
+    ctx.rate.clear(); wb.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); assert.equal((await wb.wait((m) => m.t === 'e_fail')).why, 'banned_e', 'same network is closed for a day too');
+    assert.ok(env.mock.calls.some((c) => c.method === 'sendMessage' && /Strayvo: автоматика/.test(c.body.text || '')), 'owner told');
+    ctx.echo.ipBan.clear();
+    assert.match(echo.moderate(ctx, 'seunban', E.id), /Снова/); assert.ok(!echo.banOf(ctx, E.id));
+    // «похоже младше 18» — 2 жалобы, и без «Эха» до проверки
+    ctx.db.run('DELETE FROM site_ereports');
+    for (const w of [wa, wc]) {
+      ctx.echo.recent.clear(); ctx.rate.clear(); w.got.length = 0; we2.got.length = 0;
+      w.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); we2.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() });
+      await w.wait((x) => x.t === 'e_match'); w.j({ t: 'e_rep', why: 'minor' }); await w.wait((x) => x.t === 'e_repd'); await sleep(1600);
+    }
+    const mb2 = echo.banOf(ctx, E.id); assert.ok(mb2 && mb2.until == null && mb2.why === 'minor');
+    ctx.echo.ipBan.clear(); ctx.rate.clear(); we2.got.length = 0;
+    we2.j({ t: 'e_join', adult: true, lang: 'any', pk: pk() }); assert.equal((await we2.wait((m) => m.t === 'e_fail')).why, 'minor');
+    // фильтр текста не ловит обычные числа
+    assert.equal(echo.txtBad('мне 25, живу в 2026 году'), null);
+    for (const w of [wa, wb, wc, wd, we2]) w.close(); h.close();
+  });
   await env.close();
   summary();
 })();

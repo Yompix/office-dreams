@@ -1446,4 +1446,5 @@ const AB = require('../server/antibot.js');
     await envB.close();
   }
   summary();
+  setTimeout(() => process.exit(process.exitCode || 0), 500).unref();   // 16 дек: не все тестовые серверы закрываются — не висим после итога
 })();

@@ -1,4 +1,5 @@
 'use strict';
+const L7 = require('./lang7.js');
 /* Telegram bot: /start (+ referral deep links), Stars payments, webhook or long polling. */
 const U = require('./users.js');
 const Eco = require('./economy.js');
@@ -191,22 +192,34 @@ async function handleMessage(ctx, m) {
     // 6 дек: с сайта студии из профиля — Telegram привязывается к аккаунту сайта, звёзды дают ему рамку и значок «Спонсор»
     require('./site.js').linkTg(ctx, arg.slice(6), from.id);
     const mk = await Sp.invoiceMarkup(ctx, from.id);
-    const lc = String(from.language_code || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
-    return send(ctx, m.chat.id, [
-      '🖤 <b>YOMPIX GAMES</b>\n\nПополнение кошелька на сайте студии. Выбери сумму в звёздах Telegram ⭐\n\n💳 Звёзды появятся на балансе профиля на сайте (обнови страницу) — на них можно взять рамки, фоны и цвет ника. Деньгами они не возвращаются.\n🤝 Это ещё и поддержка студии: золотая рамка, значок «Спонсор», имя на стене спонсоров сайта и в титрах Hush Till Six (в браузере).\n\n✏️ Имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -',
-      '🖤 <b>YOMPIX GAMES</b>\n\nПоповнення гаманця на сайті студії. Обери суму в зірках Telegram ⭐\n\n💳 Зірки з\'являться на балансі профілю на сайті (онови сторінку) — за них можна взяти рамки, фони й колір ніка. Грошима вони не повертаються.\n🤝 Це ще й підтримка студії: золота рамка, значок «Спонсор», ім\'я на стіні спонсорів сайту й у титрах Hush Till Six (у браузері).\n\n✏️ Ім\'я: /sponsor Ім\'я\n🙈 Сховати себе: /sponsor -',
-      '🖤 <b>YOMPIX GAMES</b>\n\nTop up your wallet on the studio site. Pick an amount in Telegram Stars ⭐\n\n💳 The stars land on your profile balance on the site (refresh the page) — spend them on frames, backgrounds and nick colours. They are not refunded as money.\n🤝 It also supports the studio: a gold frame, the «Sponsor» badge, your name on the site\'s sponsor wall and in the Hush Till Six credits (browser version).\n\n✏️ Name: /sponsor Name\n🙈 Hide yourself: /sponsor -',
-    ][L], mk);
+    const P = (a) => L7.pick(a, from.language_code), sp = P(['✏️ Имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -', '✏️ Ім\'я: /sponsor Ім\'я\n🙈 Сховати себе: /sponsor -', '✏️ Name: /sponsor Name\n🙈 Hide yourself: /sponsor -',
+      '✏️ Nombre: /sponsor Nombre\n🙈 Ocultarte: /sponsor -', '✏️ Nome: /sponsor Nome\n🙈 Ocultar-se: /sponsor -', '✏️ Name: /sponsor Name\n🙈 Verbergen: /sponsor -', '✏️ Nom : /sponsor Nom\n🙈 Te masquer : /sponsor -',
+      '✏️ Imię: /sponsor Imię\n🙈 Ukryj się: /sponsor -', '✏️ İsim: /sponsor İsim\n🙈 Gizlen: /sponsor -', '✏️ Nome: /sponsor Nome\n🙈 Nasconditi: /sponsor -']);
+    return send(ctx, m.chat.id, '🖤 <b>YOMPIX GAMES</b>\n\n' + P([
+      'Пополнение кошелька на сайте студии. Выбери сумму в звёздах Telegram ⭐\n\n💳 Звёзды появятся на балансе профиля на сайте (обнови страницу) — на них можно взять рамки, фоны и цвет ника. Деньгами они не возвращаются.\n🤝 Это ещё и поддержка студии: золотая рамка, значок «Спонсор», имя на стене спонсоров сайта и в титрах Hush Till Six (в браузере).',
+      'Поповнення гаманця на сайті студії. Обери суму в зірках Telegram ⭐\n\n💳 Зірки з\'являться на балансі профілю на сайті (онови сторінку) — за них можна взяти рамки, фони й колір ніка. Грошима вони не повертаються.\n🤝 Це ще й підтримка студії: золота рамка, значок «Спонсор», ім\'я на стіні спонсорів сайту й у титрах Hush Till Six (у браузері).',
+      'Top up your wallet on the studio site. Pick an amount in Telegram Stars ⭐\n\n💳 The stars land on your profile balance on the site (refresh the page) — spend them on frames, backgrounds and nick colours. They are not refunded as money.\n🤝 It also supports the studio: a gold frame, the «Sponsor» badge, your name on the site\'s sponsor wall and in the Hush Till Six credits (browser version).',
+      'Recarga tu monedero en la web del estudio. Elige una cantidad en Estrellas de Telegram ⭐\n\n💳 Las estrellas llegan al saldo de tu perfil en la web (recarga la página): úsalas en marcos, fondos y colores de apodo. No se devuelven como dinero.\n🤝 También apoyas al estudio: marco dorado, insignia «Patrocinador», tu nombre en el muro de patrocinadores y en los créditos de Hush Till Six (versión de navegador).',
+      'Recarregue sua carteira no site do estúdio. Escolha um valor em Estrelas do Telegram ⭐\n\n💳 As estrelas vão para o saldo do seu perfil no site (atualize a página): use em molduras, fundos e cores de apelido. Elas não são devolvidas em dinheiro.\n🤝 Você também apoia o estúdio: moldura dourada, selo «Patrocinador», seu nome no mural de patrocinadores e nos créditos de Hush Till Six (versão do navegador).',
+      'Lade deine Wallet auf der Studio-Website auf. Wähle einen Betrag in Telegram Stars ⭐\n\n💳 Die Sterne landen auf deinem Profilguthaben auf der Website (Seite neu laden) – für Rahmen, Hintergründe und Namensfarben. Sie werden nicht als Geld erstattet.\n🤝 Damit unterstützt du auch das Studio: goldener Rahmen, Abzeichen «Sponsor», dein Name auf der Sponsorenwand und im Abspann von Hush Till Six (Browserversion).',
+      'Recharge ton portefeuille sur le site du studio. Choisis un montant en Étoiles Telegram ⭐\n\n💳 Les étoiles arrivent sur le solde de ton profil (recharge la page) : cadres, fonds et couleurs de pseudo. Elles ne sont pas remboursées en argent.\n🤝 Tu soutiens aussi le studio : cadre doré, badge «Sponsor», ton nom sur le mur des sponsors et au générique de Hush Till Six (version navigateur).',
+      'Doładuj portfel na stronie studia. Wybierz kwotę w Gwiazdkach Telegram ⭐\n\n💳 Gwiazdki trafią na saldo profilu na stronie (odśwież stronę): ramki, tła i kolory nicku. Nie są zwracane jako pieniądze.\n🤝 To też wsparcie studia: złota ramka, odznaka «Sponsor», twoje imię na ścianie sponsorów i w napisach Hush Till Six (wersja w przeglądarce).',
+      'Stüdyo sitesinde cüzdanını doldur. Telegram Yıldızları ile bir miktar seç ⭐\n\n💳 Yıldızlar sitedeki profil bakiyene geçer (sayfayı yenile): çerçeve, arka plan ve takma ad rengi alabilirsin. Para olarak iade edilmez.\n🤝 Stüdyoyu da desteklersin: altın çerçeve, «Sponsor» rozeti, sponsor duvarında ve Hush Till Six jeneriğinde (tarayıcı sürümü) adın.',
+      'Ricarica il portafoglio sul sito dello studio. Scegli un importo in Stelle di Telegram ⭐\n\n💳 Le stelle arrivano sul saldo del tuo profilo (ricarica la pagina): cornici, sfondi e colori del nickname. Non vengono rimborsate in denaro.\n🤝 Sostieni anche lo studio: cornice dorata, badge «Sponsor», il tuo nome sul muro degli sponsor e nei titoli di coda di Hush Till Six (versione browser).']) + '\n\n' + sp, mk);
   }
   if (name === 'start' && /^login_[A-Za-z0-9_-]{22}$/.test(arg)) {
     // 5 дек: вход на сайт студии через Telegram — подтверждение кнопкой (чужая ссылка не войдёт молча)
-    const lc = String(from.language_code || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
-    if (!require('./site.js').loginAlive(ctx, arg.slice(6))) return send(ctx, m.chat.id, ['⌛ Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', '⌛ Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', '⌛ This sign-in link has expired. Press «Sign in with Telegram» on the site again.'][L]);
-    return send(ctx, m.chat.id, [
-      '🔑 <b>Вход на сайт Yompix Games</b>\n\nВойти в профиль сайта с этим Telegram? Нажимай, только если ты сам сейчас нажал «Войти» на yompix.github.io.',
-      '🔑 <b>Вхід на сайт Yompix Games</b>\n\nУвійти в профіль сайту з цим Telegram? Натискай, тільки якщо ти сам зараз натиснув «Увійти» на yompix.github.io.',
-      '🔑 <b>Sign in to Yompix Games</b>\n\nSign in to the site profile with this Telegram? Press only if you just pressed «Sign in» on yompix.github.io yourself.'][L],
-      { inline_keyboard: [[{ text: ['✅ Войти', '✅ Увійти', '✅ Sign in'][L], callback_data: 'login:' + arg.slice(6) }]] });
+    const P = (a) => L7.pick(a, from.language_code);
+    if (!require('./site.js').loginAlive(ctx, arg.slice(6))) return send(ctx, m.chat.id, '⌛ ' + P(['Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', 'Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', 'This sign-in link has expired. Press «Sign in with Telegram» on the site again.',
+      'Este enlace de acceso caducó. Pulsa «Entrar con Telegram» en la web otra vez.', 'Este link de login expirou. Toque em «Entrar com Telegram» no site de novo.', 'Dieser Anmeldelink ist abgelaufen. Tippe auf der Website noch einmal auf «Mit Telegram anmelden».',
+      'Ce lien de connexion a expiré. Appuie encore sur «Se connecter avec Telegram» sur le site.', 'Ten link logowania wygasł. Kliknij jeszcze raz «Zaloguj przez Telegram» na stronie.', 'Bu giriş bağlantısının süresi doldu. Sitede tekrar «Telegram ile giriş» düğmesine bas.', 'Questo link di accesso è scaduto. Premi di nuovo «Accedi con Telegram» sul sito.']));
+    return send(ctx, m.chat.id, '🔑 <b>' + P(['Вход на сайт Yompix Games', 'Вхід на сайт Yompix Games', 'Sign in to Yompix Games', 'Entrar en Yompix Games', 'Entrar no Yompix Games', 'Anmeldung bei Yompix Games', 'Connexion à Yompix Games', 'Logowanie do Yompix Games', 'Yompix Games’e giriş', 'Accesso a Yompix Games']) + '</b>\n\n' + P([
+      'Войти в профиль сайта с этим Telegram? Нажимай, только если ты сам сейчас нажал «Войти» на yompix.github.io.', 'Увійти в профіль сайту з цим Telegram? Натискай, тільки якщо ти сам зараз натиснув «Увійти» на yompix.github.io.',
+      'Sign in to the site profile with this Telegram? Press only if you just pressed «Sign in» on yompix.github.io yourself.', '¿Entrar en el perfil de la web con este Telegram? Pulsa solo si acabas de pulsar «Entrar» en yompix.github.io tú mismo.',
+      'Entrar no perfil do site com este Telegram? Toque só se você mesmo acabou de tocar em «Entrar» em yompix.github.io.', 'Mit diesem Telegram im Website-Profil anmelden? Tippe nur, wenn du gerade selbst auf yompix.github.io «Anmelden» gedrückt hast.',
+      'Te connecter au profil du site avec ce Telegram ? Appuie seulement si tu viens toi-même d’appuyer sur «Se connecter» sur yompix.github.io.', 'Zalogować się do profilu na stronie tym Telegramem? Kliknij tylko, jeśli to ty przed chwilą kliknąłeś «Zaloguj» na yompix.github.io.',
+      'Bu Telegram ile site profiline girilsin mi? Yalnızca az önce yompix.github.io’da «Giriş»e kendin bastıysan bas.', 'Accedere al profilo del sito con questo Telegram? Premi solo se hai appena premuto tu «Accedi» su yompix.github.io.']),
+      { inline_keyboard: [[{ text: '✅ ' + P(['Войти', 'Увійти', 'Sign in', 'Entrar', 'Entrar', 'Anmelden', 'Se connecter', 'Zaloguj', 'Giriş yap', 'Accedi']), callback_data: 'login:' + arg.slice(6) }]] });
   }
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
@@ -215,6 +228,8 @@ async function handleMessage(ctx, m) {
   } else if (['games', 'gameok', 'gameno', 'gamehide', 'payouts', 'payok', 'payno'].includes(name) && isOwner(ctx, from.id)) {
     // 6 дек: проверка игр, которые авторы выкладывают на сайте студии (server/sitegames.js)
     return send(ctx, m.chat.id, (await require('./sitegames.js').moderate(ctx, name, arg)) || '?');
+  } else if (name === 'seunban' && isOwner(ctx, from.id)) {
+    return send(ctx, m.chat.id, require('./echo.js').moderate(ctx, name, arg) || '?');
   } else if (['sban', 'sunban', 'shide', 'sshow', 'sadmin', 'sunadmin'].includes(name) && isOwner(ctx, from.id)) {
     // 16 дек: порядок в «Друзьях» на сайте студии (server/social.js)
     return send(ctx, m.chat.id, require('./social.js').moderate(ctx, name, arg) || '?');
@@ -351,15 +366,15 @@ async function handleUpdate(ctx, up) {
       await handleMessage(ctx, up.message);
     } else if (up.callback_query) {
       const q = up.callback_query, d = String(q.data || '');
-      const lc = String((q.from && q.from.language_code) || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2;
+      const lc = String((q.from && q.from.language_code) || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2; const P7 = (a) => L7.pick(a, q.from && q.from.language_code);
       if (d === 'poll:up') {
         await require('./poll.js').onCallback(ctx, q, ctx.now());
       } else if (/^login:[A-Za-z0-9_-]{22}$/.test(d)) {
         const r = require('./site.js').loginTg(ctx, d.slice(6), q.from.id);
-        await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id, text: r ? ['✅ Готово — вернись на сайт', '✅ Готово — повернись на сайт', '✅ Done — go back to the site'][L] : ['⌛ Ссылка устарела', '⌛ Посилання застаріло', '⌛ Link expired'][L] }).catch(() => null);
+        await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id, text: r ? '✅ ' + P7(['Готово — вернись на сайт', 'Готово — повернись на сайт', 'Done — go back to the site', 'Listo, vuelve a la web', 'Pronto, volte ao site', 'Fertig – zurück zur Website', 'C’est fait, retourne sur le site', 'Gotowe, wróć na stronę', 'Tamam, siteye dön', 'Fatto, torna al sito']) : '⌛ ' + P7(['Ссылка устарела', 'Посилання застаріло', 'Link expired', 'Enlace caducado', 'Link expirado', 'Link abgelaufen', 'Lien expiré', 'Link wygasł', 'Bağlantının süresi doldu', 'Link scaduto']) }).catch(() => null);
         if (q.message) await ctx.tg.call('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: 'HTML',
-          text: r ? ['✅ <b>Вход выполнен.</b> Вернись на сайт — профиль уже открыт.', '✅ <b>Вхід виконано.</b> Повернись на сайт — профіль уже відкрито.', '✅ <b>Signed in.</b> Go back to the site — your profile is open.'][L]
-            : ['⌛ Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', '⌛ Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', '⌛ This sign-in link has expired. Press «Sign in with Telegram» on the site again.'][L] }).catch(() => null);
+          text: r ? '✅ ' + P7(['<b>Вход выполнен.</b> Вернись на сайт — профиль уже открыт.', '<b>Вхід виконано.</b> Повернись на сайт — профіль уже відкрито.', '<b>Signed in.</b> Go back to the site — your profile is open.', '<b>Sesión iniciada.</b> Vuelve a la web: tu perfil ya está abierto.', '<b>Login feito.</b> Volte ao site: seu perfil já está aberto.', '<b>Angemeldet.</b> Zurück zur Website – dein Profil ist offen.', '<b>Connecté.</b> Retourne sur le site : ton profil est ouvert.', '<b>Zalogowano.</b> Wróć na stronę, profil jest już otwarty.', '<b>Giriş yapıldı.</b> Siteye dön, profilin açık.', '<b>Accesso eseguito.</b> Torna al sito: il tuo profilo è aperto.'])
+            : '⌛ ' + P7(['Ссылка для входа устарела. Нажми «Войти через Telegram» на сайте ещё раз.', 'Посилання для входу застаріло. Натисни «Увійти через Telegram» на сайті ще раз.', 'This sign-in link has expired. Press «Sign in with Telegram» on the site again.', 'Este enlace de acceso caducó. Pulsa «Entrar con Telegram» en la web otra vez.', 'Este link de login expirou. Toque em «Entrar com Telegram» no site de novo.', 'Dieser Anmeldelink ist abgelaufen. Tippe auf der Website noch einmal auf «Mit Telegram anmelden».', 'Ce lien de connexion a expiré. Appuie encore sur «Se connecter avec Telegram» sur le site.', 'Ten link logowania wygasł. Kliknij jeszcze raz «Zaloguj przez Telegram» na stronie.', 'Bu giriş bağlantısının süresi doldu. Sitede tekrar «Telegram ile giriş» düğmesine bas.', 'Questo link di accesso è scaduto. Premi di nuovo «Accedi con Telegram» sul sito.']) }).catch(() => null);
       } else await ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id }).catch(() => null);
     } else if (up.message_reaction_count) {
       require('./poll.js').onReactions(ctx, up.message_reaction_count);

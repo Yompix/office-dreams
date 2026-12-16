@@ -56,6 +56,7 @@ function usage(st, acc, now) {   // звонки за час и минуты з�
   return { hour: h.filter((x) => x.call && now - x.t < 3600e3).length, min: h.reduce((s, x) => s + x.sec, 0) / 60 };
 }
 const inCall = (st, acc) => { for (const c of st.calls.values()) if (c.a === acc || c.b === acc) return c; return null; };
+const E = () => require('./echo.js');
 
 function end(ctx, c, why, by) {
   const st = state(ctx);
@@ -78,6 +79,7 @@ function onMsg(ctx, ws, raw, isBin) {
   const st = state(ctx), acc = ws._acc, now = Date.now();
   ws._seen = now;
   if (isBin) {
+    if (ws._e && ws._e.pair && E().frame(ctx, ws, raw)) return;   // «Эхо» (server/echo.js)
     const c = ws._call && st.calls.get(ws._call);
     if (!c || !c.live || raw.length > CFG.frameMax || raw.length < 13) return;
     // частота кадров: не больше CFG.fps в секунду (кадры 20–60 мс), лишнее отбрасываем
@@ -90,13 +92,14 @@ function onMsg(ctx, ws, raw, isBin) {
   let m; try { m = JSON.parse(String(raw)); } catch (e) { return; }
   if (!m || typeof m !== 'object') return;
   if (m.t === 'ping') return sendJ(ws, { t: 'pong' });
+  if (typeof m.t === 'string' && m.t.startsWith('e_')) return E().onMsg(ctx, ws, m);   // «Эхо» — случайный собеседник
   if (m.t === 'call') {
     const to = String(m.to || ''), na = String(m.n || '');
     if (!/^[A-Za-z0-9_-]{12}$/.test(to) || !/^[A-Za-z0-9_-]{16,44}$/.test(na) || to === acc) return sendJ(ws, { t: 'fail', why: 'bad' });
     const why = canCall(ctx, acc, to);
     if (why) return sendJ(ws, { t: 'fail', why });
-    if (inCall(st, acc)) return sendJ(ws, { t: 'fail', why: 'busy_me' });
-    if (inCall(st, to)) return sendJ(ws, { t: 'fail', why: 'busy' });
+    if (inCall(st, acc) || E().inPair(ctx, acc)) return sendJ(ws, { t: 'fail', why: 'busy_me' });
+    if (inCall(st, to) || E().inPair(ctx, to)) return sendJ(ws, { t: 'fail', why: 'busy' });
     const u = usage(st, acc, now);
     if (u.hour >= CFG.perHour) return sendJ(ws, { t: 'fail', why: 'hour' });
     if (u.min >= CFG.minutesDay || usage(st, to, now).min >= CFG.minutesDay) return sendJ(ws, { t: 'fail', why: 'day' });
@@ -135,6 +138,16 @@ function onClose(ctx, ws) {
   const st = state(ctx), set = st.socks.get(ws._acc);
   if (set) { set.delete(ws); if (!set.size) st.socks.delete(ws._acc); }
   for (const c of [...st.calls.values()]) if (c.wa === ws || c.wb === ws) end(ctx, c, 'lost', ws);
+  E().onClose(ctx, ws);
+}
+// IP только чтобы считать лимиты и закрыть сеть нарушителя на сутки — дальше живёт лишь его отпечаток (HMAC с солью дня)
+function ipOf(ctx, req) {
+  if (ctx.cfg && ctx.cfg.trustProxy) {
+    const cf = ctx.cfg.trustCf && req.headers['cf-connecting-ip']; if (cf) return String(cf);
+    const xff = req.headers['x-forwarded-for'];
+    if (xff) { const parts = String(xff).split(',').map((x) => x.trim()).filter(Boolean); if (parts.length) return parts[parts.length - 1]; }
+  }
+  return (req.socket && req.socket.remoteAddress) || '';
 }
 
 let total = 0;
@@ -142,7 +155,7 @@ function attach(server, ctx, opts = {}) {
   const st = state(ctx);
   const origins = opts.origins || ORIGINS;
   const wss = new WS.WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
-  server.on('upgrade', (req, socket, head) => {
+  const onUp = (req, socket, head) => {
     const u = new URL(req.url || '/', 'http://x');
     if (u.pathname !== CFG.path) return;
     const deny = (code) => { try { socket.end('HTTP/1.1 ' + code + ' No\r\nConnection: close\r\n\r\n'); } catch (e) {} };
@@ -153,21 +166,25 @@ function attach(server, ctx, opts = {}) {
     const set = st.socks.get(tr.acc) || new Set();
     if (total >= CFG.maxSockets || set.size >= CFG.perAcc) return deny(429);
     wss.handleUpgrade(req, socket, head, (ws) => {
-      ws._acc = tr.acc; ws._seen = Date.now(); ws._fsec = 0; ws._fn = 0; total++;
+      ws._acc = tr.acc; ws._seen = Date.now(); ws._fsec = 0; ws._fn = 0; ws._ipk = E().ipKey(ipOf(ctx, req)); total++;
       set.add(ws); st.socks.set(tr.acc, set);
       ws.on('message', (d, bin) => { try { onMsg(ctx, ws, d, bin); } catch (e) { ctx.log('call msg', e.message); } });
       ws.on('close', () => { total--; onClose(ctx, ws); });
       ws.on('error', () => {});
       sendJ(ws, { t: 'hi' });
     });
-  });
+  };
+  server.on('upgrade', onUp);
   const tick = setInterval(() => {
     const now = Date.now();
     for (const ws of wss.clients) if (now - ws._seen > CFG.idleMs) ws.terminate();
     for (const c of [...st.calls.values()]) { const X = S()._x; if (X.blocked(ctx, c.a, c.b) || X.banOf(ctx, c.a) || X.banOf(ctx, c.b)) end(ctx, c, 'blocked'); }
+    try { E().tick(ctx); } catch (e) { ctx.log('echo tick', e.message); }
   }, 15e3);
   tick.unref();
-  return { close() { clearInterval(tick); for (const ws of wss.clients) try { ws.terminate(); } catch (e) {} wss.close(); } };
+  const mt = setInterval(() => { try { E().match(ctx); } catch (e) {} }, 2000);   // подбор пар в «Эхо»
+  mt.unref();
+  return { close() { server.removeListener('upgrade', onUp); clearInterval(tick); clearInterval(mt); for (const ws of wss.clients) try { ws.terminate(); } catch (e) {} wss.close(); } };
 }
 
-module.exports = { attach, ticket, CFG, state };
+module.exports = { attach, ticket, CFG, state, usage, inCall: (ctx, acc) => inCall(state(ctx), acc) };
