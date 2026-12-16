@@ -30,6 +30,9 @@ function ensure(ctx) {
   if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'equip')) db.exec('ALTER TABLE site_accounts ADD COLUMN equip TEXT');
   if (!db.prepare('PRAGMA table_info(site_accounts)').all().some((c) => c.name === 'nick_need')) db.exec('ALTER TABLE site_accounts ADD COLUMN nick_need TEXT');
   db.exec('CREATE TABLE IF NOT EXISTS site_nicks (k TEXT PRIMARY KEY, acc TEXT NOT NULL UNIQUE, ts INTEGER)');
+  // 16 дек: старый ник после смены 14 дней держится за прежним владельцем (никто не выдаст себя за него перед его друзьями); смены ника — не чаще 5 в сутки
+  db.exec('CREATE TABLE IF NOT EXISTS site_nick_hold (k TEXT PRIMARY KEY, acc TEXT NOT NULL, until INTEGER)');
+  db.exec('CREATE TABLE IF NOT EXISTS site_nick_log (acc TEXT NOT NULL, ts INTEGER)');
   nickMigrate(ctx);
   ctx.siteReady = true;
 }
@@ -92,7 +95,18 @@ function claimNick(ctx, acc, n) {
   if (!k) return 'short';
   const o = ctx.db.get('SELECT acc FROM site_nicks WHERE k=?', k);
   if (o) return o.acc === acc ? '' : 'taken';
-  try { ctx.db.tx(() => { ctx.db.run('DELETE FROM site_nicks WHERE acc=?', acc); ctx.db.run('INSERT INTO site_nicks(k,acc,ts) VALUES(?,?,?)', k, acc, Date.now()); }); } catch { return 'taken'; }
+  const now = Date.now(), h = ctx.db.get('SELECT acc FROM site_nick_hold WHERE k=? AND until>?', k, now);
+  if (h && h.acc !== acc) return 'taken';
+  try {
+    ctx.db.tx(() => {
+      const old = ctx.db.get('SELECT k, ts FROM site_nicks WHERE acc=?', acc);
+      // ник, который носили хотя бы 10 минут, держим за прежним владельцем (опечатки при наборе — нет)
+      if (old && old.k !== k && now - (old.ts || 0) > 600e3) ctx.db.run('INSERT OR REPLACE INTO site_nick_hold(k,acc,until) VALUES(?,?,?)', old.k, acc, now + 14 * 864e5);
+      ctx.db.run('DELETE FROM site_nicks WHERE acc=?', acc);
+      ctx.db.run('DELETE FROM site_nick_hold WHERE k=? OR until<?', k, now);
+      ctx.db.run('INSERT INTO site_nicks(k,acc,ts) VALUES(?,?,?)', k, acc, now);
+    });
+  } catch { return 'taken'; }
   return '';
 }
 // поставить новый ник аккаунту: проверка, занятость, запись. Возвращает { nick, err } (при ошибке ник прежний)
@@ -100,10 +114,21 @@ function setNick(ctx, a, raw) {
   const n = cleanNick(raw), cur = a.nick || '';
   if (!n || n === cur) return { nick: cur, err: '' };
   if (cur && nickKey(n) === nickKey(cur)) { ctx.db.run('UPDATE site_accounts SET nick=? WHERE id=?', n, a.id); return { nick: n, err: '' }; }   // «lite» → «Lite»
+  const now = Date.now();
+  if (cur && (ctx.db.get('SELECT COUNT(*) AS c FROM site_nick_log WHERE acc=? AND ts>?', a.id, now - 864e5) || {}).c >= 5) return { nick: cur, err: 'often' };
   const err = nickProblem(n) || claimNick(ctx, a.id, n);
-  if (err) return { nick: cur, err };
+  if (err) return { nick: cur, err, sug: err === 'taken' ? nickSuggest(ctx, a.id, n) : '' };
   ctx.db.run('UPDATE site_accounts SET nick=?, nick_need=NULL WHERE id=?', n, a.id);
+  if (cur) { ctx.db.run('INSERT INTO site_nick_log(acc,ts) VALUES(?,?)', a.id, now); ctx.db.run('DELETE FROM site_nick_log WHERE ts<?', now - 2 * 864e5); }
   return { nick: n, err: '' };
+}
+// ник занят — один свободный похожий вариант (ник + число), чтобы не придумывать заново
+function nickSuggest(ctx, acc, n) {
+  const base = cleanNick(n).slice(0, 16).replace(/[ ._\-]+$/, '');
+  if (!base || nickProblem(base) === 'bad') return '';
+  const now = Date.now(), free = (x) => { const k = nickKey(x); return k && !nickProblem(x) && !ctx.db.get('SELECT 1 AS x FROM site_nicks WHERE k=?', k) && !ctx.db.get('SELECT 1 AS x FROM site_nick_hold WHERE k=? AND until>? AND acc<>?', k, now, acc); };
+  for (let i = 0; i < 12; i++) { const x = base + (i < 6 ? 10 + crypto.randomInt(90) : 100 + crypto.randomInt(900)); if (free(x)) return x; }
+  return '';
 }
 /* Один раз при обновлении: ники, которые уже есть. Первый по времени аккаунт оставляет ник, у остальных он снимается
    (nick_need = почему + какой был) — сайт один раз просит придумать новый и объясняет почему; всё остальное у них остаётся.
@@ -133,6 +158,7 @@ function initNick(ctx, id, d) {
   if (!d.nick) return '';
   const r = setNick(ctx, { id, nick: '' }, d.nick);
   if (r.err) { d.nick = ''; ctx.db.run('UPDATE site_accounts SET data=? WHERE id=?', JSON.stringify(d), id); }
+  d._sug = r.sug || '';
   return r.err;
 }
 const needOf = (r) => { try { return r.nick_need ? JSON.parse(r.nick_need) : null; } catch { return null; } };
@@ -392,8 +418,8 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     const id = crypto.randomBytes(9).toString('base64url'), key = crypto.randomBytes(24).toString('base64url');
     const d = cleanData(j && j.data);
     ctx.db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, hash(key), JSON.stringify(d), '', d.xp, now, now, '');   // 16 дек: IP не храним (анонимная сеть)
-    const nickErr = initNick(ctx, id, d);
-    return send(200, { ok: true, id, key, data: d, sup: 0, nickErr });
+    const nickErr = initNick(ctx, id, d), nickSug = d._sug || ''; delete d._sug;
+    return send(200, { ok: true, id, key, data: d, sup: 0, nickErr, nickSug });
   }
   if (p === '/api/site/me') {
     const a = auth(ctx, req);
@@ -409,7 +435,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       d.nick = ns.nick;
       ctx.db.run('UPDATE site_accounts SET data=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.xp, now, a.id);
       const r2 = ctx.db.get('SELECT nick_need FROM site_accounts WHERE id=?', a.id) || {};
-      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a), nick: ns.nick, nickErr: ns.err, nickBad: ns.err === 'bad', nickNeed: needOf(r2) });
+      return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a), nick: ns.nick, nickErr: ns.err, nickSug: ns.sug || '', nickBad: ns.err === 'bad', nickNeed: needOf(r2) });
     }
     return send(405, { ok: false });
   }

@@ -458,6 +458,20 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     assert.equal((await reg('ivan@nomx-site.com')).why, 'nomx');
     assert.equal((await reg('ivan.petrenko@gmail.com')).ok, true);
   });
+  await test('nicks: a taken nick gets one free suggestion, an old nick is held for its owner, renames are limited', async () => {
+    const S = require('../server/site.js'), db = ctx.db, mk = (id) => { db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)', id, 'x'.repeat(64), '{}', '', 0, Date.now(), Date.now(), ''); return { id, nick: '' }; };
+    const a = mk('nkh_aaaaaaa1'), b = mk('nkh_bbbbbbb1');
+    let r = S.setNick(ctx, a, 'Сокол'); assert.equal(r.err, ''); a.nick = 'Сокол';
+    r = S.setNick(ctx, b, 'сокол'); assert.equal(r.err, 'taken'); assert.match(r.sug, /^сокол\d{2,3}$/i, JSON.stringify(r));
+    assert.equal(S.setNick(ctx, b, r.sug).err, '', 'the suggestion is really free'); b.nick = r.sug;
+    db.run('UPDATE site_nicks SET ts=? WHERE acc=?', Date.now() - 3600e3, a.id);   // носил ник час
+    assert.equal(S.setNick(ctx, a, 'Ястреб').err, ''); a.nick = 'Ястреб';
+    assert.equal(S.setNick(ctx, b, 'Сокол').err, 'taken', 'someone else cannot grab a just-released nick');
+    assert.equal(S.setNick(ctx, a, 'Сокол').err, '', 'the owner can take it back'); a.nick = 'Сокол';
+    for (const n of ['Ворон', 'Филин', 'Чайка']) { assert.equal(S.setNick(ctx, a, n).err, '', n); a.nick = n; }
+    assert.equal(S.setNick(ctx, a, 'Орлан').err, 'often', 'no more than 5 renames a day');
+    assert.equal(S.setNick(ctx, a, 'чайка').err, '', 'changing only letter case is always fine');
+  });
   await test('cleanup: only fully empty accounts untouched for 90 days are removed', async () => {
     const db = ctx.db, old = Date.now() - 100 * 864e5, mk = (id, data, extra) => db.run('INSERT INTO site_accounts(id,key_hash,data,nick,xp,created,updated,ip,tg) VALUES(?,?,?,?,?,?,?,?,?)', id, 'x'.repeat(64), JSON.stringify(data), '', 0, old, old, '', extra || null);
     mk('jnk_empty001', {}); mk('jnk_libr0001', { own: ['p1'] }); mk('jnk_tg000001', {}, 777); mk('jnk_mail0001', {}); mk('jnk_fresh001', {});
