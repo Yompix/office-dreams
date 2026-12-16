@@ -42,9 +42,11 @@ function ensure(ctx) {
     CREATE UNIQUE INDEX IF NOT EXISTS site_sreports_one ON site_sreports(fr, kind, ref);
     CREATE INDEX IF NOT EXISTS site_sreports_who ON site_sreports(who, ts);
     CREATE TABLE IF NOT EXISTS site_sban (acc TEXT PRIMARY KEY, until INTEGER, why TEXT, ts INTEGER);
+    CREATE TABLE IF NOT EXISTS site_sadmin (acc TEXT PRIMARY KEY, ts INTEGER);
     CREATE TABLE IF NOT EXISTS site_social (acc TEXT PRIMARY KEY, notify INTEGER DEFAULT 1, show_tg INTEGER DEFAULT 0, seen INTEGER DEFAULT 0, pinged INTEGER DEFAULT 0, who INTEGER DEFAULT 0);`);
   // IP при создании аккаунта больше не храним (анонимность): стираем то, что успело записаться раньше
   ctx.db.run("UPDATE site_accounts SET ip='' WHERE ip NOT IN ('', 'tg', 'google', 'mail')");
+  for (const c of ['text TEXT', 'done INTEGER DEFAULT 0']) { try { ctx.db.raw.exec('ALTER TABLE site_sreports ADD COLUMN ' + c); } catch {} }   // текст, который открыл жалобщик; «разобрано»
   ctx.socialReady = true;
 }
 
@@ -65,6 +67,10 @@ const acct = (ctx, id) => (ID_RE.test(id || '') ? ctx.db.get('SELECT * FROM site
 // ключ шифрования есть — значит браузер прошёл «работу» и может общаться (Telegram/почта не нужны)
 const keyOf = (ctx, acc) => { const r = ctx.db.get('SELECT pk FROM site_ekeys WHERE acc=?', acc); return r ? r.pk : ''; };
 const verified = (ctx, a) => !!keyOf(ctx, a.id);
+// администраторы «Друзей»: значок ставит только сервер (по id аккаунта, а он привязан к ключу) — ником его не подделать.
+// Назначает владелец в боте: /sadmin id. Читать чужие переписки админ не может — их ключей нет ни у кого, кроме двоих.
+const isAdmin = (ctx, acc) => !!acc && (String(process.env.SOCIAL_ADMIN || '').split(',').map((x) => x.trim()).includes(acc) || !!ctx.db.get('SELECT 1 AS x FROM site_sadmin WHERE acc=?', acc));
+const admins = (ctx) => [...new Set(String(process.env.SOCIAL_ADMIN || '').split(',').map((x) => x.trim()).filter(Boolean).concat(ctx.db.all('SELECT acc FROM site_sadmin ORDER BY ts').map((r) => r.acc)))];
 const settings = (ctx, acc) => ctx.db.get('SELECT * FROM site_social WHERE acc=?', acc) || { acc, notify: 1, show_tg: 0, seen: 0, pinged: 0, who: 0 };
 const B64 = /^[A-Za-z0-9_-]+$/;
 const b64 = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max && B64.test(v);
@@ -113,7 +119,7 @@ function pub(ctx, r, me) {
   let d = {}; try { d = JSON.parse(r.data || '{}') || {}; } catch {}
   return { id: r.id, nick: r.nick || '', seed: r.id.slice(0, 6), xp: r.xp || 0, eq: S().equipOf ? S().equipOf(ctx, r) : {}, sup: !!r.tg && S().supStars(ctx, r.tg) > 0,
     badges: Array.isArray(d.badges) ? d.badges.slice(0, 30) : [], own: Array.isArray(d.own) ? d.own.slice(0, 60) : [],
-    tg: tgName(ctx, r), gift: !!r.tg, pk: keyOf(ctx, r.id), fr: me && me !== r.id ? friendState(ctx, me, r.id) : '', me: me === r.id };
+    tg: tgName(ctx, r), gift: !!r.tg, pk: keyOf(ctx, r.id), fr: me && me !== r.id ? friendState(ctx, me, r.id) : '', me: me === r.id, admin: isAdmin(ctx, r.id) };
 }
 const pubBy = (ctx, id, me) => pub(ctx, acct(ctx, id), me);
 
@@ -186,7 +192,7 @@ async function report(ctx, a, kind, ref, why, k) {
   } else return 'bad';
   if (who === a.id) return 'self';
   const now = Date.now();
-  if (ctx.db.run('INSERT OR IGNORE INTO site_sreports(fr,kind,ref,who,why,ts) VALUES(?,?,?,?,?,?)', a.id, kind, String(ref), who, clean(why, 200), now).changes === 0) return null;
+  if (ctx.db.run('INSERT OR IGNORE INTO site_sreports(fr,kind,ref,who,why,ts,text) VALUES(?,?,?,?,?,?,?)', a.id, kind, String(ref), who, clean(why, 200), now, kind === 'msg' ? clean(text || '', 500) : null).changes === 0) return null;
   // в счёт автоматики — только аккаунты старше суток (новые штампуются быстро)
   const old = (rows) => rows.filter((x) => OLD(ctx, x.fr)).length;
   const n = old(ctx.db.all('SELECT DISTINCT fr FROM site_sreports WHERE kind=? AND ref=?', kind, String(ref)));
@@ -217,6 +223,12 @@ function moderate(ctx, name, arg) {
     ctx.db.run('INSERT INTO site_sban(acc,until,why,ts) VALUES(?,?,?,?) ON CONFLICT(acc) DO UPDATE SET until=excluded.until, why=excluded.why, ts=excluded.ts', x, days ? now + days * DAY : null, 'owner', now);
     return 'Готово: ' + x + ' не может писать и выкладывать ' + (days ? days + ' дн.' : 'навсегда') + ', его посты скрыты. Вернуть: /sunban ' + x;
   }
+  if (name === 'sadmin') {
+    if (!acct(ctx, x)) return 'Формат: /sadmin id. Свой id видно на сайте: Друзья → Настройки.';
+    ctx.db.run('INSERT OR IGNORE INTO site_sadmin(acc,ts) VALUES(?,?)', x, now);
+    return 'Готово: ' + x + ' — администратор (значок на сайте, раздел «Жалобы», ему пишут через «Написать администрации»). Снять: /sunadmin ' + x;
+  }
+  if (name === 'sunadmin') return ctx.db.run('DELETE FROM site_sadmin WHERE acc=?', x || '').changes ? 'Больше не администратор.' : 'Он и не был администратором.';
   if (name === 'sunban') return ctx.db.run('DELETE FROM site_sban WHERE acc=?', x || '').changes ? 'Снова может писать.' : 'Он и не был заблокирован.';
   if (name === 'shide' || name === 'sshow') {
     const t = { post: 'site_posts', comment: 'site_comments', msg: 'site_msgs' }[x];
@@ -274,7 +286,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     const blocks = ctx.db.all('SELECT other FROM site_blocks WHERE acc=? ORDER BY ts DESC LIMIT 200', a.id).map((r) => pubBy(ctx, r.other, a.id)).filter(Boolean);
     const ban = banOf(ctx, a.id);
     return send(200, { ok: true, me: pub(ctx, a, a.id), friends, inReq, outReq, blocks, can: canWrite(), ban: ban ? { until: ban.until || 0 } : null,
-      pk: keyOf(ctx, a.id), powBits: POW_BITS,
+      pk: keyOf(ctx, a.id), powBits: POW_BITS, admin: isAdmin(ctx, a.id), reports: isAdmin(ctx, a.id) ? ctx.db.get('SELECT COUNT(DISTINCT kind||ref) AS n FROM site_sreports WHERE done=0').n : 0,
       set: { notify: !!s.notify, showTg: !!s.show_tg, friendsOnly: !!s.who, tg: !!a.tg, tgName: a.tg ? (ctx.db.get('SELECT username FROM users WHERE id=?', a.tg) || {}).username || '' : '' } });
   }
   if (p === '/api/site/s/set' && req.method === 'POST') {
@@ -284,6 +296,43 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     const who = typeof j.friendsOnly === 'boolean' ? (j.friendsOnly ? 1 : 0) : (s.who || 0);
     ctx.db.run('INSERT INTO site_social(acc,notify,show_tg,who) VALUES(?,?,?,?) ON CONFLICT(acc) DO UPDATE SET notify=excluded.notify, show_tg=excluded.show_tg, who=excluded.who', a.id, notify, show, who);
     return send(200, { ok: true, set: { notify: !!notify, showTg: !!show, friendsOnly: !!who } });
+  }
+  if (p === '/api/site/s/admin' && req.method === 'GET') {   // кнопка «Написать администрации»
+    const list = admins(ctx).map((id) => pubBy(ctx, id, a.id)).filter((u) => u && u.pk && u.id !== a.id);
+    return send(200, { ok: true, list: list.slice(0, 3) });
+  }
+  if (p === '/api/site/s/reports' && req.method === 'GET') {   // жалобы — только администратору
+    if (!isAdmin(ctx, a.id)) return send(403, { ok: false, err: 'admin' });
+    const done = q('done') === '1' ? 1 : 0;
+    const rows = ctx.db.all('SELECT kind, ref, who, COUNT(*) AS n, MAX(ts) AS ts, MAX(text) AS text, GROUP_CONCAT(why, \' · \') AS why, MIN(fr) AS fr FROM site_sreports WHERE done=? GROUP BY kind, ref ORDER BY ts DESC LIMIT 60', done);
+    const list = rows.map((r) => {
+      let text = r.text || '', hidden = 0;
+      if (r.kind === 'post' || r.kind === 'comment') { const x = ctx.db.get(`SELECT text, hidden FROM site_${r.kind === 'post' ? 'posts' : 'comments'} WHERE id=?`, +r.ref) || {}; text = x.text || ''; hidden = x.hidden || 0; }
+      if (r.kind === 'msg') hidden = (ctx.db.get('SELECT hidden FROM site_msgs WHERE id=?', +r.ref) || {}).hidden || 0;
+      return { kind: r.kind, ref: r.ref, n: r.n, ts: r.ts, text: clean(text, 500), why: clean(r.why || '', 400), hidden: !!hidden, who: pubBy(ctx, r.who, a.id), by: pubBy(ctx, r.fr, a.id), ban: banOf(ctx, r.who) ? { until: banOf(ctx, r.who).until || 0 } : null };
+    }).filter((r) => r.who);
+    return send(200, { ok: true, list });
+  }
+  if (p === '/api/site/s/mod' && req.method === 'POST') {   // действия администратора: блок, скрыть, «разобрано»
+    if (!isAdmin(ctx, a.id)) return send(403, { ok: false, err: 'admin' });
+    const j = (await body(512)) || {}, act = String(j.act || '');
+    if (act === 'ban' || act === 'unban') {
+      const o = acct(ctx, j.id); if (!o || o.id === a.id || isAdmin(ctx, o.id)) return send(400, { ok: false, err: 'bad' });
+      if (act === 'unban') ctx.db.run('DELETE FROM site_sban WHERE acc=?', o.id);
+      else { const days = Number.isInteger(j.days) && j.days > 0 ? Math.min(3650, j.days) : 0; ctx.db.run('INSERT INTO site_sban(acc,until,why,ts) VALUES(?,?,?,?) ON CONFLICT(acc) DO UPDATE SET until=excluded.until, why=excluded.why, ts=excluded.ts', o.id, days ? now + days * DAY : null, 'admin ' + a.id, now); }
+      return send(200, { ok: true, ban: banOf(ctx, o.id) ? { until: banOf(ctx, o.id).until || 0 } : null });
+    }
+    if (act === 'hide' || act === 'show') {
+      const t = { post: 'site_posts', comment: 'site_comments', msg: 'site_msgs' }[j.kind];
+      if (!t || !NUM_RE.test(String(j.ref || ''))) return send(400, { ok: false, err: 'bad' });
+      return send(200, { ok: ctx.db.run(`UPDATE ${t} SET hidden=? WHERE id=?`, act === 'hide' ? 1 : 0, +j.ref).changes > 0 });
+    }
+    if (act === 'done' || act === 'undone') {
+      if (!['user', 'post', 'comment', 'msg'].includes(j.kind) || !/^[A-Za-z0-9_-]{1,20}$/.test(String(j.ref || ''))) return send(400, { ok: false, err: 'bad' });
+      ctx.db.run('UPDATE site_sreports SET done=? WHERE kind=? AND ref=?', act === 'done' ? 1 : 0, j.kind, String(j.ref));
+      return send(200, { ok: true });
+    }
+    return send(400, { ok: false, err: 'bad' });
   }
   if (p === '/api/site/s/key' && req.method === 'POST') {   // ключ шифрования этого устройства (+ «работа» браузера)
     const j = (await body(1024)) || {}, pk = j.pk;
@@ -328,7 +377,7 @@ async function handle(ctx, req, res, p, url, ip, send, body, auth, rl) {
     if (!rpk) return send(200, { ok: false, err: 'nokey' });
     if (j.rpk !== rpk) return send(200, { ok: false, err: 'newkey', pk: rpk });   // у человека новый ключ — браузер зашифрует заново
     if (!rl(ctx, 'smsg:' + a.id, 20, 60e3) || !rl(ctx, 'smsgh:' + a.id, 400, 3600e3)) return send(429, { ok: false, err: 'slow' });
-    const talked = ctx.db.get('SELECT 1 AS x FROM site_msgs WHERE fr=? AND too=?', o.id, a.id) || friendState(ctx, a.id, o.id) === 'ok';
+    const talked = ctx.db.get('SELECT 1 AS x FROM site_msgs WHERE fr=? AND too=?', o.id, a.id) || friendState(ctx, a.id, o.id) === 'ok' || isAdmin(ctx, o.id) || isAdmin(ctx, a.id);   // администрации и от администрации — всегда можно
     if (!talked && !ctx.db.get('SELECT 1 AS x FROM site_msgs WHERE fr=? AND too=?', a.id, o.id)) {   // первое сообщение незнакомому — строже
       if (settings(ctx, o.id).who) return send(200, { ok: false, err: 'closed' });   // пишут только друзья
       if (!rl(ctx, 'snew:' + a.id, OLD(ctx, a.id) ? 15 : 5, DAY)) return send(429, { ok: false, err: 'slow' });

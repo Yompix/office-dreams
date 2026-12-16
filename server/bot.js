@@ -213,7 +213,7 @@ async function handleMessage(ctx, m) {
   } else if (['games', 'gameok', 'gameno', 'gamehide', 'payouts', 'payok', 'payno'].includes(name) && isOwner(ctx, from.id)) {
     // 6 дек: проверка игр, которые авторы выкладывают на сайте студии (server/sitegames.js)
     return send(ctx, m.chat.id, (await require('./sitegames.js').moderate(ctx, name, arg)) || '?');
-  } else if (['sban', 'sunban', 'shide', 'sshow'].includes(name) && isOwner(ctx, from.id)) {
+  } else if (['sban', 'sunban', 'shide', 'sshow', 'sadmin', 'sunadmin'].includes(name) && isOwner(ctx, from.id)) {
     // 16 дек: порядок в «Друзьях» на сайте студии (server/social.js)
     return send(ctx, m.chat.id, require('./social.js').moderate(ctx, name, arg) || '?');
   } else if (name === 'revhide' && isOwner(ctx, from.id)) {

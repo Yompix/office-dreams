@@ -240,6 +240,7 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
       const j = await body(32768);
       if (!j) return send(400, { ok: false, err: 'bad' });
       const d = cleanData(j.data);
+      if (!d.nick && a.nick) d.nick = a.nick;   // 16 дек: новое устройство с пустым профилем не стирает ник (нужен для «Друзей»)
       ctx.db.run('UPDATE site_accounts SET data=?, nick=?, xp=?, updated=? WHERE id=?', JSON.stringify(d), d.nick, d.xp, now, a.id);
       return send(200, { ok: true, mail: mailOf(ctx, a.id), google: googleOf(ctx, a.id), ...wallet(ctx, a) });
     }

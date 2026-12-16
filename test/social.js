@@ -157,6 +157,49 @@ const YC = require('./social-crypto.js');
     await sleep(60);
     assert.equal((await S(A, 'me')).json.can, null, 'only the owner can ban');
   });
+  await test('admin: only the owner names one; badge from the server, not the nickname; anyone can write to the admin; reports and bans', async () => {
+    if (ctx.siteRL) ctx.siteRL.clear();   // лимит новых аккаунтов с одного адреса
+    const owner = 5550, D = await mk('Админ'), F = await mk('Фейк');
+    const E = await mk('Ёж'); await S(E, 'set', { friendsOnly: true });
+    await S(F, 'post', { text: 'пост' });
+    assert.equal((await S(null, 'u/' + D.id)).json.user.admin, false);
+    await wh({ update_id: 9811, message: { message_id: 11, from: { id: 7002 }, chat: { id: 7002, type: 'private' }, text: '/sadmin ' + F.id } }); await sleep(60);
+    assert.equal((await S(null, 'u/' + F.id)).json.user.admin, false, 'not the owner — nothing');
+    await wh({ update_id: 9812, message: { message_id: 12, from: { id: owner }, chat: { id: owner, type: 'private' }, text: '/sadmin ' + D.id } }); await sleep(60);
+    assert.equal((await S(null, 'u/' + D.id)).json.user.admin, true, 'badge set by the server');
+    assert.equal((await S(D, 'me')).json.admin, true);
+    const adm = (await S(F, 'admin')).json.list; assert.equal(adm.length, 1); assert.equal(adm[0].id, D.id);
+    assert.equal((await S(D, 'reports')).status, 200); assert.equal((await S(F, 'reports')).status, 403, 'others cannot see reports');
+    assert.equal((await S(F, 'mod', { act: 'ban', id: E.id })).status, 403, 'others cannot ban');
+    // friends-only people still get admin replies; anyone can write to the admin
+    assert.ok((await say(F, D, 'Помогите')).ok, 'write to the admin');
+    const r = await say(D, E, 'Здравствуйте, это администрация'); assert.ok(r.ok, JSON.stringify(r));
+    assert.equal((await say(F, E, 'привет')).err, 'closed', 'ordinary people still cannot');
+    // a message report reaches the admin with the text the reporter opened
+    const fm = (await S(D, 'msgs?with=' + F.id)).json.list.find((x) => x.fr === F.id);
+    const k = await YC.msgKey(D.jwk, F.pk, fm.box);
+    assert.ok((await S(D, 'report', { kind: 'msg', ref: String(fm.id), why: 'тест', k })).json.ok);
+    const fp = ctx.db.get('SELECT id FROM site_posts WHERE acc=?', F.id).id;
+    assert.ok((await S(E, 'report', { kind: 'post', ref: String(fp), why: 'спам' })).json.ok);
+    const mine = (l) => l.filter((x) => (x.kind === 'msg' && x.ref === String(fm.id)) || (x.kind === 'post' && x.ref === String(fp)));
+    let rep = mine((await S(D, 'reports')).json.list);
+    assert.equal(rep.length, 2);
+    assert.equal(rep.find((x) => x.kind === 'msg').text, 'Помогите', 'admin sees what the reporter opened');
+    assert.equal(rep.find((x) => x.kind === 'post').text, 'пост');
+    assert.ok((await S(D, 'mod', { act: 'hide', kind: 'post', ref: String(fp) })).json.ok);
+    assert.equal(ctx.db.get('SELECT hidden FROM site_posts WHERE id=?', fp).hidden, 1);
+    assert.ok((await S(D, 'mod', { act: 'ban', id: F.id, days: 1 })).json.ban);
+    assert.equal((await S(F, 'me')).json.can, 'banned');
+    assert.equal((await S(D, 'mod', { act: 'ban', id: D.id })).status, 400, 'cannot ban yourself');
+    assert.ok((await S(D, 'mod', { act: 'done', kind: 'post', ref: String(fp) })).json.ok);
+    assert.equal(mine((await S(D, 'reports')).json.list).length, 1, 'done goes away');
+    assert.ok((await S(D, 'mod', { act: 'unban', id: F.id })).json.ok);
+    assert.equal((await S(F, 'me')).json.can, null);
+    // the admin cannot read other people's chats: no endpoint gives other pairs
+    const other = (await S(D, 'msgs?with=' + A.id)).json.list; assert.equal(other.length, 0);
+    await wh({ update_id: 9813, message: { message_id: 13, from: { id: owner }, chat: { id: owner, type: 'private' }, text: '/sunadmin ' + D.id } }); await sleep(60);
+    assert.equal((await S(null, 'u/' + D.id)).json.user.admin, false);
+  });
   await test('notify: only people who linked Telegram; no message text in the bot; not twice in 10 min; off means off', async () => {
     assert.ok((await S(A, 'set', { notify: true })).json.set.notify);
     ctx.db.run('UPDATE site_social SET pinged=0, seen=0 WHERE acc=?', A.id);
