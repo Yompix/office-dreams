@@ -1,0 +1,83 @@
+[
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "g08"
+  ],
+  "prompt": "[low, holding breath] Я глянул на монитор входа. [short pause] [voice drops to a whisper] Там, где она стояла... были только помехи.",
+  "chars": 132
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "g14"
+  ],
+  "prompt": "[whispering, numb] Бублик. Лили сама его так назвала. [shaky breath] А это просто повторяло моё имя. [swallows] Тем же голосом. [barely audible] С той же интонацией.",
+  "chars": 165
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "a11"
+  ],
+  "prompt": "[whispering, voice breaking] Это было не её лицо. [shaky exhale] И оно... [whispers] улыбалось в камеру.",
+  "chars": 104
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "h02"
+  ],
+  "prompt": "[whispering fast, breath held between words] Двери лифта. [pause] Шаги. [pause] Босые, мокрые. [tiny gasp] Ближе.",
+  "chars": 113
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "h03"
+  ],
+  "prompt": "[whispering, panicked] Телефон в кармане завибрировал. [quick inhale] Я накрыл его ладонью. [long pause, defeated whisper] Поздно.",
+  "chars": 130
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "x02"
+  ],
+  "prompt": "[out of breath, running, panting between phrases] Лампы гасли за спиной... [gasps] оно шло на звук моих шагов.",
+  "chars": 110
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "k1b"
+  ],
+  "prompt": "[whispering, slowly realizing, horror] Оно сказало моё имя. [pause] И я ответил... [voice cracks] раньше, чем понял, что отвечаю.",
+  "chars": 129
+ },
+ {
+  "who": "ИТАН",
+  "voice": "9fof2VPjlqYRNgXCv1cT",
+  "keys": [
+   "fp03"
+  ],
+  "prompt": "[normal quiet voice, unsure] Алло?.. [long pause] [whispering, chilled] В трубке кто-то вдохнул. С облегчением. [whispers slower] Будто долго ждал.",
+  "chars": 147
+ },
+ {
+  "who": "ЛИЛИ",
+  "voice": "CamFZN2KIaqnyvcaFe3E",
+  "keys": [
+   "g11"
+  ],
+  "prompt": "[screaming through tears, terrified, out of breath] Итан, там кто-то идёт! [sobs] Открой!",
+  "chars": 89
+ }
+]
