@@ -1,0 +1,4 @@
+<resources>
+  <style name="T" parent="android:Theme.Material.NoActionBar"><item name="android:colorAccent">#5CE0B8</item><item name="android:windowBackground">#0B1016</item><item name="android:statusBarColor">#0B1016</item><item name="android:navigationBarColor">#0B1016</item><item name="android:windowLightStatusBar">false</item><item name="android:alertDialogTheme">@style/D</item></style>
+  <style name="D" parent="android:Theme.Material.Dialog.Alert"><item name="android:colorAccent">#5CE0B8</item><item name="android:colorBackgroundFloating">#18212C</item><item name="android:background">#18212C</item></style>
+</resources>

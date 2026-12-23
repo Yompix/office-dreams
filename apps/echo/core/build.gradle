@@ -1,0 +1,11 @@
+// Сердце мессенджера без Android: шифрование, сеть-цепочка, логика. Проверяется на обычной Java.
+plugins { id 'java-library' }
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+dependencies {
+    compileOnly 'org.signal:libsignal-client:0.110.0'
+    testImplementation 'org.signal:libsignal-client:0.110.0'
+    testImplementation 'junit:junit:4.13.2'
+}
+test { testLogging { events 'passed', 'failed'; exceptionFormat 'full'; showStandardStreams = true } }
+// Второй «телефон» для проверки: gradle -q :core:peerPath печатает classpath для java com.yompix.echo.core.Peer ПОРТ ИМЯ
+tasks.register('peerPath') { dependsOn 'testClasses'; doLast { println sourceSets.test.runtimeClasspath.asPath } }
