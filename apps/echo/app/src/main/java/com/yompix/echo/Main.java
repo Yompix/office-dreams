@@ -79,7 +79,7 @@ public final class Main extends Activity implements App.Watch {
         if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return new Object[]{"Разреши работать в фоне, иначе телефон усыпит связь. Нажми сюда", (Runnable) this::battery}; return null;
     }
     private void battery() { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (ActivityNotFoundException x) { appSettings(); } }
-    private String nearText() { int n = e().near(); return n == 0 ? "Рядом никого. Сообщения подождут встречи" : "На связи телефонов рядом: " + n; }
+    private String nearText() { int n = e().near(); int v = Node.visible(); return n == 0 && v > 0 ? "Вижу телефонов с «Эхо»: " + v + ", соединяюсь…" : n == 0 ? "Рядом никого. Сообщения подождут встречи" : "Есть связь с телефонами рядом"; }
 
     private void home() {
         LinearLayout l = screen(null); LinearLayout b = bar(l, "Эхо", false); b.addView(icon(this, GEAR, DIM, "Настройки", this::settings));

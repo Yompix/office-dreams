@@ -10,21 +10,24 @@ import com.yompix.echo.core.Model.Contact;
 
 /** Фоновая служба: держит связь с телефонами рядом, пока экран выключен. */
 public final class Node extends Service {
-    private static Node me; private Near near; private Lan lan; private HandlerThread th; private Handler h; private PowerManager.WakeLock lock;
+    private static Node me; private Near near; private Lan lan; private Bt bt; private HandlerThread th; private Handler h; private PowerManager.WakeLock lock;
     static void start(Context c) { try { c.startForegroundService(new Intent(c, Node.class)); } catch (RuntimeException e) { App.trace("служба не запустилась: " + e.getClass().getSimpleName()); } }
     static boolean running() { return me != null; }
     static void stop(Context c) { c.stopService(new Intent(c, Node.class)); }
-    static String state() { return me == null ? "служба выключена" : "Bluetooth и Wi-Fi: " + (me.near == null ? "нет" : me.near.state()) + "\nОбщая сеть Wi-Fi: " + me.lan.state(); }
+    static String state() { return me == null ? "служба выключена" : "Bluetooth напрямую: " + me.bt.state() + "\nGoogle Nearby: " + me.near.state() + "\nОбщая сеть Wi-Fi: " + me.lan.state(); }
     static boolean can(Context c, String p) { return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
 
     @Override public IBinder onBind(Intent i) { return null; }
     @Override public int onStartCommand(Intent i, int f, int id) {
         if (!front(false)) { stopSelf(); return START_NOT_STICKY; } if (App.me.engine == null || !App.me.engine.ready()) { stopSelf(); return START_NOT_STICKY; }
-        if (me == null) { me = this; th = new HandlerThread("echo"); th.start(); h = new Handler(th.getLooper()); lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "echo:call"); lan = new Lan(this); lan.start(); near = new Near(this); h.post(tick); }
+        if (me == null) { me = this; th = new HandlerThread("echo"); th.start(); h = new Handler(th.getLooper()); lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "echo:call"); lan = new Lan(this); lan.start(); near = new Near(this); bt = new Bt(this); registerReceiver(radio, new IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED)); h.post(tick); }
         near.start(); return START_STICKY;
     }
-    private final Runnable tick = new Runnable() { int n; public void run() { try { App.me.engine.tick(); if (n++ % 15 == 0) near.start(); } catch (RuntimeException e) { App.trace("tick: " + e.getClass().getSimpleName()); } h.postDelayed(this, 1000); } };
-    @Override public void onDestroy() { if (me == this) { me = null; near.stop(); lan.stop(); th.quitSafely(); if (lock.isHeld()) lock.release(); } super.onDestroy(); }
+    private final Runnable tick = new Runnable() { int n; public void run() { try { App.me.engine.tick(); if (n % 15 == 0) near.start(); if (n++ % 3 == 0) { bt.start(); lan.check(); } } catch (RuntimeException e) { App.trace("tick: " + e.getClass().getSimpleName()); } h.postDelayed(this, 1000); } };
+    @Override public void onDestroy() { if (me == this) { me = null; unregisterReceiver(radio); near.stop(); bt.stop(); lan.stop(); th.quitSafely(); if (lock.isHeld()) lock.release(); } super.onDestroy(); }
+
+    static int visible() { return me == null ? 0 : Math.max(me.bt.visible(), me.near.visible()); }
+    private final BroadcastReceiver radio = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { int s = i.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, 0); if (s == android.bluetooth.BluetoothAdapter.STATE_ON || s == android.bluetooth.BluetoothAdapter.STATE_OFF) { App.trace(s == android.bluetooth.BluetoothAdapter.STATE_ON ? "Bluetooth включили" : "Bluetooth выключили"); near.reset(); h.post(bt::start); App.me.changed(); } } };
 
     private boolean front(boolean talking) {
         Engine.Call c = App.me.engine == null ? null : App.me.engine.call(); Contact p = c == null ? null : App.me.engine.contact(c.peer); boolean ring = c != null && c.state == Engine.Call.IN, away = App.me.watch == null;   // приложение открыто — экран звонка уже виден
