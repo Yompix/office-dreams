@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.yompix.kin'; compileSdk 34; buildToolsVersion '34.0.0'
+    defaultConfig { applicationId 'com.yompix.kin'; minSdk 26; targetSdk 34; versionCode 1; versionName '0.1' }
+    def keys = new File(System.getProperty('user.home'), '.android-upload/kin.jks'), pass = new File(System.getProperty('user.home'), '.android-upload/kin.pass')
+    if (keys.exists()) signingConfigs { release { storeFile keys; storePassword pass.text.trim(); keyAlias 'kin'; keyPassword pass.text.trim() } }
+    buildTypes { release { signingConfig signingConfigs.findByName('release') } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildFeatures { buildConfig true }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+dependencies {
+    implementation project(':core')
+    implementation('com.journeyapps:zxing-android-embedded:4.3.0')
+    implementation 'androidx.fragment:fragment:1.3.6'   // сканеру нужны androidx core и fragment, сам он их не тянет
+}

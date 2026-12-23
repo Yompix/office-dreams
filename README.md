@@ -14,6 +14,7 @@
 | `apps/lantern/` | **LANTERN** (бывш. «Играем вместе») — мультиплеер Minecraft Java/Bedrock: приложение на Godot + свой ретранслятор | — |
 | `apps/ps4-pad/` | **Пульт PS4** — Android-приложение: телефон как Bluetooth-клавиатура/мышь/джойстик (опыт для владельца) | — |
 | `apps/echo/` | **Эхо** — мессенджер без интернета для друзей владельца: Bluetooth/Wi-Fi напрямую и по цепочке, шифрование libsignal (Android) | — |
+| `apps/kin/` | **Кинь** — быстрый обмен файлами по Wi‑Fi напрямую: QR-код, второй стороне хватает браузера (Android) | — |
 | `apps/vpn/` | **VPN на продажу** YURK (Юрк, бот @yurkvpn_bot): Telegram-бот за звёзды, панель, узлы VLESS Reality + Hysteria2 | Telegram-бот (после запуска) |
 | `server/`, `src/`, `public/`, `dist/`, `test/`, `scripts/`, `posts/`, `docs/` | **Office Dreams** — Telegram-приложение: бот, сервер, игра, посты канала | Railway (выкладка из `main`) |
 | `media/shorts/` | ролики YouTube Shorts | YouTube |

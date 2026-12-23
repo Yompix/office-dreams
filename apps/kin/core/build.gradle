@@ -1,0 +1,5 @@
+plugins { id 'java-library' }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+dependencies { testImplementation 'junit:junit:4.13.2' }
+test { testLogging { events 'passed', 'failed'; exceptionFormat 'full' }; maxHeapSize = '1500m'; environment 'LC_ALL', 'C.UTF-8'; jvmArgs '-Dsun.jnu.encoding=UTF-8'; maxParallelForks = 2 }
+tasks.register('testPath') { dependsOn 'testClasses'; doLast { println sourceSets.test.runtimeClasspath.asPath } }

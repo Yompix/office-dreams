@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b1016"><title>Кинь</title>
+<style>
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{background:#0b1016;color:#eaf1f7;font:16px/1.45 system-ui,-apple-system,Roboto,sans-serif;padding:20px 16px calc(28px + env(safe-area-inset-bottom));max-width:640px;margin:auto;min-height:100vh}
+h1{font-size:22px;font-weight:650;margin:6px 0 2px;overflow-wrap:anywhere}.dim{color:#94a3b3;font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px 16px;font:600 17px/1.25 inherit;font-family:inherit;text-align:center;text-decoration:none;cursor:pointer;background:#22303f;color:#eaf1f7;margin-top:12px}
+.main{background:#5ce0b8;color:#06241c}.btn:active{opacity:.75}.btn:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #9fc4ff;outline-offset:2px}
+ul{list-style:none;padding:0;margin:16px 0 0}li{border-top:1px solid #243140}li:last-child{border-bottom:1px solid #243140}
+li>a,li>div{display:flex;gap:12px;align-items:center;padding:13px 2px;color:inherit;text-decoration:none;min-height:56px}
+.n{flex:1;min-width:0;overflow-wrap:anywhere}.s{color:#94a3b3;font-size:14px;white-space:nowrap}.get{color:#5ce0b8;font-weight:600;white-space:nowrap}
+.bar{height:4px;background:#243140;border-radius:2px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#5ce0b8}
+.err{color:#ff8b8b}.box{margin-top:30px}input[type=text]{width:100%;font:600 32px/1 ui-monospace,monospace;letter-spacing:.25em;text-align:center;padding:16px 0 16px .25em;border-radius:14px;border:1px solid #3a4a5c;background:#151d27;color:#eaf1f7;margin-top:18px}
+body.over{box-shadow:inset 0 0 0 4px #5ce0b8}
+</style></head><body>
+<form id="ask" hidden><h1 data-t="codeT"></h1><p class="dim" data-t="codeD"></p><input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="7" aria-label="code"><p id="bad" class="err" role="alert"></p><button class="btn main" data-t="open"></button></form>
+<main id="app" hidden><h1 id="who"></h1><p class="dim" id="sum"></p><p id="lost" class="err" role="status" hidden data-t="lost"></p>
+<a id="all" class="btn main" hidden></a><ul id="files"></ul>
+<section class="box"><button class="btn" id="send"></button><input id="pick" type="file" multiple hidden><p class="dim" style="margin-top:8px" data-t="keep"></p><ul id="ups"></ul></section></main>
+<noscript>JavaScript is off</noscript>
+<script>
+(function(){'use strict';
+var T={ru:{codeT:'Введи код с телефона',codeD:'Шесть цифр под картинкой с кодом.',open:'Открыть',wrong:'Код не подошёл. Проверь цифры.',wait:'Слишком много попыток. Подожди минуту.',lost:'Нет связи с телефоном. Проверь, что ты в той же сети и раздача включена.',from:'Файлы от «{0}»',none:'Здесь пока нет файлов. Можно отправить свои.',all:'Скачать всё архивом, {0}',get:'Скачать',send:'Отправить файлы на «{0}»',keep:'Пока файлы отправляются, не закрывай страницу и не выключай экран.',wait1:'в очереди',ok:'Готово',again:'Продолжить',re:'Связь пропала, пробую снова…',sum:'Файлов: {0}, всего {1}',u:['Б','КБ','МБ','ГБ','ТБ']},
+uk:{codeT:'Введи код із телефона',codeD:'Шість цифр під картинкою з кодом.',open:'Відкрити',wrong:'Код не підійшов. Перевір цифри.',wait:'Забагато спроб. Зачекай хвилину.',lost:'Немає зв’язку з телефоном. Перевір, що ти в тій самій мережі й роздача ввімкнена.',from:'Файли від «{0}»',none:'Тут поки немає файлів. Можна надіслати свої.',all:'Завантажити все архівом, {0}',get:'Завантажити',send:'Надіслати файли на «{0}»',keep:'Поки файли надсилаються, не закривай сторінку й не вимикай екран.',wait1:'у черзі',ok:'Готово',again:'Продовжити',re:'Зв’язок зник, пробую знову…',sum:'Файлів: {0}, усього {1}',u:['Б','КБ','МБ','ГБ','ТБ']},
+en:{codeT:'Enter the code from the phone',codeD:'The six digits under the QR code.',open:'Open',wrong:'That code didn’t work. Check the digits.',wait:'Too many tries. Wait a minute.',lost:'Can’t reach the phone. Check that you’re on the same network and sharing is on.',from:'Files from “{0}”',none:'No files here yet. You can send yours.',all:'Download all as ZIP, {0}',get:'Download',send:'Send files to “{0}”',keep:'Keep this page open and the screen on while files are sending.',wait1:'queued',ok:'Done',again:'Resume',re:'Connection lost, retrying…',sum:'Files: {0}, {1} total',u:['B','KB','MB','GB','TB']}};
+var L=(navigator.language||'en').slice(0,2);if(!T[L])L=L==='be'||L==='kk'?'ru':'en';var t=T[L];document.documentElement.lang=L;
+function $(i){return document.getElementById(i)}function f(s,a,b){return s.replace('{0}',a).replace('{1}',b)}
+function sz(n){var i=0;while(n>=1000&&i<4){n/=1024;i++}return (i>1&&n<10?n.toFixed(1):Math.round(n))+' '+t.u[i]}
+document.querySelectorAll('[data-t]').forEach(function(e){e.textContent=t[e.dataset.t]});
+if(location.pathname==='/'){$('ask').hidden=false;$('code').focus();
+ $('ask').onsubmit=function(e){e.preventDefault();$('bad').textContent='';fetch('/go?c='+encodeURIComponent($('code').value.trim()),{cache:'no-store'}).then(function(r){return r.text().then(function(x){if(r.ok)location.replace(x);else{$('bad').textContent=r.status===429?t.wait:t.wrong;$('code').select()}})}).catch(function(){$('bad').textContent=t.lost})};return}
+$('app').hidden=false;var name='',was='',miss=0;
+function el(n,c,x){var e=document.createElement(n);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function draw(j){name=j.name;$('who').textContent=f(t.from,name);document.title=name;$('send').textContent=f(t.send,name);var sum=0,u=$('files');u.textContent='';
+ j.files.forEach(function(x,i){sum+=x.s;var li=el('li'),a=el('a');a.href='f/'+i+'/'+encodeURIComponent(x.p.split('/').pop());a.setAttribute('download','');a.append(el('span','n',x.p),el('span','s',sz(x.s)),el('span','get',t.get));li.append(a);u.append(li)});
+ $('sum').textContent=j.files.length?f(t.sum,j.files.length,sz(sum)):t.none;var a=$('all');a.hidden=j.files.length<2;a.href='all.zip';a.textContent=f(t.all,sz(sum))}
+function poll(){fetch('list',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(x){miss=0;$('lost').hidden=true;if(x!==was){was=x;draw(JSON.parse(x))}}).catch(function(){if(++miss>1||!was)$('lost').hidden=false}).then(function(){setTimeout(poll,document.hidden?8000:3000)})}
+poll();
+// ---- отправка на телефон: куски по 8 МБ, после обрыва — с того же места ----
+var Q=[],busy=0,CH=8<<20;
+function id(){var a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,function(x){return (x+256).toString(16).slice(1)}).join('')}
+function add(fs){Array.from(fs).forEach(function(x){var li=el('li'),d=el('div'),n=el('span','n',x.name),s=el('span','s',t.wait1),b=el('div','bar'),i=el('i');b.append(i);n.append(b);d.append(n,s);li.append(d);$('ups').append(li);Q.push({f:x,id:id(),s:s,i:i,got:0,li:li,d:d})});next()}
+function next(){if(busy>1)return;var q=Q.shift();if(!q)return;busy++;q.ok=Date.now();step(q);next()}
+function show(q,n){q.i.style.width=(q.f.size?n/q.f.size*100:100)+'%';q.s.textContent=sz(n)+' / '+sz(q.f.size)}
+function end(q,x,bad){q.s.textContent=x;q.s.className='s'+(bad?' err':'');busy--;next()}
+function step(q){var u='up?id='+q.id+'&size='+q.f.size+'&name='+encodeURIComponent(q.f.name),x=new XMLHttpRequest(),e=Math.min(q.f.size,q.got+CH),last=Date.now(),w;
+ x.open('PUT',u+'&off='+q.got);if(/^[\x20-\x7e]+$/.test(q.f.type))x.setRequestHeader('X-Type',q.f.type);
+ x.upload.onprogress=function(v){last=Date.now();show(q,Math.min(q.f.size,q.got+v.loaded))};
+ w=setInterval(function(){if(Date.now()-last>25000)x.abort()},2000);
+ x.onload=function(){clearInterval(w);var g=-1;try{g=JSON.parse(x.responseText).got}catch(_){}
+  if((x.status===200||x.status===409)&&g>=0){q.ok=Date.now();q.got=g;show(q,g);if(g>=q.f.size&&x.status===200)end(q,t.ok);else if(g>=q.f.size&&q.f.size)end(q,t.ok);else step(q)}else if(x.status===503)setTimeout(function(){step(q)},2000);else end(q,x.status===507?x.responseText:t.lost,1)};
+ x.onerror=x.onabort=function(){clearInterval(w);q.s.textContent=t.re;if(Date.now()-q.ok>180000){var b=el('button','btn',t.again);b.onclick=function(){b.remove();Q.unshift(q);next()};q.li.append(b);end(q,t.lost,1);return}setTimeout(function(){sync(q)},1200)};
+ x.send(q.f.slice(q.got,e))}
+function sync(q){fetch('up?id='+q.id,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){q.got=j.got;step(q)}).catch(function(){if(Date.now()-q.ok>180000)step(q);else setTimeout(function(){sync(q)},1500)})}
+$('send').onclick=function(){$('pick').click()};$('pick').onchange=function(){add($('pick').files);$('pick').value=''};
+addEventListener('dragover',function(e){e.preventDefault();document.body.classList.add('over')});addEventListener('dragleave',function(e){if(!e.relatedTarget)document.body.classList.remove('over')});addEventListener('drop',function(e){e.preventDefault();document.body.classList.remove('over');add(e.dataTransfer.files)});
+addEventListener('beforeunload',function(e){if(busy)e.preventDefault()});
+})();
+</script></body></html>
