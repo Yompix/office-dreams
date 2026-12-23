@@ -18,6 +18,19 @@ final class Link {
 
     Link(Context c, BluetoothAdapter a, PadView v, Ui ui) { cx = c; bt = a; this.v = v; this.ui = ui; th.start(); io = new Handler(th.getLooper()); }
 
+    /** Журнал связи: владелец присылает его, если PS4 не подключается. Адреса не пишем. */
+    private static final StringBuilder LOG = new StringBuilder();
+    static synchronized void log(String s) { LOG.append(new java.text.SimpleDateFormat("HH:mm:ss ", Locale.US).format(new Date())).append(s).append('\n'); if (LOG.length() > 6000) LOG.delete(0, LOG.indexOf("\n", 1500) + 1); }
+    static synchronized String logText() { return LOG.toString(); }
+
+    /** Набрать код на приставке как на клавиатуре и нажать Enter. */
+    boolean type(String digits) {
+        BluetoothDevice d = host; BluetoothHidDevice x = hid; if (d == null || x == null || gamepad) return false;
+        int t = 0; for (char c : (digits + "\n").toCharArray()) { byte[] k = new byte[8]; k[2] = (byte) (c == '\n' ? 40 : c == '0' ? 39 : 30 + c - '1');
+            io.postDelayed(() -> x.sendReport(d, Hid.KEYS, k), t += 45); io.postDelayed(() -> x.sendReport(d, Hid.KEYS, new byte[8]), t += 45); }
+        io.postDelayed(() -> { lastK = null; flush(false); }, t + 45); log("код набран клавишами"); return true;
+    }
+
     void open() {
         wantOpen = true; if (hid != null) { register(); return; } if (opening) return;
         opening = bt.getProfileProxy(cx, new BluetoothProfile.ServiceListener() {
@@ -45,21 +58,27 @@ final class Link {
     void connect(BluetoothDevice d) {
         want = d; ui.state("Подключаюсь: " + name(d), "", 0);
         if (hid == null || !registered) return;   // подключимся, когда зарегистрируемся
+        main.removeCallbacks(late); main.postDelayed(late, 30000);
+        if (d.getBondState() == BluetoothDevice.BOND_BONDING) { log("пара уже создаётся"); return; }
+        log(d.getBondState() == BluetoothDevice.BOND_BONDED ? "пара есть, подключаюсь" : "создаю пару");
         if (d.getBondState() != BluetoothDevice.BOND_BONDED) { if (!d.createBond()) ui.state("Не вышло создать пару", "Попробуй найти телефон с приставки", 2); return; }
         if (!hid.connect(d)) ui.state("Не вышло подключиться", "Удали пару на обоих устройствах и попробуй ещё раз", 2);
     }
     void bonded(BluetoothDevice d) { if (d.equals(want) && registered) connect(d); }
+    private final Runnable late = () -> { if (host == null && wantOpen) { log("30 секунд без ответа"); Link.this.ui.state("Приставка не отвечает", "«Меню» → «Журнал связи» покажет, что случилось", 2); } };
     boolean connected() { return host != null; }
     static String name(BluetoothDevice d) { String n = d.getName(); return n == null || n.isEmpty() ? d.getAddress() : n; }
 
     private final BluetoothHidDevice.Callback call = new BluetoothHidDevice.Callback() {
         @Override public void onAppStatusChanged(BluetoothDevice d, boolean r) {
+            log(r ? "телефон готов быть " + (gamepad ? "джойстиком" : "клавиатурой") : "роль клавиатуры снята");
             registered = r; if (!r) { host = null; boolean mine = leaving; leaving = false; if (wantOpen && mine) { main.post(Link.this::register); return; } if (wantOpen) ui.state("Пульт не активен", "Нажми «Подключить»", 0); return; }
             if (!wantOpen) { close(); return; }
             BluetoothDevice t = want != null ? want : d; if (t != null) main.post(() -> connect(t)); else ui.state("Готов к подключению", "Нажми «Подключить»", 0);
         }
         @Override public void onConnectionStateChanged(BluetoothDevice d, int s) {
-            if (s == BluetoothProfile.STATE_CONNECTED) { host = d; want = d; lastK = lastM = lastP = null; ui.state("Подключено: " + name(d), "", 1);
+            log("связь: " + (s == BluetoothProfile.STATE_CONNECTED ? "подключено" : s == BluetoothProfile.STATE_CONNECTING ? "подключаюсь" : s == BluetoothProfile.STATE_DISCONNECTED ? "отключено" : "отключаюсь") + ", " + name(d));
+            if (s == BluetoothProfile.STATE_CONNECTED) { main.removeCallbacks(late); host = d; want = d; lastK = lastM = lastP = null; ui.state("Подключено: " + name(d), "", 1);
                 cx.getSharedPreferences("p", 0).edit().putString("host", d.getAddress()).apply(); changed(); }
             else if (s == BluetoothProfile.STATE_CONNECTING) ui.state("Подключаюсь: " + name(d), "", 0);
             else if (s == BluetoothProfile.STATE_DISCONNECTED) { if (host == null || d.equals(host)) { boolean was = host != null; host = null; if (wantOpen) ui.state(was ? "Связь потеряна" : "Не подключилось", "Нажми «Подключить»", 2); } }
@@ -69,7 +88,7 @@ final class Link {
             if (r != null) hid.replyReport(d, type, id, r); else hid.reportError(d, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
         }
         @Override public void onSetReport(BluetoothDevice d, byte type, byte id, byte[] x) { hid.reportError(d, BluetoothHidDevice.ERROR_RSP_SUCCESS); }
-        @Override public void onVirtualCableUnplug(BluetoothDevice d) { host = null; want = null; cx.getSharedPreferences("p", 0).edit().remove("host").apply(); ui.state("Приставка разорвала пару", "Создай пару заново", 2); }
+        @Override public void onVirtualCableUnplug(BluetoothDevice d) { log("приставка удалила телефон"); host = null; want = null; cx.getSharedPreferences("p", 0).edit().remove("host").apply(); ui.state("Приставка разорвала пару", "Создай пару заново", 2); }
     };
 
     /** Состояние экрана поменялось. */
