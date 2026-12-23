@@ -12,6 +12,8 @@
 Сменить класс обычному приложению нельзя, нужен root. Другие пути: ноутбук с Linux (класс 0x2540) или плата ESP32 с классическим Bluetooth, но это всё равно только клавиатура и мышь, не джойстик. Для ПК, ТВ и Android приложение годится.
 iPhone не подходит: Apple не даёт приложениям такую роль.
 
+**0.3, опыт (23 дек):** `Ble.java` — клавиатура и мышь по Bluetooth LE (HID over GATT). У BLE своё объявление и адрес, класс «телефон» в нём не передаётся, root не нужен. Примет ли это PS4, неизвестно; на эмуляторе и на приставке ещё не проверено.
+
 - `Hid.java` — описания и отчёты; тест: `javac -d /tmp/ht src/com/yompix/ps4pad/Hid.java test/HidTest.java && java -cp /tmp/ht com.yompix.ps4pad.HidTest`.
 - `Link.java` — связь; `PadView.java` — экран; `Main.java` — меню, разрешения, поиск.
 - Сборка: `SDK=/путь/sdk ./build.sh /tmp/out` (нужны `platforms;android-34`, `build-tools;34.0.0`). APK и ключ в git не кладём.

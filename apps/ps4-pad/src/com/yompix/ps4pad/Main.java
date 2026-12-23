@@ -24,7 +24,7 @@ public class Main extends Activity implements SensorEventListener {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         v = new PadView(this, new PadView.Top() { public void buzz(boolean s) { vib(s); } public void tap(int i) { top(i); } public void swipe(float x, float y) { if (link != null) link.nudge(x * 4 * SPEED[speed] / 14, y * 4 * SPEED[speed] / 14); } }, () -> { if (link != null) link.changed(); }); setContentView(v);
         BluetoothManager m = (BluetoothManager) getSystemService(BLUETOOTH_SERVICE); bt = m == null ? null : m.getAdapter();
-        if (bt != null) { link = new Link(getApplicationContext(), bt, v, (s, sub, k) -> runOnUiThread(() -> say(s, sub, k))); link.gamepad = sp.getBoolean("pad", false); link.menu = sp.getBoolean("menu", true); link.speed = SPEED[speed]; loadMap(); }
+        if (bt != null) { link = new Link(getApplicationContext(), bt, v, (s, sub, k) -> runOnUiThread(() -> say(s, sub, k))); link.kind(kind()); link.menu = sp.getBoolean("menu", true); link.speed = SPEED[speed]; loadMap(); }
         gyro = sp.getInt("gyro", 0); light = sp.getInt("light", 0); v.haptic = sp.getBoolean("haptic", true); v.outer = sp.getBoolean("outer", false); sm = (SensorManager) getSystemService(SENSOR_SERVICE); gs = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE); gg = sm.getDefaultSensor(Sensor.TYPE_GRAVITY); if (gs == null) gyro = 0;
         labels();
         IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_FOUND); f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED); f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED); f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED); f.addAction(BluetoothDevice.ACTION_PAIRING_REQUEST); f.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY - 1);
@@ -34,7 +34,7 @@ public class Main extends Activity implements SensorEventListener {
     private void say(String s, String sub, int k) { v.status = s; v.sub = sub.isEmpty() && k == 1 ? hint() : sub; v.statusColor = k == 1 ? 0xFF5BD68A : k == 2 ? 0xFFFFB454 : PadView.INK; v.invalidate(); }
     private String hint() { return link.gamepad ? "Режим «Джойстик»" : link.menu ? "✕ Enter · ○ Esc · стик — стрелки" : "Стики: WASD и мышь"; }
     private void labels() {
-        boolean g = link != null && link.gamepad; v.top[1] = g ? "Вид: джойстик" : "Вид: клавиатура"; v.top[2] = g ? "—" : link == null || link.menu ? "Кнопки: меню" : "Кнопки: игра"; v.padMode = g; v.light = LIGHT[light];
+        boolean g = link != null && link.gamepad; v.top[1] = g ? "Вид: джойстик" : kind() == 0 ? "Вид: новый (BLE)" : "Вид: клавиатура"; v.top[2] = g ? "—" : link == null || link.menu ? "Кнопки: меню" : "Кнопки: игра"; v.padMode = g; v.light = LIGHT[light];
         if (g || link == null) v.hints = null; else { v.hints = new String[Hid.COUNT]; int[] m = link.now(); for (int i = 0; i < m.length; i++) v.hints[i] = short1(Hid.nameOf(m[i])); }
         if (link != null && link.connected()) v.sub = hint(); v.invalidate();
     }
@@ -68,14 +68,16 @@ public class Main extends Activity implements SensorEventListener {
     }
     @Override protected void onActivityResult(int c, int res, Intent d) { if (c == 3) { if (res == RESULT_CANCELED) say("Телефон не виден", "Нажми «Подключить» → «Сделать видимым»", 2); else say("Телефон виден 5 минут", "Ищи «" + bt.getName() + "» на PS4", 0); } }
 
+    /** 0 — клавиатура по BLE, 1 — обычная клавиатура, 2 — джойстик. */
+    private int kind() { return sp.getInt("kind", 0); }
     private void top(int i) {
         if (i == 5) { new AlertDialog.Builder(this).setTitle("Меню").setItems(new String[]{v.top[1], "Настройки", "Помощь", "Журнал связи"}, (x, n) -> { if (n == 3) journal(); else top(n == 0 ? 1 : n == 1 ? 3 : 4); }).setNegativeButton("Закрыть", null).show(); return; }
         if (i == 4) { help(); return; }
         if (link == null) { start(); return; }
         if (i == 0) { connect(); return; }
         if (!canLink()) { requestPermissions(perms(), 1); return; }
-        if (i == 1) new AlertDialog.Builder(this).setTitle("Чем притвориться").setItems(new String[]{"Клавиатура и мышь — основной вариант для PS4", "Джойстик — для опыта. PS4, скорее всего, не примет, а ПК и Android примут"}, (x, n) -> {
-            if (link.gamepad == (n == 1)) return; sp.edit().putBoolean("pad", n == 1).apply(); link.setGamepad(n == 1); labels(); say("Вид поменялся", "Удали старую пару на обоих устройствах и создай новую", 0); }).show();
+        if (i == 1) new AlertDialog.Builder(this).setTitle("Чем притвориться").setItems(new String[]{"Клавиатура и мышь, новый способ (BLE): начни с него", "Клавиатура и мышь, старый способ: PS4 писала «не поддерживается»", "Джойстик — для опыта. PS4, скорее всего, не примет, а ПК и Android примут"}, (x, n) -> {
+            if (kind() == n) return; sp.edit().putInt("kind", n).apply(); link.setKind(n); labels(); say("Вид поменялся", "Удали старую пару на обоих устройствах и создай новую", 0); }).show();
         else if (i == 2 && link.gamepad) return;
         else if (i == 2) { link.menu = !link.menu; sp.edit().putBoolean("menu", link.menu).apply(); labels(); link.changed(); }
         else settings();
@@ -115,11 +117,15 @@ public class Main extends Activity implements SensorEventListener {
     private void connect() {
         if (!canLink()) { if (asked && !shouldShowRequestPermissionRationale(perms()[0])) startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName()))); else { asked = true; requestPermissions(perms(), 1); } return; }
         if (!bt.isEnabled()) { startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), 2); return; }
-        busy = SystemClock.elapsedRealtime() + 180000; link.open(); List<BluetoothDevice> known = new ArrayList<>(bt.getBondedDevices()); List<String> n = new ArrayList<>(Arrays.asList("Сделать телефон видимым (потом искать его на PS4)", "Найти приставку с телефона", "Ввести код с экрана PS4"));
+        busy = SystemClock.elapsedRealtime() + 180000; link.open(); if (link.ble) { bleHelp(); return; } List<BluetoothDevice> known = new ArrayList<>(bt.getBondedDevices()); List<String> n = new ArrayList<>(Arrays.asList("Сделать телефон видимым (потом искать его на PS4)", "Найти приставку с телефона", "Ввести код с экрана PS4"));
         for (BluetoothDevice d : known) n.add("Знакомое: " + Link.name(d));
         new AlertDialog.Builder(this).setTitle("Подключение").setItems(n.toArray(new String[0]), (x, k) -> {
             if (k == 0) startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300), 3);
             else if (k == 1) { if (granted()) scan(); else requestPermissions(perms(), 4); } else if (k == 2) code(); else link.connect(known.get(k - 3)); }).show();
+    }
+    private void bleHelp() {
+        new AlertDialog.Builder(this).setTitle("Новый способ").setMessage("1. На PS4 удали этот телефон из «Устройств Bluetooth», на телефоне удали PS4 в настройках Bluetooth.\n2. Оставь пульт открытым. На PS4: Настройки → Устройства → Устройства Bluetooth. Подожди до минуты.\n3. Выбери «" + bt.getName() + "» или новое устройство без имени.\n4. Если телефон спросит про пару, сразу соглашайся. Если PS4 покажет код, введи его в окне телефона.\n\nНе вышло: «Меню» → «Журнал связи» → «Скопировать» и пришли в чат, плюс что написала PS4.")
+            .setPositiveButton("Понятно", null).setNeutralButton("Ввести код", (x, k) -> code()).show();
     }
     private void scan() {
         found.clear(); list = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
@@ -150,7 +156,7 @@ public class Main extends Activity implements SensorEventListener {
     }
     private boolean hasWindow() { return pinDlg != null && pinDlg.isShowing(); }
     private void journal() {
-        String s = Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", пульт 0.2\n" + Link.logText();
+        String s = Build.MODEL + ", Android " + Build.VERSION.RELEASE + ", пульт 0.3, вид " + kind() + "\n" + Link.logText();
         new AlertDialog.Builder(this).setTitle("Журнал связи").setMessage(s).setPositiveButton("Скопировать", (x, k) -> { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("журнал", s)); Toast.makeText(this, "Скопировано. Вставь в чат", Toast.LENGTH_LONG).show(); }).setNegativeButton("Закрыть", null).show();
     }
     private final BroadcastReceiver rx = new BroadcastReceiver() { public void onReceive(Context c, Intent i) {
@@ -169,9 +175,8 @@ public class Main extends Activity implements SensorEventListener {
         new AlertDialog.Builder(this).setTitle("Как подключить к PS4").setMessage(
             "Телефон притворяется Bluetooth-клавиатурой и мышью. Интернет не нужен.\n\n" +
             "1. Открой на PS4: Настройки → Устройства → Устройства Bluetooth. Дойти туда можно USB-клавиатурой или джойстиком по кабелю.\n" +
-            "2. Здесь: «Подключить» → «Сделать телефон видимым».\n" +
-            "3. На PS4 выбери телефон один раз. Появился код — введи его здесь: окно откроется само или через «Подключить» → «Ввести код с экрана PS4». Если Android просит сравнить коды, подтверждай только одинаковые.\n" +
-            "4. Если PS4 не видит телефон: «Подключить» → «Найти приставку с телефона».\n\n" +
+            "2. Здесь: «Подключить» и дальше по шагам на экране.\n" +
+            "3. На PS4 выбери телефон. Появился код — введи его здесь или в окне Android.\n\n" +
             "«Кнопки: меню» — стрелки, ✕ = Enter, ○ = Esc.\n«Кнопки: игра» — левый стик WASD, правый стик мышь. Что нажимает каждая кнопка, меняется в «Меню» → «Настройки», там же гироскоп и место левого стика.\nТачпад: свайп двигает мышь, касание — нажатие. Стик встаёт под палец, по крестовине и ✕○□△ можно скользить.\n\n" +
             "Важно: играть можно только в игры, которые на PS4 понимают клавиатуру и мышь. Остальные ждут настоящий джойстик.").setPositiveButton("Понятно", null).setNeutralButton("Журнал", (x, k) -> journal()).show();
     }
