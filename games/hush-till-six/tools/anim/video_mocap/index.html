@@ -26,32 +26,93 @@ function aim(bn, cn, dir, twist) {   // повернуть кость так, ч
     const s = wp(B[a1]).sub(wp(B[a2])); s.sub(ax.clone().multiplyScalar(s.dot(ax))); const w2 = want.clone(); w2.sub(ax.clone().multiplyScalar(w2.dot(ax)));
     if (s.lengthSq() > 1e-8 && w2.lengthSq() > 1e-8) { let ang = s.angleTo(w2); if (new T.Vector3().crossVectors(s, w2).dot(ax) < 0) ang = -ang; setWorld(b, new T.Quaternion().setFromAxisAngle(ax, ang).multiply(wq(b))); } }
 }
+// ---- объём тела (меряем по вершинам модели в покое): эллипсы вдоль позвоночника и бёдер ----
+const SEG = [['pelvis', 'spine_02'], ['spine_02', 'spine_03'], ['spine_03', 'neck_01'], ['thigh_l', 'calf_l'], ['thigh_r', 'calf_r']], NB = 6;
+let VOL = null;
+function measure() {
+  const own = { pelvis: [0, 3, 4], spine_01: [0], spine_02: [0, 1], spine_03: [1, 2], clavicle_l: [2], clavicle_r: [2], neck_01: [2], thigh_l: [3], thigh_r: [4] };
+  VOL = SEG.map(() => [...Array(NB)].map(() => ({ x: [], f: [], b: [] })));
+  const v = new T.Vector3(), segs = SEG.map(([a, b]) => [wp(B[a]), wp(B[b])]);
+  model.traverse(n => { if (!n.isSkinnedMesh || /eyes|teeth|tongue|lashes|brows/.test(n.name)) return;
+    const si = n.geometry.attributes.skinIndex, sw = n.geometry.attributes.skinWeight, N = n.geometry.attributes.position.count, names = n.skeleton.bones.map(b => b.name);
+    for (let i = 0; i < N; i += 2) { let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; bi = si.getComponent(i, k); } }
+      const nm = names[bi] === 'Head' ? 'head' : names[bi], cand = own[nm]; if (!cand) continue;
+      n.getVertexPosition(i, v); v.applyMatrix4(n.matrixWorld);
+      for (const k of cand) { const [A, Bp] = segs[k], ab = Bp.clone().sub(A), t = v.clone().sub(A).dot(ab) / ab.lengthSq(); if (t < -.15 || t > 1.05) continue;
+        const d = v.clone().sub(A.clone().add(ab.clone().multiplyScalar(Math.max(0, Math.min(1, t))))), bin = VOL[k][Math.max(0, Math.min(NB - 1, Math.floor(t * NB)))];
+        bin.x.push(Math.abs(d.x)); (d.z > 0 ? bin.f : bin.b).push(Math.abs(d.z)); } } });
+  const pc = (a, q) => { if (!a.length) return 0; a.sort((x, y) => x - y); return a[Math.floor((a.length - 1) * q)]; };
+  VOL = VOL.map(seg => seg.map(b => ({ x: pc(b.x, .96), f: pc(b.f, .96), b: pc(b.b, .96) })));
+  for (const seg of VOL) for (let i = 0; i < NB; i++) for (const k of ['x', 'f', 'b']) if (!seg[i][k]) seg[i][k] = (seg[i - 1] || seg[i + 1] || { [k]: .1 })[k] || .1;
+}
+// точка внутри тела? → вытолкнутая точка (или null). m — толщина руки/рукава
+function pushOut(p, m, segs) {
+  let out = null;
+  for (let k = 0; k < SEG.length; k++) { if (segs && !segs.includes(k)) continue;
+    const [a, b] = SEG[k], A = wp(B[a]), Bp = wp(B[b]), ab = Bp.clone().sub(A), t = (out || p).clone().sub(A).dot(ab) / ab.lengthSq();
+    if (t < (k === 0 ? -.1 : 0) || t > 1) continue;
+    const q = out || p, c = A.clone().add(ab.clone().multiplyScalar(Math.max(0, t))), qr = wq(B[a]).multiply(restW[a].clone().invert()), qi = qr.clone().invert();
+    const d = q.clone().sub(c).applyQuaternion(qi), e = VOL[k][Math.max(0, Math.min(NB - 1, Math.floor(t * NB)))], rx = e.x + m, rz = (d.z > 0 ? e.f : e.b) + m;
+    const val = (d.x / rx) ** 2 + (d.z / rz) ** 2; if (val >= 1) continue;
+    if (val < 1e-4) d.set(0, d.y, rz); else d.multiplyScalar(1 / Math.sqrt(val) * 1.001);
+    out = c.clone().add(d.applyQuaternion(qr)); }
+  return out;
+}
+let LOCK = {}, prevA = {};
 function body(i) {
-  const w = data.w[i].map(V), m = (a, b) => w[a].clone().add(w[b]).multiplyScalar(.5);
-  const hipR = w[24].clone().sub(w[23]), shR = w[12].clone().sub(w[11]), hipC = m(23, 24), shC = m(11, 12);
-  // в MediaPipe «правый» — правый у человека; у Итана правый — thigh_r. Он смотрит в камеру: его правый = -X мира
+  const im = data.img[i], wd = data.w[i], Wi = data.W, Hi = data.H;
+  // плоскость кадра — из картинки (точная), глубина — из 3D-оценки сети (сглаженная); масштаб — по длине корпуса в этом кадре
+  const hx = (im[23][0] + im[24][0]) / 2, hy = (im[23][1] + im[24][1]) / 2, sx = (im[11][0] + im[12][0]) / 2, sy = (im[11][1] + im[12][1]) / 2;
+  const wl = Math.hypot((wd[11][0] + wd[12][0] - wd[23][0] - wd[24][0]) / 2, (wd[11][1] + wd[12][1] - wd[23][1] - wd[24][1]) / 2);
+  const s = data.scale[i];
+  const w = im.map((p, k) => new T.Vector3((p[0] - hx) * Wi * s, -(p[1] - hy) * Hi * s, -wd[k][2]));
+  const m = (a, b) => w[a].clone().add(w[b]).multiplyScalar(.5);
+  const hipC = m(23, 24), shC = m(11, 12);
   resetPose();
-  const Fp = frameRU(hipR, shC.clone().sub(hipC)), Fc = frameRU(shR, shC.clone().sub(hipC)), Fh = frameRF(w[8].clone().sub(w[7]), w[0].clone().sub(m(7, 8)));
+  const Fp = frameRU(w[24].clone().sub(w[23]), shC.clone().sub(hipC)), Fc = frameRU(w[12].clone().sub(w[11]), shC.clone().sub(hipC)), Fh = frameRF(w[8].clone().sub(w[7]), w[0].clone().sub(m(7, 8)));
   const rel = (F, N, n) => F.clone().multiply(N.clone().invert()).multiply(restW[n]);
   setWorld(B.pelvis, rel(Fp, neut.p, 'pelvis'));
   const qc = rel(Fc, neut.c, 'spine_03'), qp = wq(B.pelvis);
   for (const [n, k] of [['spine_01', .33], ['spine_02', .66], ['spine_03', 1]]) { const pr = restW[n].clone().premultiply(qp.clone().multiply(restW.pelvis.clone().invert())); setWorld(B[n], pr.slerp(qc, k)); }
   const qh = rel(Fh, neut.h, 'head'), qn = wq(B.neck_01).slerp(qh.clone().multiply(restW.head.clone().invert()).multiply(restW.neck_01), .4);
   setWorld(B.neck_01, qn); setWorld(B.head, qh);
-  for (const [s, S, o] of [['r', 'R', 0], ['l', 'L', 1]]) {
-    const sh = 11 + (1 - o), el = 13 + (1 - o), wr = 15 + (1 - o), pk = 17 + (1 - o), ix = 19 + (1 - o), hp = 23 + (1 - o), kn = 25 + (1 - o), an = 27 + (1 - o), he = 29 + (1 - o), ft = 31 + (1 - o);
-    aim('upperarm_' + s, 'lowerarm_' + s, w[el].clone().sub(w[sh]));
-    aim('lowerarm_' + s, 'hand_' + s, w[wr].clone().sub(w[el]));
-    aim('hand_' + s, 'middle_01_' + s, w[ix].clone().add(w[pk]).multiplyScalar(.5).sub(w[wr]), ['index_01_' + s, 'pinky_01_' + s, w[ix].clone().sub(w[pk])]);
-    aim('thigh_' + s, 'calf_' + s, w[kn].clone().sub(w[hp]));
-    aim('calf_' + s, 'foot_' + s, w[an].clone().sub(w[kn]));
-    aim('foot_' + s, 'ball_' + s, w[ft].clone().sub(w[he]).add(new T.Vector3(0, -.02, 0)));
-  }
-  // таз: сдвиг по картинке (шаги и приседания), ступни на полу
-  const im = data.img[i], im0 = data.img[0], hx = (im[23][0] + im[24][0]) / 2 - (im0[23][0] + im0[24][0]) / 2, hy = (im[23][1] + im[24][1]) / 2 - (im0[23][1] + im0[24][1]) / 2;
-  model.position.set(hx * data.sx, 0, 0); model.updateMatrixWorld(true);
+  // корень: сдвиг по кадру
+  const rx = (hx - data.hx0) * Wi * s; model.position.set(rx, model.position.y, 0); model.updateMatrixWorld(true);
+  // ноги сначала (от них — высота), потом руки (они упираются в корпус и бёдра)
+  for (const [sd, o] of [['r', 0], ['l', 1]]) { const hp = 24 - o, kn = 26 - o, an = 28 - o, he = 30 - o, ft = 32 - o;
+    aim('thigh_' + sd, 'calf_' + sd, w[kn].clone().sub(w[hp])); aim('calf_' + sd, 'foot_' + sd, w[an].clone().sub(w[kn])); aim('foot_' + sd, 'ball_' + sd, w[ft].clone().sub(w[he]).add(new T.Vector3(0, -.02, 0))); }
   const low = Math.min(wp(B.foot_l).y, wp(B.foot_r).y, wp(B.ball_l).y, wp(B.ball_r).y);
-  model.position.y = -(low - model.position.y) + .085; model.updateMatrixWorld(true);
+  model.position.y += -low + .085; model.updateMatrixWorld(true);
+  // стопа стоит — не скользит: держим её на месте, колено догибаем (две кости)
+  for (const [sd, o] of [['r', 0], ['l', 1]]) { const an = 28 - o, ax = im[an][0] * Wi * s, ay = im[an][1] * Hi * s, pa = prevA[sd];
+    const sp = pa ? Math.hypot(ax - pa[0], ay - pa[1]) * 30 : 9; prevA[sd] = [ax, ay];
+    const foot = wp(B['foot_' + sd]);
+    if (sp < .22 && foot.y < .16) { if (!LOCK[sd]) LOCK[sd] = foot.clone(); else legIK(sd, LOCK[sd], w[26 - o].clone().sub(w[24 - o])); }
+    else LOCK[sd] = null; }
+  for (const [sd, o] of [['r', 0], ['l', 1]]) { const sh = 12 - o, el = 14 - o, wr = 16 - o, pk = 18 - o, ix = 20 - o;
+    const S0 = wp(B['upperarm_' + sd]), l1 = wp(B['lowerarm_' + sd]).distanceTo(S0), l2 = wp(B['hand_' + sd]).distanceTo(wp(B['lowerarm_' + sd]));
+    let E = S0.clone().add(w[el].clone().sub(w[sh]).normalize().multiplyScalar(l1)), Hd = E.clone().add(w[wr].clone().sub(w[el]).normalize().multiplyScalar(l2));
+    const hd = w[ix].clone().add(w[pk]).multiplyScalar(.5).sub(w[wr]).normalize();
+    const before = (pushOut(E, .045) || pushOut(Hd, .04) || pushOut(E.clone().lerp(Hd, .5), .045)) ? 1 : 0; data.pen0[i] = (data.pen0[i] || 0) + before;
+    for (let it = 0; it < 5; it++) {
+      const pe = pushOut(E, .05, [0, 1, 2]); if (pe) E = S0.clone().add(pe.sub(S0).normalize().multiplyScalar(l1));
+      for (const [u, mm] of [[.5, .048], [1, .042], [1.45, .035]]) { const P = E.clone().lerp(Hd, u), pp = pushOut(P, mm); if (pp) { Hd.add(pp.sub(P).multiplyScalar(1 / Math.max(u, .5))); Hd = E.clone().add(Hd.sub(E).normalize().multiplyScalar(l2)); } } }
+    aim('upperarm_' + sd, 'lowerarm_' + sd, E.clone().sub(S0));
+    aim('lowerarm_' + sd, 'hand_' + sd, Hd.clone().sub(wp(B['lowerarm_' + sd])));
+    aim('hand_' + sd, 'middle_01_' + sd, hd, ['index_01_' + sd, 'pinky_01_' + sd, w[ix].clone().sub(w[pk])]);
+    const after = (pushOut(wp(B['lowerarm_' + sd]), .035) || pushOut(wp(B['hand_' + sd]), .03)) ? 1 : 0; data.pen1[i] = (data.pen1[i] || 0) + after;
+    // пальцы чуть согнуты, как у расслабленной руки
+    for (const f of ['index', 'middle', 'ring', 'pinky']) for (const j of [1, 2, 3]) { const bn = B[f + '_0' + j + '_' + sd]; if (bn) { bn.quaternion.copy(restL[bn.name]).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), (sd === 'l' ? 1 : -1) * (.18 + .1 * j))); } }
+  }
+  model.updateMatrixWorld(true);
+}
+function legIK(sd, target, kneeHint) {   // бедро-голень: дотянуть лодыжку до target, колено — в сторону, куда оно у человека
+  const th = B['thigh_' + sd], ca = B['calf_' + sd], ft = B['foot_' + sd], footQ = wq(ft);
+  const Hp = wp(th), l1 = wp(ca).distanceTo(Hp), l2 = wp(ft).distanceTo(wp(ca)), d = target.clone().sub(Hp), L = Math.min(d.length(), (l1 + l2) * .999);
+  const dir = d.clone().normalize(), pole = kneeHint.clone().sub(dir.clone().multiplyScalar(kneeHint.dot(dir))).normalize();
+  const a = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L))));
+  const K = Hp.clone().add(dir.clone().multiplyScalar(Math.cos(a) * l1)).add(pole.multiplyScalar(Math.sin(a) * l1)), A = Hp.clone().add(dir.multiplyScalar(L));
+  aim('thigh_' + sd, 'calf_' + sd, K.clone().sub(Hp)); aim('calf_' + sd, 'foot_' + sd, A.clone().sub(wp(ca))); setWorld(ft, footQ);
 }
 function face(i) {
   resetPose(); const bs = data.bs[i], names = data.names, Wt = {};
@@ -89,14 +150,17 @@ window.render = i => { (MODE === 'face' ? face : body)(i); R.render(sc, cam); re
   } else {
     // нейтраль — первые 20 кадров (стоит ровно): что у человека считается «прямо»
     const avg = f => { let q = null; for (let i = 0; i < 20; i++) { const x = f(i); if (!q) q = x; else q.slerp(x, 1 / (i + 1)); } return q; };
-    const fr = (i, k) => { const w = data.w[i].map(V), m = (a, b) => w[a].clone().add(w[b]).multiplyScalar(.5), up = m(11, 12).sub(m(23, 24));
+    const fr = (i, k) => { const im = data.img[i], hx = (im[23][0] + im[24][0]) / 2, hy = (im[23][1] + im[24][1]) / 2, s = data.scale[i], w = im.map((p, j) => new T.Vector3((p[0] - hx) * data.W * s, -(p[1] - hy) * data.H * s, -data.w[i][j][2])), m = (a, b) => w[a].clone().add(w[b]).multiplyScalar(.5), up = m(11, 12).sub(m(23, 24));
       return k === 'p' ? frameRU(w[24].clone().sub(w[23]), up) : k === 'c' ? frameRU(w[12].clone().sub(w[11]), up) : frameRF(w[8].clone().sub(w[7]), w[0].clone().sub(m(7, 8))); };
+    data.W = 624; data.H = 1112; data.pen0 = []; data.pen1 = [];
+    const sc = data.img.map((im, i) => { const wd = data.w[i], px = Math.hypot((im[11][0] + im[12][0] - im[23][0] - im[24][0]) / 2 * data.W, (im[11][1] + im[12][1] - im[23][1] - im[24][1]) / 2 * data.H);
+      const wl = Math.hypot((wd[11][0] + wd[12][0] - wd[23][0] - wd[24][0]) / 2, (wd[11][1] + wd[12][1] - wd[23][1] - wd[24][1]) / 2, (wd[11][2] + wd[12][2] - wd[23][2] - wd[24][2]) / 2); return wl / px; });
+    data.scale = sc.map((_, i) => { let a = 0, n = 0; for (let j = Math.max(0, i - 8); j <= Math.min(sc.length - 1, i + 8); j++) { a += sc[j]; n++; } return a / n; });
+    data.hx0 = (data.img[0][23][0] + data.img[0][24][0]) / 2;
+    measure();
     for (const k of ['p', 'c', 'h']) neut[k] = avg(i => fr(i, k));
-    // масштаб картинка→метры: рост в кадре ≈ рост Итана
-    const im0 = data.img[0], hpx = ((im0[27][1] + im0[28][1]) / 2 - im0[0][1]);
-    data.sx = (hd.y - .05) / hpx * (W / H) * 0 + (hd.y * .92) / hpx * (624 / 1112);
     cam.position.set(0, 1.0, 4.6); cam.lookAt(0, .92, 0);
   }
-  window.ready = true;
+  window.__getd = () => data; window.ready = true;
 })().catch(e => { window.err = String(e && e.stack || e); });
 </script></body></html>
