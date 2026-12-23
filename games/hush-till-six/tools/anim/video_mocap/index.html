@@ -1,0 +1,102 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<canvas id="c"></canvas>
+<script src="lib/three.min.js"></script><script src="lib/meshopt_decoder.js"></script><script src="lib/gltf.min.js"></script><script src="i18n.js"></script><script src="world.js"></script><script src="chars.js"></script><script src="chars2.js"></script>
+<script>
+const T = THREE, Q = new URLSearchParams(location.search), MODE = Q.get('mode') || 'body', W = +Q.get('w') || 624, H = +Q.get('h') || 1112;
+const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+R.setSize(W, H); R.useLegacyLights = true; R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true;
+const sc = new T.Scene(); sc.background = new T.Color(0x0d0f14); sc.fog = new T.Fog(0x0d0f14, 6, 14);
+const cam = new T.PerspectiveCamera(MODE === 'face' ? 18 : 30, W / H, .05, 50);
+sc.add(new T.HemisphereLight(0x9aa8c8, 0x30251a, .5));
+const key = new T.SpotLight(0xffe2c0, 1.3, 20, .7, .5); key.position.set(1.8, 3.2, 3.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); sc.add(key); sc.add(key.target);
+const rim = new T.DirectionalLight(0x7fa8ff, .45); rim.position.set(-2.5, 2, -2.5); sc.add(rim); const fill = new T.DirectionalLight(0xfff0e0, .35); fill.position.set(-.8, 1.6, 4); sc.add(fill);
+const fl = new T.Mesh(new T.PlaneGeometry(30, 30), new T.MeshStandardMaterial({ color: 0x34302c, roughness: .95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
+const V = (a) => new T.Vector3(a[0], -a[1], -a[2]);
+let B = {}, model, restL = {}, restW = {}, M = [], data, neut = {};
+function frameRU(right, up) { const x = right.clone().normalize(), z = new T.Vector3().crossVectors(x, up).normalize(), y = new T.Vector3().crossVectors(z, x); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); }
+function frameRF(right, fwd) { const x = right.clone().normalize(), y = new T.Vector3().crossVectors(fwd, x).normalize(), z = new T.Vector3().crossVectors(x, y); return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z)); }
+const wq = b => b.getWorldQuaternion(new T.Quaternion()), wp = b => b.getWorldPosition(new T.Vector3());
+function setWorld(b, q) { const pq = wq(b.parent); b.quaternion.copy(pq.invert().multiply(q)); b.updateMatrixWorld(true); }
+function resetPose() { for (const n in B) { B[n].quaternion.copy(restL[n]); } model.updateMatrixWorld(true); }
+function aim(bn, cn, dir, twist) {   // повернуть кость так, чтобы она смотрела на dir (мир), от текущего родителя
+  const b = B[bn], c = B[cn]; b.quaternion.copy(restL[bn]); b.updateMatrixWorld(true);
+  const d0 = wp(c).sub(wp(b)).normalize(), q = new T.Quaternion().setFromUnitVectors(d0, dir.clone().normalize());
+  setWorld(b, q.multiply(wq(b)));
+  if (twist) { const [a1, a2, want] = twist, ax = dir.clone().normalize();   // поворот вокруг кости: сторона кисти к нужной стороне
+    const s = wp(B[a1]).sub(wp(B[a2])); s.sub(ax.clone().multiplyScalar(s.dot(ax))); const w2 = want.clone(); w2.sub(ax.clone().multiplyScalar(w2.dot(ax)));
+    if (s.lengthSq() > 1e-8 && w2.lengthSq() > 1e-8) { let ang = s.angleTo(w2); if (new T.Vector3().crossVectors(s, w2).dot(ax) < 0) ang = -ang; setWorld(b, new T.Quaternion().setFromAxisAngle(ax, ang).multiply(wq(b))); } }
+}
+function body(i) {
+  const w = data.w[i].map(V), m = (a, b) => w[a].clone().add(w[b]).multiplyScalar(.5);
+  const hipR = w[24].clone().sub(w[23]), shR = w[12].clone().sub(w[11]), hipC = m(23, 24), shC = m(11, 12);
+  // в MediaPipe «правый» — правый у человека; у Итана правый — thigh_r. Он смотрит в камеру: его правый = -X мира
+  resetPose();
+  const Fp = frameRU(hipR, shC.clone().sub(hipC)), Fc = frameRU(shR, shC.clone().sub(hipC)), Fh = frameRF(w[8].clone().sub(w[7]), w[0].clone().sub(m(7, 8)));
+  const rel = (F, N, n) => F.clone().multiply(N.clone().invert()).multiply(restW[n]);
+  setWorld(B.pelvis, rel(Fp, neut.p, 'pelvis'));
+  const qc = rel(Fc, neut.c, 'spine_03'), qp = wq(B.pelvis);
+  for (const [n, k] of [['spine_01', .33], ['spine_02', .66], ['spine_03', 1]]) { const pr = restW[n].clone().premultiply(qp.clone().multiply(restW.pelvis.clone().invert())); setWorld(B[n], pr.slerp(qc, k)); }
+  const qh = rel(Fh, neut.h, 'head'), qn = wq(B.neck_01).slerp(qh.clone().multiply(restW.head.clone().invert()).multiply(restW.neck_01), .4);
+  setWorld(B.neck_01, qn); setWorld(B.head, qh);
+  for (const [s, S, o] of [['r', 'R', 0], ['l', 'L', 1]]) {
+    const sh = 11 + (1 - o), el = 13 + (1 - o), wr = 15 + (1 - o), pk = 17 + (1 - o), ix = 19 + (1 - o), hp = 23 + (1 - o), kn = 25 + (1 - o), an = 27 + (1 - o), he = 29 + (1 - o), ft = 31 + (1 - o);
+    aim('upperarm_' + s, 'lowerarm_' + s, w[el].clone().sub(w[sh]));
+    aim('lowerarm_' + s, 'hand_' + s, w[wr].clone().sub(w[el]));
+    aim('hand_' + s, 'middle_01_' + s, w[ix].clone().add(w[pk]).multiplyScalar(.5).sub(w[wr]), ['index_01_' + s, 'pinky_01_' + s, w[ix].clone().sub(w[pk])]);
+    aim('thigh_' + s, 'calf_' + s, w[kn].clone().sub(w[hp]));
+    aim('calf_' + s, 'foot_' + s, w[an].clone().sub(w[kn]));
+    aim('foot_' + s, 'ball_' + s, w[ft].clone().sub(w[he]).add(new T.Vector3(0, -.02, 0)));
+  }
+  // таз: сдвиг по картинке (шаги и приседания), ступни на полу
+  const im = data.img[i], im0 = data.img[0], hx = (im[23][0] + im[24][0]) / 2 - (im0[23][0] + im0[24][0]) / 2, hy = (im[23][1] + im[24][1]) / 2 - (im0[23][1] + im0[24][1]) / 2;
+  model.position.set(hx * data.sx, 0, 0); model.updateMatrixWorld(true);
+  const low = Math.min(wp(B.foot_l).y, wp(B.foot_r).y, wp(B.ball_l).y, wp(B.ball_r).y);
+  model.position.y = -(low - model.position.y) + .085; model.updateMatrixWorld(true);
+}
+function face(i) {
+  resetPose(); const bs = data.bs[i], names = data.names, Wt = {};
+  names.forEach((n, k) => { const b = data.base[k]; let v = Math.max(0, (bs[k] - b) / (1 - b)); Wt[n] = v; });
+  for (const sd of ['Left', 'Right']) { const b = bs[names.indexOf('eyeBlink' + sd)]; const u = Math.min(1, Math.max(0, (b - .3) / .32)); Wt['eyeBlink' + sd] = u * u * (3 - 2 * u);
+    Wt['mouthSmile' + sd] = Math.min(1, Wt['mouthSmile' + sd] * 1.25); Wt['cheekSquint' + sd] = Math.max(Wt['cheekSquint' + sd] || 0, Wt['mouthSmile' + sd] * .6); }
+  // открытый рот у MakeHuman — jawOpen + немного «а»
+  Wt.viseme_aa = Math.max(0, Wt.jawOpen - .15) * .5;
+  for (const n of M) { const d = n.morphTargetDictionary; for (const k in d) n.morphTargetInfluences[d[k]] = Math.min(1, (Wt[k] || 0) * (k.startsWith('eyeLook') ? .7 : k.startsWith('mouthSmile') ? 1.1 : 1)); }
+  const r = data.R[i], m4 = new T.Matrix4().set(r[0][0], r[0][1], r[0][2], 0, r[1][0], r[1][1], r[1][2], 0, r[2][0], r[2][1], r[2][2], 0, 0, 0, 0, 1);
+  const q = new T.Quaternion().setFromRotationMatrix(m4), dq = q.multiply(neut.f.clone().invert());
+  const dn = new T.Quaternion().slerp(dq, .35);
+  setWorld(B.neck_01, dn.clone().multiply(restW.neck_01)); setWorld(B.head, dq.clone().multiply(restW.head));
+  // плечи и корпус чуть дышат
+  const br = Math.sin(i / 30 * 2 * Math.PI / 4.2) * .012; setWorld(B.spine_03, new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -br).multiply(wq(B.spine_03)));
+}
+window.render = i => { (MODE === 'face' ? face : body)(i); R.render(sc, cam); return true; };
+(async () => {
+  await window.__W3chars.load(); const A = window.__W3chars.cast(), C = A.temych;
+  model = C.root; sc.add(model); B = Object.assign({}, C.bone); B.head = B.Head; M = C.M;
+  for (const n in C.rest) if (B[n]) B[n].quaternion.copy(C.rest[n]);
+  model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } });
+  model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.updateMatrixWorld(true);
+  if (wp(B.thigh_r).x > wp(B.thigh_l).x) { model.rotation.y = Math.PI; model.updateMatrixWorld(true); }
+  for (const n in B) { restL[n] = B[n].quaternion.clone(); restW[n] = wq(B[n]); }  restW.head = restW.Head; restL.head = restL.Head;
+  data = await (await fetch(MODE === 'face' ? 'face_s.json' : 'pose_s.json')).json();
+  const hd = wp(B.head);
+  if (MODE === 'face') {
+    const N = 20; let acc = new T.Matrix4(), qs = [];
+    for (let i = 0; i < N; i++) { const r = data.R[i]; qs.push(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().set(r[0][0], r[0][1], r[0][2], 0, r[1][0], r[1][1], r[1][2], 0, r[2][0], r[2][1], r[2][2], 0, 0, 0, 0, 1))); }
+    data.base = data.names.map((n, k) => { const v = data.bs.slice(0, 20).map(f => f[k]).sort((a, b) => a - b)[10]; return /Blink|jawOpen|Smile/.test(n) ? 0 : Math.min(v, .8); });
+    neut.f = qs[0].clone(); for (let i = 1; i < N; i++) neut.f.slerp(qs[i], 1 / (i + 1));
+    cam.position.set(hd.x + .05, hd.y + .02, hd.z + 1.25); cam.lookAt(hd.x, hd.y - .02, hd.z);
+    key.position.set(1.2, hd.y + 1.2, 2.4); key.target.position.copy(hd);
+  } else {
+    // нейтраль — первые 20 кадров (стоит ровно): что у человека считается «прямо»
+    const avg = f => { let q = null; for (let i = 0; i < 20; i++) { const x = f(i); if (!q) q = x; else q.slerp(x, 1 / (i + 1)); } return q; };
+    const fr = (i, k) => { const w = data.w[i].map(V), m = (a, b) => w[a].clone().add(w[b]).multiplyScalar(.5), up = m(11, 12).sub(m(23, 24));
+      return k === 'p' ? frameRU(w[24].clone().sub(w[23]), up) : k === 'c' ? frameRU(w[12].clone().sub(w[11]), up) : frameRF(w[8].clone().sub(w[7]), w[0].clone().sub(m(7, 8))); };
+    for (const k of ['p', 'c', 'h']) neut[k] = avg(i => fr(i, k));
+    // масштаб картинка→метры: рост в кадре ≈ рост Итана
+    const im0 = data.img[0], hpx = ((im0[27][1] + im0[28][1]) / 2 - im0[0][1]);
+    data.sx = (hd.y - .05) / hpx * (W / H) * 0 + (hd.y * .92) / hpx * (624 / 1112);
+    cam.position.set(0, 1.0, 4.6); cam.lookAt(0, .92, 0);
+  }
+  window.ready = true;
+})().catch(e => { window.err = String(e && e.stack || e); });
+</script></body></html>
