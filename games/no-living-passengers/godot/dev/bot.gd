@@ -8,6 +8,8 @@ func fin(t: String) -> void:
 func hit(k: String) -> void: hits[k] = hits.get(k, 0) + 1
 func _process(_d: float) -> void:
 	n += 1; if n % 4: return
+	if D.args.has("trace") and Time.get_ticks_msec() - tr_t > 4000: # --trace: раз в 4 с, где он и что делает
+		tr_t = Time.get_ticks_msec(); print("след: ночь %s %s x%.1f z%.1f T%.2f идут часы %s busy %s on %s охота %s уголь %s жар %.2f бат %.1f стук %s | %s" % [g.G.get("night"), g.room, g.X, g.Z, g.T, g.clock_on, g.busy, g.on, g.hunting, g.G.get("coal"), g.G.get("heat", 0.0), g.G.get("batt", 0.0), g.knock_d.keys(), str(hits).right(160)], " | кнопки: ", g.ui.desk.find_children("*", "Button", true, false).map(func(b): return b.text + (" (нельзя)" if b.disabled else "")), " стол ", g.ui.desk_p.visible, " ", g.ui.shut, " речь ", not g.line.is_empty(), " деньги ", g.G.get("money"), " лавка ", hits.get("лавка"))
 	if D.lang == "en" and Engine.get_process_frames() % 7 == 0: cyr(g.ui)
 	var ui: UI = g.ui; quiet += 1; if quiet > 900: fin("ЗАСТРЯЛ: комната %s busy %s on %s линия %s панель %s модал %s" % [g.room, g.busy, g.on, not g.line.is_empty(), ui.desk_p.visible, ui.modal.visible]); return
 	if ui.modal.visible:
@@ -23,7 +25,7 @@ func _process(_d: float) -> void:
 	if ui.desk_p.visible and ui.shut < 0.5: _desk(); return
 	if not g.G.is_empty(): rooms[g.room] = 1
 	if g.can(): _walk()
-var g_r := false
+var g_r := false; var tr_t := 0
 func _title() -> String:
 	for l in g.ui.modal_c.find_children("*", "Label", true, false): return l.text
 	return ""
@@ -36,6 +38,7 @@ func _desk() -> void:
 		return null
 	if by.call(D.t("Чай с сахаром")): # лавка
 		hit("лавка")
+		if g.G.stock.values().all(func(q): return int(q) <= 0) if g.G.get("stock") is Dictionary else L.filter(func(b): return D.t("распродано") in b.text).size() >= 4: press(by.call(D.t("Отойти"))); return
 		var by_ok := func(t: String) -> bool: return by.call(t) != null
 		var w: String = "Поговорить" if by_ok.call(D.t("Поговорить")) else "Снять выговор — 25" if by_ok.call(D.t("Снять выговор — 25")) and g.G.money >= 25 else "Телеграмма — 20" if by_ok.call(D.t("Телеграмма — 20")) and g.G.money >= 20 else ["Уголь", "Батарейка", "Навесной замок", "Чай с сахаром"].pick_random() if g.G.money > 20 and g.G.coal < 4 or randf() < 0.1 else "Отойти"
 		press(by.call(D.t(w))); return
