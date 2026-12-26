@@ -18,6 +18,9 @@ func shots() -> void:
 	var W: PackedStringArray = str(D.args.get("only", "")).split(","); var on := func(k: String) -> bool: return W[0] == "" or k in W
 	var L: Script = load("res://scripts/folk.gd")
 	await fr(3)
+	if on.call("splash"):
+		game.splash()
+		for i in 16: await snap("s%02d" % i, 11)
 	if on.call("menu"): game.title(); await snap("menu", 90); game.menu.open("set"); await snap("set"); game.menu.punch.tool_p = game.menu.punch.spots[7][0]; game.menu.punch.tool_on = 9.0; await snap("punch", 2); game.menu.open("ends"); await snap("ends")
 	game.G = game.FRESH.duplicate(true); game.run += 1; game.menu.close(); game.G.used = {}; game.G.stat = {"left": [], "killed": [], "clean": true}; game.G.heat = 1.5; game.G.cab = []; for i in 4: game.G.cab.append({"p": [], "lock": false})
 	game.G.box = {}

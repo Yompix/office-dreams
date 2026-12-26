@@ -37,6 +37,7 @@ func fit() -> void:
 		else:
 			title_f.setup(tt, 10, minf(50, (s.size.x - 46) / 10), 84); title_f.position = s.position + Vector2((s.size.x - title_f.size.x) / 2, s.size.y * 0.07); list_f.setup(R, 16, minf(30, (s.size.x - 50) / 16), 54); list_f.position = Vector2(s.position.x + (s.size.x - list_f.size.x) / 2, s.end.y - list_f.size.y - 70)
 		foot.text = "Лучше играть в наушниках. В игре есть скримеры." if mode == "main" else "Игра сохраняется в начале каждой ночи."; foot.size = Vector2(s.size.x - 30, 30); foot.position = Vector2(s.position.x + 15, s.end.y - 44)
+		if not foot.has_meta("bg"): var fb := StyleBoxFlat.new(); fb.bg_color = Color(0.03, 0.04, 0.05, 0.72); fb.set_content_margin_all(4); foot.add_theme_stylebox_override("normal", fb); foot.set_meta("bg", 1)
 	elif mode == "set": punch.fit(s)
 	elif mode == "ends": shelf.position = s.position; shelf.size = s.size
 func _process(dt: float) -> void:

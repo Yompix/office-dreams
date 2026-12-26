@@ -13,15 +13,18 @@ func run(tool: Node) -> void:
 	else: await two()
 	get_tree().quit()
 func one() -> void:
-	g.title(); await w(4.5); g.G = g.FRESH.duplicate(true); g.G.night = 1; g.run += 1; g.menu.close(); g.go(false); await w(1.2); await skip()
+	g.splash(); while g.splash_on: await w(0.1)
+	await w(4.5); g.G = g.FRESH.duplicate(true); g.G.night = 1; g.run += 1; g.menu.close(); g.go(false); await w(1.2); await skip()
 	while not g.ui.modal.visible: await w(0.1)
 	await w(1.6); mod(); await w(1.0)
-	for i in 2:
+	for i in 1:
 		var s: Array = g.spots_c.filter(func(q): return str(q.id).begins_with("p") and q.mark); if s.is_empty(): break
 		g.go_spot(s[0]); while g.sv.is_empty() or g.sv.over: await w(0.1)
 		while not g.ui.desk_p.visible: await w(0.1)
 		await w(1.4); b("Стекло"); await w(4.8); b("Фонарь"); await w(4.4); b("ДО СТАНЦИИ"); await w(2.0); b("Впустить" if not g.sv.p.rider or g.sv.p.kind else "Отказать"); await w(2.6)
-		for x in g.ui.desk.find_children("*", "Button", true, false): if x.text.begins_with("Купе") and "пусто" in x.text: x.pressed.emit(); break
+		var q := 0.0
+		while q < 6.0 and not g.ui.desk.find_children("*", "Button", true, false).any(func(x): return x.text.begins_with("Купе")): await w(0.2); q += 0.2
+		await w(0.8); b("Купе %d" % (i + 1))
 		await w(1.6)
 func two() -> void:
 	g.menu.close(); g.G = g.FRESH.duplicate(true); g.G.night = 1; g.run += 1; g.G.used = {}; g.G.stat = {"left": [], "killed": [], "clean": true}; g.G.heat = 2.0; g.G.batt = 6; g.G.cab = []; for i in 4: g.G.cab.append({"p": [], "lock": false})
@@ -31,7 +34,10 @@ func two() -> void:
 	for i in 60:
 		var h: Array = g.act.filter(func(a): return a.get("hunt", false) and not a.flee); if h.is_empty(): break
 		g.yaw = lerp_angle(g.yaw, atan2(h[0].x - g.X, h[0].z - g.Z), 0.25); if i % 10 == 0: print("охота ", h[0].x, " ", h[0].z, " я ", g.X, " ", g.sees(h[0]))
-		if i > 24 and g.sees(h[0]): g.flash(); break
+		if i > 24 and g.sees(h[0]):
+			g.flash(); print("вспышка ", h[0].x, " ", h[0].z, " я ", g.X, " ", g.Z, " взгляд ", g.yaw)
+			for k in 6: await w(0.25); print("  после ", h[0].x, " ", h[0].z, " ", h[0].act, " путь ", h[0].way.size()); if D.args.has("out"): get_tree().root.get_texture().get_image().save_png("%s/k%d.png" % [D.args.out, k])
+			break
 		await w(0.1)
 	await w(4.0)
 func skip2() -> void: await skip()

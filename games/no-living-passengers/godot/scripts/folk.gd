@@ -45,7 +45,7 @@ static func story(key: String, N: int) -> Dictionary:
 static func random(kind: String, G: Dictionary) -> Dictionary:
 	var g := "m" if randf() < 0.5 else "f"; var N: int = G.night; var rider := kind == "R"; var names: Dictionary = D.S.names; var sn := ""; var nm := ""
 	for i in 60:
-		sn = pick(names.s); nm = "%s %s%s" % [pick(names[g]), sn, "а" if g == "f" else ""]
+		sn = pick(names.s); nm = "%s %s" % [pick(names[g]), sn]
 		if not G.used.has(nm): break
 	G.used[nm] = 1; var look := face(g, G); var ag := int(D.PEOPLE.get(look, 0)); var age := randi_range(55, 74) if ag > 1 else randi_range(36, 51) if ag == 1 else randi_range(19, 32); var Y := int(D.S.year); uid += 1
 	var p := {"id": uid, "sd": uid, "g": g, "look": look, "name": nm, "rider": rider, "kind": false, "to": pick(D.S.route.slice(mini(N, 3))), "born": "%02d" % ((Y + 100 - age) % 100), "age": age, "from": pick(D.S.towns), "until": str(Y + 1 + randi() % 6), "signs": {}, "q": {}, "check": {}, "bag": mix(GOOD).slice(0, 3), "flaw": ""}
@@ -60,7 +60,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		if N > 1: L.append("until")
 		if N > 2: L.append_array(["photo", "photo"])
 		var f: String = pick(L); p.flaw = f
-		if f == "name": var o := names.s.filter(func(x): return x != sn) as Array; p.docs.ticket.name = "%s %s%s" % [pick(names[g]), pick(o), "а" if g == "f" else ""]
+		if f == "name": var o := names.s.filter(func(x): return x != sn) as Array; p.docs.ticket.name = "%s %s" % [pick(names[g]), pick(o)]
 		if f == "date": p.docs.ticket.date = "%02d.01.%d" % [9 + N, Y]
 		if f == "to": p.to = pick(D.S.badStations); p.docs.ticket.to = p.to
 		if f == "until": p.docs["pass"].until = str(Y - 1 - randi() % 2)

@@ -46,10 +46,10 @@ static func patch(st: SurfaceTool, r: Rect2, o: Vector2, u: float, nx: int, ny: 
 static func made(k: String) -> ArrayMesh:
 	if GRID.has(k): return GRID[k]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if k == "head": patch(st, Rect2(0, 0, 240, 290), Vector2(120, 145), K, 47, 57, Rect2(0, 0, 1, 1), 0, 110.0 * K)
+	if k == "head": patch(st, Rect2(0, 0, 240, 290), Vector2(120, 145), K, 33, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K)
 	else:
 		var P: Dictionary = D.PARTS; var S := Vector2(P.size[0], P.size[1])
-		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Rect2(0, 0, c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 22 if body else 9, 40 if body else 14, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2])
+		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Rect2(0, 0, c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 7, 30 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2])
 	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[k] = m; return m
 
 func shell(id: String, part: String, mk: String, par: Node3D) -> MeshInstance3D:
@@ -92,6 +92,8 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	var i: int = HEAD[h]
 	if i != hf: hf = i; hm.set_shader_parameter("rect", Vector4(i % 4 * 0.25, (i >> 2) * 0.25, 0.25, 0.25))
 	var near := Vector2(cam.x - a.x, cam.z - a.z).length() < 3.0
+	var sh := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Vector2(cam.x - a.x, cam.z - a.z).length() < 1.3 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON # кто стоит вплотную, не заслоняет фонарь
+	if body.cast_shadow != sh: body.cast_shadow = sh; head.cast_shadow = sh
 	for m: ShaderMaterial in [bm, hm]: m.set_shader_parameter("amb", amb + a.get("lit", 0.0)); m.set_shader_parameter("fog", fog); m.set_shader_parameter("gain", gain); m.set_shader_parameter("jit", jit * (0.0 if not near else 0.0035 if m == hm else 0.0012))
 	shadow.visible = not sit; shadow.position = Vector3(a.x, 0.012, a.z)
 	steps.visible = a.get("tracks", false); steps.position = Vector3(a.x + 1.2, 0.014, a.z + 0.05)

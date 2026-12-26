@@ -5,6 +5,7 @@ var cam: Camera3D
 var root: Node3D
 var beam: SpotLight3D
 var held: TextureRect
+var train: MeshInstance3D # заставка: поезд за табличкой
 var mine: TextureRect # рука проводника: берёт и отдаёт бумаги, чай
 var room := ""
 var R: Dictionary
@@ -60,6 +61,8 @@ func _mesh(v: PackedFloat32Array, t: String) -> void:
 		for i in 3: var q: int = o[i] * 8; P[tri + i] = p[i]; N[tri + i] = Vector3.UP if fl else nn; U[tri + i] = Vector2(v[q + 3], v[q + 4]); C[tri + i] = Color(1.0 if fl else 0.0, 0, 0)
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; var sm := Fig.mat(tex(t)); mi.material_override = sm; mats.append(sm); root.add_child(mi)
+	if room == "splash" and t == "side7":
+		train = mi; for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; mi.add_child(o)
 
 func _windows() -> void:
 	var m := ArrayMesh.new(); var P := PackedVector3Array()
@@ -87,10 +90,11 @@ func sync(st: Dictionary, dt: float) -> void:
 		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
 		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
 	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
+	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
 	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain)
 	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0))
-	near_l.light_energy = 0.85 if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
-	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 5.0) * (1.0 if randf() > 0.015 else 0.4)
+	near_l.light_energy = 0.85 * float(st.get("near", 1.0)) if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
+	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 9.0) * (1.0 if randf() > 0.015 else 0.4)
 	beam.rotation.x = 0.02 + sin(time * 1.3) * 0.008; beam.rotation.y = 0.03 + sin(time * 0.9) * 0.01
 	for i in doors.size(): var k: float = st.get("doors", {}).get(i, 0.0); doors[i].n.position.x = doors[i].x + k * 0.8; doors[i].box.visible = bool(st.get("locked", [0, 0, 0, 0])[i])
 	var seen := {}; var cp := cam.global_position
@@ -114,7 +118,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	var h: String = st.get("hold", ""); held.visible = h != ""
 	if h != "":
 		var lm := h != "tea"; held.texture = tex("hlamp" if lm else "htea"); var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex["hlamp" if lm else "htea"]; var b := sin(float(st.get("step", 0.0)) * 3.2) * 0.012 * s.y; var land := s.x > s.y
-		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (0.5 if land else 0.3 if lm else 0.36) + b, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.5 if land else 1.62) if lm else 1.2) + absf(b)); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
+		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (0.5 if land else 0.45 if lm else 0.36) + b, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b)); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
 
 ## fov — по короткой стороне экрана; ox, oy — куда на экране (−1..1) поставить точку на расстоянии d
 func aim(c: Dictionary) -> void:
