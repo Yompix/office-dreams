@@ -11,6 +11,7 @@ func _ready() -> void:
 		"demo": load("res://dev/demo.gd").new().run(self)
 		"pc": load("res://dev/pc.gd").new().run(self)
 		"trailer": load("res://dev/trailer.gd").new().run(self)
+		"anim": var an: Node = load("res://dev/anim.gd").new(); add_child(an); an.run(self)
 		"check": load("res://dev/check.gd").new().run(self)
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)

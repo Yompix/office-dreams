@@ -1,6 +1,7 @@
 class_name Fig extends Node3D
 ## Рисованный человек с объёмом: рисунок натянут на рельеф (перед + спина), корпус поворачивается с запаздыванием, голова ведёт. Кадры: тело (4 кадра) и голова (16 кадров — речь, моргание, «чужое лицо»).
 const K := 0.00187
+const KS := Vector2(688, 416) # размер листа со спиной (art/bake.js back)
 const HEAD := {"m0": 0, "blink": 1, "a": 2, "e": 3, "i": 4, "o": 5, "u": 6, "f": 7, "s": 8, "l": 9, "k": 10, "slip": 11, "w5": 12, "w8": 13, "w10": 14, "wide": 15}
 static var MAT: Shader = preload("res://shaders/mat.gdshader")
 static var BODY: Shader = preload("res://shaders/body.gdshader")
@@ -21,9 +22,12 @@ var go := 0.0 # 0 — стоит, 1 — идёт
 var pt := -1.0
 var ln := 0.0
 var yaw := 0.0
+var ca := 0.0 # где глаза проводника: угол от корпуса
 var born := false
 static var GRID := {}
 var shadow: MeshInstance3D
+var tn := 0.0 # переступает на месте, пока поворачивается
+var sp := 0.0
 var trail := -1 # номер последнего шага: след остаётся в снегу, рисует его World
 var puff: MultiMeshInstance3D
 var look := ""
@@ -35,26 +39,33 @@ static func quad(w: float, h: float) -> QuadMesh:
 static func mat(t: Texture2D, r := Vector4(0, 0, 1, 1)) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = MAT; m.set_shader_parameter("tex", t); m.set_shader_parameter("rect", r); return m
 
-## сетка части: прямоугольник рисунка, перед и спина; точки — от сустава
-static func patch(st: SurfaceTool, r: Rect2, o: Vector2, u: float, nx: int, ny: int, uv: Rect2, bone: int, deep: float) -> void:
+## сетка части: перед и спина сходятся по контуру рисунка (data/sil.json) — получается замкнутая трубка; точки — от сустава
+static func patch(st: SurfaceTool, r: Vector2, o: Vector2, u: float, nx: int, ny: int, uv: Rect2, bone: int, deep: float, S: Array) -> void:
 	for b in 2:
 		var base: int = st.get_meta("n", 0)
-		for y in ny + 1: for x in nx + 1: var q := Vector2(float(x) / nx, float(y) / ny); st.set_uv(uv.position + uv.size * q); st.set_uv2(Vector2(bone + b * 100, deep)); st.set_normal(Vector3(0, 0, 1)); st.add_vertex(Vector3((r.size.x * q.x - o.x) * u, (o.y - r.size.y * q.y) * u, 0))
+		for y in ny + 1:
+			var py := lerpf(S[0], S[1], float(y) / ny); var xl: float = S[2 + y * 2]; var xr: float = S[3 + y * 2]
+			for x in nx + 1:
+				var c := -cos(PI * x / nx); var px := lerpf(xl, xr, c * 0.5 + 0.5); var q := Vector2(px / r.x, py / r.y); var e := x == 0 or x == nx or y == 0
+				st.set_uv(uv.position + uv.size * q); st.set_uv2(Vector2(bone + b * 100, deep)); st.set_custom(0, Color(-c * c * c * minf(8.0, (xr - xl) * 0.2) / r.x * uv.size.x, 0.0 if e else sin(PI * x / nx), 0, 0)); st.set_normal(Vector3(0, 0, 1)); st.add_vertex(Vector3((px - o.x) * u, (o.y - py) * u, 0))
 		for y in ny: for x in nx: var i := base + y * (nx + 1) + x; for k: int in [i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1]: st.add_index(k)
 		st.set_meta("n", base + (nx + 1) * (ny + 1))
 
-static func made(k: String) -> ArrayMesh:
-	if GRID.has(k): return GRID[k]
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if k == "head": patch(st, Rect2(0, 0, 240, 290), Vector2(120, 145), K, 33, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K)
+static func made(id: String, k: String) -> ArrayMesh:
+	if GRID.has(id + k): return GRID[id + k]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RG_FLOAT); var Z: Dictionary = D.SIL[id]
+	if k == "head": patch(st, Vector2(240, 290), Vector2(120, 145), K, 24, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K, Z.head)
 	else:
 		var P: Dictionary = D.PARTS; var S := Vector2(P.size[0], P.size[1])
-		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Rect2(0, 0, c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 7, 30 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2])
-	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[k] = m; return m
+		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Vector2(c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 8, 30 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2], Z[BONES[i]])
+	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[id + k] = m; return m
 
 func shell(id: String, part: String, mk: String, par: Node3D) -> MeshInstance3D:
-	var m := ShaderMaterial.new(); m.shader = BODY; m.set_shader_parameter("tex", load("res://people/%s_%s.png" % [id, part])); m.set_shader_parameter("rel", load("res://people/%s_%sn.png" % [id, part])); m.set_shader_parameter("rig", mk == "body")
-	var q := MeshInstance3D.new(); q.mesh = made(mk); q.material_override = m; par.add_child(q); return q
+	var m := ShaderMaterial.new(); m.shader = BODY; m.set_shader_parameter("tex", load("res://people/%s_%s.png" % [id, part])); m.set_shader_parameter("rel", load("res://people/%s_%sn.png" % [id, part])); m.set_shader_parameter("rig", mk == "body"); m.set_shader_parameter("ktex", load("res://people/%s_k.png" % id)); m.set_shader_parameter("krel", load("res://people/%s_kn.png" % id))
+	if mk == "head": m.set_shader_parameter("kr0", Vector4(0, 0, 240 / KS.x, 290 / KS.y))
+	else:
+		for i in 2: var at: Array = D.PARTS.at[BONES[i]]; m.set_shader_parameter("kr%d" % i, Vector4(([242.0, 464.0][i] - at[0]) / KS.x, -at[1] / KS.y, D.PARTS.size[0] / KS.x, D.PARTS.size[1] / KS.y))
+	var q := MeshInstance3D.new(); q.mesh = made(id, mk); q.material_override = m; par.add_child(q); return q
 
 func setup(id: String, k: float) -> void:
 	look = id; scale = Vector3(k, k, k); W = D.PARTS.w.get(id, 86.0); fem = bool(D.PARTS.fem.get(id, 0)); own = D.PARTS.pose.get(id, "stand"); B.resize(BONES.size() * 3)
@@ -76,26 +87,32 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	# корпус стоит как стоял, пока на него не зайдут сбоку; голова следит за тобой
 	var to := atan2(cam.x - a.x, cam.z - a.z); var still: bool = a.get("still", false)
 	if not born: born = true; yaw = to + (0.0 if sit else (0.3 if int(sd) % 2 else -0.3))
-	var off := wrapf(yaw - to, -PI, PI); off = clampf(off, -0.5, 0.5); if lift != 0: off *= 0.9
+	var walk: bool = a.get("moving", false) or lift != 0 or a.get("turn", false); var off := wrapf(yaw - to, -PI, PI); var want := to + clampf(off, -0.5, 0.5); var sk: float = a.get("sitk", 1.0) if sit else 0.0
+	if not a.has("v") and mv.length() > 0.0005 and mv.length() < 0.5: a.face = atan2(mv.x, mv.y) # двигают без step()
+	if a.get("fix", false): want = a.get("face", yaw) # отвернулся и стоит
+	if walk: want = a.get("face", yaw) # идёт — корпус по ходу
 	if sit: # на лавке купе сидят лицом к соседу, а к тебе — вполоборота
-		var u := fposmod(a.x - 5.0, 2.0); if absf(u - 0.44) < 0.05 or absf(u - 1.56) < 0.05: off = clampf(wrapf((PI / 2 if u < 1.0 else -PI / 2) - to, -PI, PI), -0.62, 0.62)
-	yaw = to + off; rotation.y = yaw + (0.0 if still else sin(t * 0.33 + sd * 1.7) * 0.05)
-	neck.rotation.y = lerp_angle(neck.rotation.y, -off * 0.72 + (0.0 if still else sin(t * 0.41 + sd * 3.1) * 0.07), 0.12); neck.rotation.x = 0.0 if still else sin(t * 0.9 + sd) * 0.018
-	pose(a, t, dt, mv, sit, still, sd)
+		var u := fposmod(a.x - 5.0, 2.0); if a.has("cab") or absf(u - 0.44) < 0.05 or absf(u - 1.56) < 0.05: var o := PI / 2 if u < 1.0 else -PI / 2; want = o if sk < 0.98 else to + clampf(wrapf(o - to, -PI, PI), -0.9, 0.9)
+	var dy := wrapf(want - yaw, -PI, PI); if dt < 1.0: dy = clampf(dy * minf(1.0, dt * 14.0), -dt * 7.0, dt * 7.0)
+	yaw += dy; off = wrapf(yaw - to, -PI, PI); sp += absf(dy); tn = move_toward(tn, 1.0 if absf(dy) > dt * 0.7 and dt < 1.0 and not sit and go < 0.5 else 0.0, dt * 5.0); if not walk and not sit and not a.get("fix", false): a.face = yaw
+	var lk := clampf(-off * (0.72 if not walk else 0.35), -1.0, 1.0) if absf(off) < 1.9 else 0.0 # спиной к тебе — смотрит, куда идёт
+	rotation.y = yaw + (0.0 if still else sin(t * 0.33 + sd * 1.7) * 0.05)
+	neck.rotation.y = lerp_angle(neck.rotation.y, lk + (0.0 if still else sin(t * 0.41 + sd * 3.1) * 0.07), 0.12); neck.rotation.x = 0.0 if still else sin(t * 0.9 + sd) * 0.018
+	ca = clampf(wrapf(to - rotation.y, -PI, PI), -1.1, 1.1); pose(a, t, dt, mv, sit, still, sd)
 	neck.rotation.z = 0.0 if still else -sin(t * 0.7 + sd * 2) * 0.012
-	var p: Dictionary = a.get("p", {}); var odd: float = a.get("odd", 0.0); var h := "m0"; var tick := int(t * 4.0)
+	var p: Dictionary = a.get("p", {}); var odd: float = a.get("odd", 0.0); var h := "m0"
 	if odd > 0.0: h = "w10" if odd > 0.9 else "w8" if odd > 0.6 else "w5"
 	elif p.get("slip", false): h = "slip"
 	elif p.get("vis", "") != "": h = p.vis
 	elif a.get("wide", false): h = "wide"
-	elif a.get("shut", false) or not a.get("still", false) and (tick + int(sd) * 7) % (17 + int(sd) % 9) == 0: h = "blink"
+	elif a.get("shut", false) or not a.get("still", false) and absi(hash(Vector2i(int(t * 7.0), int(sd)))) % 30 == 0: h = "blink"
 	var i: int = HEAD[h]
 	if i != hf: hf = i; hm.set_shader_parameter("rect", Vector4(i % 4 * 0.25, (i >> 2) * 0.25, 0.25, 0.25))
 	var near := Vector2(cam.x - a.x, cam.z - a.z).length() < 3.0
 	var sh := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Vector2(cam.x - a.x, cam.z - a.z).length() < 1.3 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON # кто стоит вплотную, не заслоняет фонарь
 	if body.cast_shadow != sh: body.cast_shadow = sh; head.cast_shadow = sh
 	for m: ShaderMaterial in [bm, hm]: m.set_shader_parameter("amb", amb + a.get("lit", 0.0)); m.set_shader_parameter("fog", fog); m.set_shader_parameter("gain", gain); m.set_shader_parameter("jit", jit * (0.0 if not near else 0.0035 if m == hm else 0.0012))
-	shadow.visible = not sit; shadow.position = Vector3(a.x, 0.012, a.z)
+	shadow.visible = not sit and float(a.get("y", 0.0)) < 0.1; shadow.position = Vector3(a.x, 0.012, a.z)
 	for m: MeshInstance3D in [shadow]: m.material_override.set_shader_parameter("amb", amb); m.material_override.set_shader_parameter("fog", fog); m.material_override.set_shader_parameter("gain", gain)
 	puff.visible = a.get("puff", false); (puff.material_override as ShaderMaterial).set_shader_parameter("ph", sd * 0.77)
 
@@ -111,36 +128,35 @@ static func mid(a: Vector3, b: Vector3, l1: float, l2: float, pole: Vector3) -> 
 	return [a + n * x + p * h, a + n * d]
 
 func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: bool, sd: float) -> void:
-	var L: Dictionary = D.PARTS.len; var top := 652.0 if sit else 866.0; var walk: bool = a.get("moving", false) or a.get("lift", 0) != 0
-	go = move_toward(go, 1.0 if walk else 0.0, dt * 5.0); var ph: float = a.get("dist", 0.0) / 0.92 * TAU
+	var L: Dictionary = D.PARTS.len; var sk: float = a.get("sitk", 1.0) if sit else 0.0; var se := smoothstep(0.0, 1.0, sk); var top := lerpf(866.0, 652.0, se); var walk: bool = (a.get("moving", false) or a.get("lift", 0) != 0) and a.get("v", 1.0) > 0.12
+	go = move_toward(go, 1.0 if walk else 0.0, dt * 5.0); var sl: float = a.get("sl", 0.92); var ph: float = a.get("dist", 0.0) / 0.92 * TAU
 	# шаг: опорная стопа стоит на земле и уходит назад ровно на столько, сколько прошло тело
 	var ft := []; var drop := 0.0; var dir := Vector3(sin(a.get("face", yaw) - rotation.y), 0, cos(a.get("face", yaw) - rotation.y))
-	if mv.length() > 0.0005 and mv.length() < 0.5: a.face = atan2(mv.x, mv.y); dir = Vector3(sin(a.face - rotation.y), 0, cos(a.face - rotation.y))
 	for s in 2:
-		var q := fposmod(ph / TAU + s * 0.5, 1.0); var z := (0.25 - q) * 0.92 / K if q < 0.5 else (q - 0.75) * 0.92 / K; var up := 0.0 if q < 0.5 else sin((q - 0.5) * TAU) * 52.0
-		ft.append(Vector3(dir.x * z, up, dir.z * z) * go); if q < 0.5: drop = 440.0 - sqrt(440.0 * 440.0 - z * z * go)
+		var q := fposmod(ph / TAU + s * 0.5, 1.0); var z := (0.25 - q) * sl / K if q < 0.5 else (q - 0.75) * sl / K; var up := 0.0 if q < 0.5 else sin((q - 0.5) * TAU) * 52.0
+		ft.append(Vector3(dir.x * z, up, dir.z * z) * go + Vector3(0, maxf(0.0, sin(sp * 5.0 + s * PI)) * 26.0 * tn, 0)); if q < 0.5: drop = 440.0 - sqrt(440.0 * 440.0 - z * z * go)
 	if still: drop = 0.0
 	var br := 0.0 if still else sin(t * 1.5 + sd); var P := func(x: float, y: float, z: float) -> Vector3: return Vector3(x, top - y - drop, z) * K
 	# корпус
-	ln = lerpf(ln, a.get("lean", 0.0) + go * 0.035, 1.0 - exp(-dt * 6.0)); var lean := ln; var by := Vector3(0, cos(lean), sin(lean)); var bz := Vector3(0, -sin(lean), cos(lean)) * (1.0 + br * 0.03); var hip: Vector3 = P.call(0, 420, 0); var tilt := func(v: Vector3) -> Vector3: var r := v - hip; return hip + Vector3(r.x, 0, 0) + by * r.y + bz * r.z
-	var on := 1 if sit else 0; put(on, tilt.call(P.call(0, 0, 0)), Vector3.RIGHT, by, bz); hide_b(1 - on)
+	ln = lerpf(ln, a.get("lean", 0.0) + go * 0.035 * sl / 0.92 + sin(se * PI) * 0.5, 1.0 - exp(-dt * 6.0)); var lean := ln; var by := Vector3(0, cos(lean), sin(lean)); var bz := Vector3(0, -sin(lean), cos(lean)) * (1.0 + br * 0.03); var hip: Vector3 = P.call(0, 420, 0); var tw := cos(ph) * 0.09 * go; var bx := Vector3(cos(tw), 0, -sin(tw)); bz = bz.rotated(Vector3.UP, tw); var tilt := func(v: Vector3) -> Vector3: var r := v - hip; return hip + bx * r.x + by * r.y + bz * r.z
+	var on := 1 if se > 0.18 else 0; put(on, tilt.call(P.call(0, 0, 0)), bx, by, bz); hide_b(1 - on)
 	neck.position = tilt.call(P.call(0, 70 - br * 1.6, 0))
 	# руки
-	var talk: bool = str(a.get("p", {}).get("vis", "")) not in ["", "m0"]; var st: String = a.get("act", ""); var base: String = "sit" if sit else own; var hand := ["hr", "hr"]; var k := 7.0
+	var talk: bool = str(a.get("p", {}).get("vis", "")) not in ["", "m0"]; var st: String = a.get("act", ""); var base: String = "sit" if se > 0.45 else "stand" if go > 0.3 and own in ["clasp", "cross"] else own; var hand := ["hr", "hr"]; var k := 7.0
 	var w := W; var T := [Vector3(-w - 8, 402, 16), Vector3(w + 8, 402, 16)]
 	match base:
 		"sit": T = [Vector3(-w * 0.42, 356, 128), Vector3(w * 0.42, 356, 128)]
 		"clasp": T = [Vector3(-20, 318, 84), Vector3(16, 326, 76)]
 		"cross": T = [Vector3(w * 0.2, 232, 88), Vector3(-w * 0.24, 214, 74)]
-	if go > 0.3 and base != "clasp" and base != "cross": for s in 2: T[s].z -= ft[s].z * (0.25 if base == "bag" and s == 1 else 0.55); T[s].y -= absf(ft[s].z) * 0.08
+	if go > 0.3 and base != "clasp" and base != "cross": for s in 2: T[s].z -= ft[s].z * (0.25 if base == "bag" and s == 1 else 0.8); T[s].y -= absf(ft[s].z) * 0.12
 	elif not still and not sit and base in ["stand", "bag"]: T[0] += Vector3(sin(t * 0.8 + sd) * 3, 0, sin(t * 0.6 + sd) * 7)
 	if talk and st == "": # говорит — помогает рукой
 		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; if sin(t * 0.55 + sd * 1.3) > -0.25: T[0] = Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30); hand[0] = "he"
 	match st:
 		"reach": T[0] = Vector3(6 + sin(t * 9.0) * 7, 170 + sin(t * 7.0) * 8, 46); k = 9.0; if wr[0].distance_to(T[0]) < 60.0: hand[0] = "" # кисть за пазухой
 		"stow": T[0] = Vector3(6, 172, 46); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 62.0 else ""
-		"give": T[0] = Vector3(-14, 214, 292); hand[0] = a.get("doc", "hg"); k = 8.0
-		"ask": T[0] = Vector3(-18, 236, 284); hand[0] = "he"; k = 8.0
+		"give": T[0] = Vector3(-82, 156, 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
+		"ask": T[0] = Vector3(-82, 176, 280).rotated(Vector3.UP, ca); hand[0] = "he"; k = 8.0
 		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["he", "he"]
 		"sip": T[0] = Vector3(-16, 92 if fmod(t + sd, 7.0) < 2.2 else 262, 108); hand[0] = "hc"; k = 3.5
 		"show": T = [Vector3(-46, 172, 190), Vector3(46, 172, 190)]; hand = ["he", "he"]
@@ -155,23 +171,22 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		for q: String in hi: if q != kind: hide_b(hi[q])
 		if kind == "hr": bone(12 + s, J[1], J[1] + (J[1] - J[0]), ref, m)
 		elif kind != "": # ладонь стоит, чуть откинута; пальцы вверх
-			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "he" and st in ["ask", "none", ""]: y = Vector3(m * 0.25, 0.5, 0.8).normalized()
+			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "he" and st in ["ask", "none", ""]: y = Vector3(m * 0.25, -0.2, 0.95).normalized() # ладонью вверх, к тебе
 			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized(); if y.z > 0.5: z = (Vector3(0, 1, 0) - y * y.y).normalized()
 			if kind != "he": put(hi[kind], J[1], y.cross(z), y, z)
 			else: put(hi[kind], J[1], y.cross(z) * m, y, z)
-	if base == "bag" and not sit: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); put(17, c, Vector3.RIGHT, Vector3.UP, Vector3.BACK)
+	if base == "bag" and not sit and st not in ["claw", "show", "none"]: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); var ba := lerpf(0.4, 1.35, go); put(17, c, Vector3(cos(ba), 0, sin(ba)), Vector3.UP, Vector3(-sin(ba), 0, cos(ba))) # в ходьбе портфель вдоль ноги
 	else: hide_b(17)
-	# ноги; полы пальто идут за коленом
+	# ноги; полы пальто идут за коленом. Садится: стопы стоят, таз уходит назад на лавку
 	var kilt := 0.0
 	for s in 2:
-		var m := -1.0 if s == 0 else 1.0; var H: Vector3 = P.call(m * 33, 418, -4); var F := Vector3(m * 37, 14 if sit else 0, 0) * K
-		if sit: F = Vector3(m * 46, 6, 214) * K; H = P.call(m * 38, 402, 6)
-		else: F = (Vector3(m * 37, 0, 0) + ft[s]) * K
-		var J := mid(H, F, L.th * K, L.sh * K, Vector3(m * 0.12, 0.6 if sit else 0.0, 1.0)); var i := 6 + s * 2; var th := 10 + s if sit and fem else i
+		var m := -1.0 if s == 0 else 1.0; var H: Vector3 = P.call(m * 33, 418, -4); var F: Vector3 = (Vector3(m * 37, 0, 0) + ft[s]) * K
+		if sit: F = Vector3(m * lerpf(37, 46, se), 6 * se, 214 * se) * K; H = tilt.call(P.call(m * lerpf(33, 38, se), lerpf(418, 402, se), lerpf(-4, 6, se)))
+		var J := mid(H, F, L.th * K, L.sh * K, Vector3(m * 0.12, 0.6 * se, 1.0)); var i := 6 + s * 2; var th := 10 + s if se > 0.18 and fem else i
 		for q: int in [i, 10 + s]: if q != th: hide_b(q)
 		bone(th, H, J[0], Vector3(0, 0.5, 0.86)); bone(i + 1, J[0], J[1], Vector3(m * 0.12, 0.25, 1.0))
 		kilt = maxf(kilt, J[0].z - H.z)
-	bm.set_shader_parameter("bones", B); bm.set_shader_parameter("kilt", 0.0 if sit else kilt)
+	bm.set_shader_parameter("bones", B); bm.set_shader_parameter("kilt", 0.0 if se > 0.18 else kilt)
 
 ## где сейчас бумаги в протянутой руке (мир)
 func palm() -> Vector3: return to_global(Vector3(B[14 * 3].w + B[16 * 3].w + B[18 * 3].w + B[19 * 3].w + B[20 * 3].w, B[14 * 3 + 1].w + B[16 * 3 + 1].w + B[18 * 3 + 1].w + B[19 * 3 + 1].w + B[20 * 3 + 1].w, B[14 * 3 + 2].w + B[16 * 3 + 2].w + B[18 * 3 + 2].w + B[19 * 3 + 2].w + B[20 * 3 + 2].w) + Vector3(0, 26 * K, 0))

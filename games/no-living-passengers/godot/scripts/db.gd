@@ -11,6 +11,7 @@ static func lg(k: String, s: String, cost := 0.0) -> void:
 var W: Dictionary
 var PEOPLE: Dictionary
 var PARTS: Dictionary
+var SIL: Dictionary # контуры частей тела
 var cfg := {"snd": 4, "mus": 4, "voi": 4, "ori": 0, "look": 3, "slow": 0, "scare": 1, "jit": 1, "vib": 1, "big": 0, "win": 1}
 var args := {}
 var web := OS.has_feature("web")
@@ -21,7 +22,7 @@ func _enter_tree() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	lgon = args.has("log")
-	W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json")
+	W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json"); SIL = rj("res://data/sil.json")
 	var c = load_k("cfg")
 	if c is Dictionary: cfg.merge(c, true)
 	set_lang(str(args.get("lang", cfg.get("lang", "ru" if OS.get_locale_language() in ["ru", "uk", "be", "kk"] or args.has("tool") else "en"))))

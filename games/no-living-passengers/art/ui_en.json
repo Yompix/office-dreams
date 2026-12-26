@@ -342,5 +342,8 @@
 "» дальше": "» next",
 "ВЫГОВОР %d/3": "REPRIMAND %d/3",
 "Свободных мест нет. Человек согрелся в тамбуре и сошёл на полустанке.": "No free seats. They warmed up by the door and got off at a halt.",
-"%s едет дальше. Купе %d.": "%s is on board. Compartment %d."
+"%s едет дальше. Купе %d.": "%s is on board. Compartment %d.",
+  "ВРЕМЯ ВЫШЛО": "TIME'S UP",
+  "Поезд трогается. Кого не проверили, те остаются.": "The train is pulling out. Anyone you didn't check stays behind.",
+  "–%d лютов. Старый билет тоже был верным.": "–%d luts. The old ticket was right too."
 }

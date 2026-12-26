@@ -18,7 +18,7 @@ var snow: MultiMeshInstance3D
 var figs := {}
 var prints: MultiMeshInstance3D # следы на снегу: каждый лежит там, где ступили, и через полминуты его заносит
 var pr := []
-var pr_i := 0
+var pr_i := 0; var pr_m := 0
 var my_step := -1
 const PN := 220
 var props := {}
@@ -29,6 +29,7 @@ var speed := 1.0
 var tan_h := 1.0
 var tan_v := 1.0
 var beam_k := 0.0
+var held_n := ""; var held_k := 0.0; var held_y := 0.0; var held_l := 0.0 # что в руке, поднята ли, поворот камеры и отставание кисти
 
 func _ready() -> void:
 	own_world_3d = true; render_target_update_mode = SubViewport.UPDATE_ALWAYS; msaa_3d = Viewport.MSAA_DISABLED; canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST; handle_input_locally = false; gui_disable_input = true
@@ -40,7 +41,7 @@ func _ready() -> void:
 	snow = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 760
 	for i in 320: mm.set_instance_transform(i, Transform3D.IDENTITY)
 	snow.multimesh = mm; snow.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400)); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/snow.gdshader"); snow.material_override = sm; add_child(snow)
-	prints = MultiMeshInstance3D.new(); var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.mesh = Fig.quad(0.115, 0.29); pm.instance_count = PN; prints.multimesh = pm; prints.material_override = Fig.mat(tex("print")); prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; prints.custom_aabb = AABB(Vector3(-20, -1, -5), Vector3(70, 3, 30)); add_child(prints); _no_prints()
+	prints = MultiMeshInstance3D.new(); var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.mesh = Fig.quad(0.115, 0.29); pm.instance_count = PN; prints.multimesh = pm; prints.material_override = Fig.mat(tex("print")); prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; prints.custom_aabb = AABB(Vector3(-20, -1, -5), Vector3(70, 3, 30)); add_child(prints); no_prints()
 	var cl := CanvasLayer.new(); add_child(cl); held = TextureRect.new(); held.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; held.stretch_mode = TextureRect.STRETCH_SCALE; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/held.gdshader"); held.material = hm; held.visible = false; cl.add_child(held); mine = held.duplicate(); cl.add_child(mine)
 
 func tex(n: String) -> Texture2D: return load("res://tex/%s.png" % n)
@@ -57,7 +58,8 @@ func load_room(id: String) -> void:
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
 	hard = float(R.get("hard", 0.0)); var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
-	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out); _no_prints()
+	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out)
+	if R.out and id != pr_room: pr_room = id; no_prints() # заглянули в вагон и вернулись: следы на месте
 
 func _mesh(v: PackedFloat32Array, t: String) -> void:
 	var n := v.size() / 8; var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); P.resize(n); N.resize(n); U.resize(n); C.resize(n)
@@ -72,20 +74,24 @@ func _mesh(v: PackedFloat32Array, t: String) -> void:
 		train = mi; for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; mi.add_child(o)
 
 # ---------- следы ----------
-func _no_prints() -> void: pr.clear(); pr.resize(PN); pr_i = 0; my_step = -1; for i in PN: prints.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+var pr_room := ""
+const PM := 80 # столько последних следов проводника; остальные места — для чужих
+func no_prints() -> void: pr.clear(); pr.resize(PN); pr_i = 0; pr_m = 0; my_step = -1; for i in PN: prints.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 var hard := 0.0 # до этой глубины под ногами камень или доски: следов нет
 func _print(x: float, z: float, ya: float, key: String, hold := false) -> void:
 	if z < hard: return
-	pr[pr_i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0}; pr_i = (pr_i + 1) % PN
+	var i := PM + pr_i; if key == "me": i = pr_m; pr_m = (pr_m + 1) % PM
+	else: pr_i = (pr_i + 1) % (PN - PM)
+	pr[i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0}
 ## живой оставляет след там, где стопа коснулась снега; кто пришёл раньше тебя, стоит в конце своей цепочки
 func _trail(a: Dictionary, f: Fig) -> void:
 	var n := int(floor(float(a.get("dist", 0.0)) / 0.46 + 0.001)); var kx := cos(f.rotation.y); var kz := -sin(f.rotation.y)
-	if f.trail < 0:
-		f.trail = n; var bend := 0.05 + 0.03 * (int(a.get("sd", 1)) % 4)
+	if a.get("trail", -1) < 0:
+		a.trail = n; var bend := 0.05 + 0.03 * (int(a.get("sd", 1)) % 4)
 		for i in 7: var d := i * 0.44; _print(a.x + d, a.z + (0.085 if i % 2 else -0.085) + bend * d * d * 0.5, -PI / 2 - bend * d, a.key, true)
-	elif n > f.trail and a.get("moving", false):
+	elif n > a.trail and a.get("moving", false):
 		for q in pr: if q != null and q.key == a.key and q.t == INF: q.t = time
-		f.trail = n; var s := -1.0 if n % 2 == 0 else 1.0; var fa: float = a.get("face", f.rotation.y); _print(a.x + sin(fa) * 0.23 + kx * 0.075 * s, a.z + cos(fa) * 0.23 + kz * 0.075 * s, fa, a.key)
+		a.trail = n; var s := -1.0 if n % 2 == 0 else 1.0; var fa: float = a.get("face", f.rotation.y); _print(a.x + sin(fa) * 0.23 + kx * 0.075 * s, a.z + cos(fa) * 0.23 + kz * 0.075 * s, fa, a.key)
 func _prints(st: Dictionary, amb: float, gain: float) -> void:
 	var me: Array = st.get("me", [])
 	if me.size() > 0:
@@ -153,10 +159,11 @@ func sync(st: Dictionary, dt: float) -> void:
 		if q.z > 0: # кончики пальцев приходят точно к чужой руке
 			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
 			mine.size = Vector2(460, 600) * u; mine.position = hit - Vector2(120, 150) * u + off
-	var h: String = st.get("hold", ""); held.visible = h != ""
+	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
+	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":
-		var lm := h != "tea"; held.texture = tex("hlamp" if lm else "htea"); var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex["hlamp" if lm else "htea"]; var b := sin(float(st.get("step", 0.0)) * 3.2) * 0.012 * s.y; var land := s.x > s.y
-		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (0.5 if land else 0.45 if lm else 0.36) + b, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b)); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
+		var lm := h != "tea"; held.texture = tex("hlamp" if lm else "htea"); var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex["hlamp" if lm else "htea"]; var b := sin(float(st.get("step", 0.0)) * 4.36) * 0.012 * s.y; var land := s.x > s.y
+		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (0.45 if land else 0.45 if lm else 0.36) + b + held_l * s.x, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b) + sin(time * 1.5) * 0.004 * s.y + pow(1.0 - held_k, 2.0) * held.size.y * 0.8); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
 
 ## fov — по короткой стороне экрана; ox, oy — куда на экране (–1..1) поставить точку на расстоянии d
 func aim(c: Dictionary) -> void:

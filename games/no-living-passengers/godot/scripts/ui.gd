@@ -107,9 +107,10 @@ func layout() -> void:
 	chips.position = s.position + Vector2(14, 58); chips.size = Vector2(fw - 28, 0)
 	var f := area(); var k := minf(f.size.x * 0.92 / 208.0, (f.size.y - 16) / 190.0); close.size = Vector2(208, 190) * k; close.position = f.get_center() - close.size / 2; close_fr.position = close.position - Vector2(5, 5); close_fr.size = close.size + Vector2(10, 10)
 	var q := maxf(size.x / 240.0, size.y / 290.0) * 1.1 if size.x < size.y else size.y / 290.0 * 1.5; full.size = Vector2(240, 290) * q; full.pivot_offset = full.size * Vector2(0.5, 0.45); full.position = size / 2 - full.pivot_offset
-	slip_p.size = Vector2(minf(fw - 40, 420), 0); slip_p.reset_size(); slip_p.size.x = minf(fw - 40, 420); if slip_tw == null or not slip_tw.is_running(): slip_p.position = Vector2(s.position.x + 20, s.position.y + 118)
+	slip_p.size = Vector2(minf(fw - 40, 420), 0); slip_p.reset_size(); slip_p.size.x = minf(fw - 40, 420); if slip_tw == null or not slip_tw.is_running(): slip_p.position = Vector2(s.position.x + 20, s.position.y + (maxf(118.0, 68.0 + info.size.y) if info.visible else 118.0))
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size
+	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, 560); card_p.size.x = 0 # экран повернули при открытой карточке
 	pad_h = 232.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 208, 276, 84); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 132, s.end.y - 188, 116, 74); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
 	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 226, s.end.y - 72, 212, 58); lamp_r = Rect2(s.end.x - 124, s.end.y - 134, 110, 54)  # под мышь — меньше
@@ -146,7 +147,7 @@ func note(t: String) -> Label:
 ## строка документа: коснись — спросишь
 func line_b(label: String, val: String, cb: Callable) -> Button:
 	var b := Button.new(); b.focus_mode = FOCUS_NONE; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 44; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.text = label + "\n" + val; b.clip_text = true; b.add_theme_font_size_override("font_size", int(16 * big)); b.add_theme_constant_override("line_spacing", -3)
-	var n := sb(Color(0, 0, 0, 0), Color(INK, 0.35), 0, 3); n.border_width_bottom = 2; for q in ["normal", "hover"]: b.add_theme_stylebox_override(q, n)
+	var n := sb(Color(0, 0, 0, 0), Color(INK, 0.35), 0, 3); n.border_width_bottom = 2; b.add_theme_color_override("font_disabled_color", INK); for q in ["normal", "hover", "disabled"]: b.add_theme_stylebox_override(q, n)
 	b.add_theme_stylebox_override("pressed", sb(Color(RED, 0.3), RED, 0, 3)); for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(q, INK)
 	b.resized.connect(func():  # длинное имя не обрезать, а уменьшить
 		var fs := int(16 * big); while fs > 10 and maxf(F2.get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, F2.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) > b.size.x - 7: fs -= 1
@@ -156,11 +157,15 @@ func paper(kind: String, title: String, ns: Array) -> Paper:
 	var p := Paper.new(kind, 9); p.size_flags_horizontal = SIZE_EXPAND_FILL; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); p.add_child(v); var h := _lab(21, Color("#8c2415"), true); h.text = title; v.add_child(h); for n in ns: v.add_child(n)
 	return p
 
+var card_p: PanelContainer
+func slip_off() -> void:
+	if slip_tw: slip_tw.kill()
+	slip_tw = null; slip_p.visible = false
 func card(title: String, body: String, opts: Array, cls := "") -> Variant:
 	for c in modal_c.get_children(): modal_c.remove_child(c); c.queue_free()
 	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "pp", 20)
 	if dark: p.add_theme_stylebox_override("panel", sb(Color("#120d0b"), AMBER, 3, 20))
-	var w := minf(safe.size.x - 36, 560); p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	var w := minf(safe.size.x - 36, 560); card_p = p; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
 	var h := _lab(34, RED if not dark else AMBER, true); h.text = title; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.add_theme_constant_override("line_spacing", -6); v.add_child(h)
 	if body != "":
 		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); v.add_child(r)
@@ -176,7 +181,7 @@ func _leave(p: Control) -> void:
 	var at := p.global_position; modal_c.remove_child(p); p.process_mode = PROCESS_MODE_DISABLED; add_child(p); move_child(p, modal.get_index()); p.global_position = at; for c: Control in p.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
 	p.mouse_filter = MOUSE_FILTER_IGNORE; var t := create_tween().set_parallel(); t.tween_property(p, "position:y", at.y + 160, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(p, "modulate:a", 0.0, 0.22); t.tween_property(p, "rotation", -0.05, 0.24); t.chain().tween_callback(p.queue_free)
 func slip(t: String, x: String) -> void:
-	D.lg("записка", t + " | " + x, 1.0); slip_t.text = t; slip_x.text = x; slip_p.visible = true; if slip_tw: slip_tw.kill()
+	D.lg("записка", t + " | " + x, 1.0); slip_t.text = t; slip_x.text = x; slip_x.visible = x != ""; slip_p.visible = true; if slip_tw: slip_tw.kill()
 	slip_tw = null; layout(); var to := slip_p.position; slip_p.position.x = -slip_p.size.x - 20; slip_p.rotation = -0.02; slip_tw = create_tween(); slip_tw.tween_property(slip_p, "position:x", to.x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); slip_tw.tween_interval(3.6); slip_tw.tween_property(slip_p, "position:x", -slip_p.size.x - 20, 0.2); slip_tw.tween_callback(func(): slip_p.visible = false)
 func chip(t: String, odd: bool) -> void:
 	D.lg("  отметка", t); var l := _lab(17, INK if not odd else CREAM, true); l.text = t; l.add_theme_stylebox_override("normal", sb(CREAM if not odd else RED, INK, 2, 5)); chips.add_child(l)

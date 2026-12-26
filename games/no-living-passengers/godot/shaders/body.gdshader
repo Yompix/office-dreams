@@ -4,6 +4,11 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
 uniform sampler2D tex : filter_nearest_mipmap, repeat_disable;
 uniform sampler2D rel : filter_linear, repeat_disable;
 uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0);
+// спина: затылок и пальто сзади (people/*_k.png), контур тот же. kr: сдвиг и масштаб UV; kr0 — голова или пальто стоя, kr1 — пальто сидя
+uniform sampler2D ktex : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D krel : filter_linear, repeat_disable;
+uniform vec4 kr0 = vec4(0.0);
+uniform vec4 kr1 = vec4(0.0);
 uniform bool rig = false; // тело: у каждой части своя кость (3 строки: оси + сдвиг); голова — без костей
 uniform vec4 bones[63];
 uniform float amb = 0.1;
@@ -11,14 +16,17 @@ uniform float fog = 0.04;
 uniform float gain = 1.0;
 uniform float jit = 0.0;
 uniform float kilt = 0.0; // насколько колено вышло вперёд: полы пальто не протыкаются
-varying flat float back;
+varying flat float back; varying flat vec4 kr; varying float ins;
 varying vec3 ax; varying vec3 ay; varying vec3 az;
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // UV2.x — номер кости (+100 у задней половины), UV2.y — высота «255» в метрах
 void vertex() {
 	back = UV2.x > 99.0 ? 1.0 : 0.0; int b = int(UV2.x + 0.5 - back * 100.0) * 3;
-	float h = textureLod(rel, rect.xy + UV * rect.zw, 0.0).b * UV2.y; vec3 v = VERTEX; v.z += back > 0.5 ? -min(h * 0.8, 0.13) : h;
-	if (rig && b == 0) v.z += kilt * (back > 0.5 ? -0.5 : 0.85) * smoothstep(-0.72, -1.12, VERTEX.y);
+	kr = back < 0.5 || b > 3 ? vec4(0.0) : b == 0 ? kr0 : kr1;
+	float h = (kr.z > 0.0 ? textureLod(krel, kr.xy + UV * kr.zw, 0.0).b : textureLod(rel, rect.xy + UV * rect.zw, 0.0).b) * UV2.y * step(0.01, CUSTOM0.g); ins = CUSTOM0.r; vec3 v = VERTEX;
+	// в профиль человек не тоньше живого: грудь и затылок глубже, пятка короче носка
+	v.z += back > 0.5 ? -h * (!rig ? 1.12 : b < 4 ? 1.25 : (b == 21 || b == 27) ? mix(0.95, 0.5, smoothstep(-0.29, -0.37, VERTEX.y)) : 0.95) : rig && b < 4 ? h * 1.1 : h;
+	if (rig && b == 0) v.z += kilt * mix(0.25, back > 0.5 ? -0.15 : 0.8, smoothstep(0.0, 0.75, CUSTOM0.g)) * smoothstep(-0.72, -1.12, VERTEX.y);
 	ax = vec3(1.0, 0.0, 0.0); ay = vec3(0.0, 1.0, 0.0); az = vec3(0.0, 0.0, 1.0);
 	if (rig) { vec4 x = bones[b], y = bones[b + 1], z = bones[b + 2]; ax = x.xyz; ay = y.xyz; az = z.xyz; v = ax * v.x + ay * v.y + az * v.z + vec3(x.w, y.w, z.w); }
 	VERTEX = v; mat3 mv = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX); ax = mv * ax; ay = mv * ay; az = mv * az;
@@ -26,14 +34,16 @@ void vertex() {
 void fragment() {
 	vec2 uv = UV;
 	if (jit > 0.0) { float q = floor(TIME * 4.0); vec2 c = floor(uv * (rig ? 40.0 : 14.0)) + q * 7.0; uv += (vec2(h2(c), h2(c + 9.0)) - 0.5) * jit; }
+	uv.x += ins * (1.0 - smoothstep(0.3, 0.8, abs(dot(normalize(az), normalize(VERTEX))))); // сбоку цвет берём чуть внутри контура: ни щели, ни чёрной полосы
 	if (!rig) uv = clamp(uv, vec2(0.002), vec2(0.998));
 	vec4 s = texture(tex, rect.xy + uv * rect.zw);
 	if (s.a < 0.5) discard;
-	vec2 n = texture(rel, rect.xy + uv * rect.zw).rg * 2.0 - 1.004; float nz = sqrt(max(0.02, 1.0 - dot(n, n)));
+	vec2 n = texture(rel, rect.xy + uv * rect.zw).rg * 2.0 - 1.004;
+	if (kr.z > 0.0) { vec4 k = texture(ktex, kr.xy + uv * kr.zw); if (k.a > 0.5) { s = k; n = texture(krel, kr.xy + uv * kr.zw).rg * 2.0 - 1.004; } else s.r *= 0.6; } float nz = sqrt(max(0.02, 1.0 - dot(n, n)));
 	vec3 N = normalize(ax * n.x - ay * n.y + az * (back > 0.5 ? -nz : nz));
 	float face = max(0.0, dot(N, normalize(-VERTEX)));
 	float t = s.r * 1.275 * gain * exp(-max(0.0, length(VERTEX) - 2.0) * fog) * 0.5;
-	if (back > 0.5) t *= 0.62;
+	if (back > 0.5) t *= 0.86;
 	t *= 0.25 + 0.75 * smoothstep(0.02, 0.3, face); // край, уходящий от глаз, темнеет — форма круглая
 	NORMAL = N; ALBEDO = vec3(t, 0.0, 0.0);
 	EMISSION = vec3(t * amb * (0.62 + 0.38 * face), s.g, s.b);

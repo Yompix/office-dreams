@@ -12,7 +12,7 @@ var bank: PackedByteArray
 var ix: Dictionary
 var cache := {}
 var duck_k := 1.0; var talk_k := 1.0; var live := false
-var tw: Tween
+var tw: Tween; var hold := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -57,6 +57,7 @@ func music(n: String) -> void:
 
 ## пока звучит записанный голос, музыка чуть тише
 func _process(dt: float) -> void:
+	for p in vo: if p.stream_paused != (hold or get_tree().paused): p.stream_paused = not p.stream_paused # пауза — молчат и голоса
 	var to := 0.55 if live and vo[0].playing else 1.0
 	if absf(talk_k - to) > 0.005: talk_k = move_toward(talk_k, to, dt * 2.0); apply()
 
