@@ -28,6 +28,7 @@ func run(tool: Node) -> void:
 			elif gd.bt(D.t("Купе %d").left(4)).size.x > 0: await tap(gd.bt(D.t("Купе %d").left(4)).get_center())
 			elif "\u0434\u0436\u043e\u0439" in gd.txt or "stick" in gd.txt: await drag(ui.joy_o, ui.joy_o + Vector2(0, -60), 40)
 			elif not gd.hole.is_valid(): await drag(Vector2(ui.size.x * 0.8, ui.size.y * 0.4), Vector2(ui.size.x * 0.45, ui.size.y * 0.4), 20)
+			elif gd.world and gd.turn != 0: print("да   метка за краем, стрелка ", gd.turn, " yaw %.2f x %.2f z %.2f" % [g.yaw, g.X, g.Z], " чел ", g.act.map(func(q): return Vector2(q.x, q.z)).slice(0, 2), " место ", g.near().get("id", "")); var a := Vector2(ui.size.x * 0.8, ui.size.y * 0.4); var b := a - Vector2(ui.size.x * 0.09, 0); var tr: int = gd.turn; await drag(a if tr > 0 else b, b if tr > 0 else a, 12)
 			elif gd.hr.size.x > 0: await tap(gd.hr.get_center() + (Vector2(0, 60) if gd.world else Vector2.ZERO)); await t.fr(10)
 			continue
 		if not g.line.is_empty(): await tap(ui.size * Vector2(0.5, 0.45)); idle = mini(idle, 300); continue

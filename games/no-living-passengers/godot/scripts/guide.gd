@@ -3,7 +3,7 @@ class_name Guide extends Control
 ## Три вида записок: «прочти и коснись», «нажми именно это» (остальное закрыто), «сделай сам» (ничего не закрыто). Часы всё это время стоят.
 var g: Node; var ui: UI
 var txt := ""; var mode := ""; var hole := Callable(); var until := Callable(); var w: Wait; var k := 0.0; var my := -1; var n := 0
-var only := -1; var hold := false; var dead := false; var seen := {}; var hr := Rect2(); var box := Rect2(); var skip := Rect2(); var eat := false; var world := false; var L := PackedStringArray()
+var only := -1; var hold := false; var dead := false; var seen := {}; var hr := Rect2(); var box := Rect2(); var skip := Rect2(); var eat := false; var world := false; var turn := 0; var side := 0; var L := PackedStringArray()
 func _ready() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; visible = false
 static func on() -> bool: return D.cfg.learn and (not D.args.has("tool") or D.args.has("learn"))
 func block() -> bool: return mode in ["ok", "press"]
@@ -19,15 +19,16 @@ func _process(dt: float) -> void:
 	if mode == "": visible = false; return
 	if my != g.run: stop(); return
 	if until.is_valid() and until.call(): next(); return
-	visible = not ui.modal.visible and not g.menu.visible and ui.shut < 0.5; k += dt; hr = hole.call() if hole.is_valid() else Rect2(); _place(); queue_redraw()
+	visible = not ui.modal.visible and not g.menu.visible and ui.shut < 0.5; k += dt; turn = 0; hr = hole.call() if hole.is_valid() else Rect2(); _place(); queue_redraw()
 func _place() -> void:
 	var s := ui.safe; var fs := int(18 * ui.big); var bw := minf(s.size.x - 28, 430.0); L = ui.hud._lines(txt, bw - 36, fs); var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	bw = maxf(minf(bw, tw + 36), 250.0); var bh := L.size() * (fs + 6) + (62.0 if mode == "ok" else 34.0); var x := s.get_center().x - bw / 2; var y := s.position.y + ui.hud.h + 26
+	if ui.land and ui.desk_p.visible: x = minf(x, ui.desk_p.get_global_rect().position.x - bw - 14) # лёжа стол справа: записка не лезет на кнопки
 	if hr.size.x > 0 and not world:
 		x = clampf(hr.get_center().x - bw / 2, s.position.x + 14, s.end.x - bw - 14); y = hr.end.y + 34
 		if y + bh > s.end.y - 44: y = hr.position.y - bh - 26
 		if y < s.position.y + 70: y = clampf(hr.get_center().y - bh / 2, s.position.y + 78, s.end.y - bh - 50); x = hr.position.x - bw - 26 if hr.get_center().x > s.get_center().x else hr.end.x + 26; x = clampf(x, s.position.x + 14, s.end.x - bw - 14)
-	box = Rect2(x, y, bw, bh); var sw := ui.F2.get_string_size(D.t("Пропустить обучение"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * ui.big)).x + 22; skip = Rect2(box.end.x - sw, box.end.y + 5, sw, 32)
+	box = Rect2(x, y, bw, bh); var sw := ui.F2.get_string_size(D.t("Пропустить обучение"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * ui.big)).x + 22; skip = Rect2(box.end.x - sw, box.end.y + 5, sw, 32); if hr.size.x > 0 and skip.intersects(hr.grow(8)): skip.position.y = box.position.y - 37
 func _has_point(p: Vector2) -> bool:
 	if skip.has_point(p): return true
 	if mode == "free" or ui.bar_menu.get_global_rect().has_point(p): return false
@@ -35,7 +36,9 @@ func _has_point(p: Vector2) -> bool:
 func _gui_input(e: InputEvent) -> void:
 	accept_event()
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
-		if skip.has_point(e.position): Snd.fx("click"); off(); stop(); if g.on: (g.rules_p if g.room == "perron" else g.rules_n).call()
+		if skip.has_point(e.position):
+			Snd.fx("click"); off(); stop()
+			if g.on: (g.rules_p if g.room == "perron" else g.rules_n).call()
 		elif mode == "ok" and k > 0.35: Snd.fx("click"); next()
 ## мышь захвачена или играют с клавиш и геймпада
 func _input(e: InputEvent) -> void:
@@ -48,6 +51,8 @@ func _draw() -> void:
 		if hr.size.x > 0: draw_rect(Rect2(0, 0, size.x, h.position.y), sh); draw_rect(Rect2(0, h.end.y, size.x, size.y - h.end.y), sh); draw_rect(Rect2(0, h.position.y, h.position.x, h.size.y), sh); draw_rect(Rect2(h.end.x, h.position.y, size.x - h.end.x, h.size.y), sh)
 		else: draw_rect(Rect2(Vector2.ZERO, size), Color(sh, 0.35 * a))
 	var b := 0.5 + 0.5 * sin(k * 5.0)
+	if world and turn != 0: # цель за краем экрана: большая стрелка, куда повернуться
+		var c := Vector2(ui.safe.end.x - 34 + b * 10 if turn > 0 else ui.safe.position.x + 34 - b * 10, ui.safe.position.y + ui.safe.size.y * 0.42); var T := PackedVector2Array([c + Vector2(-34 * turn, -34), c + Vector2(-34 * turn, 34), c]); draw_colored_polygon(T, UI.RED); T.append(T[0]); draw_polyline(T, UI.CREAM, 3.0)
 	if hr.size.x > 0:
 		if not world: var P := Hud.cham(h.grow(b * 4), 9.0); P.append(P[0]); draw_polyline(P, UI.RED, 4.0); P = Hud.cham(h.grow(b * 4 + 4), 11.0); P.append(P[0]); draw_polyline(P, UI.CREAM, 1.5)
 		else: var c := Vector2(hr.get_center().x, hr.position.y - 16 - b * 12); var T := PackedVector2Array([c + Vector2(-20, -30), c + Vector2(20, -30), c]); draw_colored_polygon(T, UI.RED); T.append(T[0]); draw_polyline(T, UI.CREAM, 3.0)
@@ -58,8 +63,9 @@ func _draw() -> void:
 
 # ---------- куда показывать
 func at(x: float, y: float, z: float) -> Rect2:
-	var q: Vector3 = g.w3.project(Vector3(x, y, z)); if q.z < 0: return Rect2()
-	return Rect2(Vector2(q.x, q.y) * ui.size - Vector2(18, 18), Vector2(36, 36))
+	var q: Vector3 = g.w3.project(Vector3(x, y, z)); turn = 0
+	if q.z < 0 or q.x < 0.02 or q.x > 0.98: side = side if side != 0 else 1 if (g.w3.cam.global_transform.affine_inverse() * Vector3(x, y, z)).x > 0 else -1; turn = side; return Rect2() # сторону держим, пока цель не покажется: иначе за спиной стрелка скачет
+	side = 0; return Rect2(Vector2(q.x, clampf(q.y, 0.24, 0.8)) * ui.size - Vector2(18, 18), Vector2(36, 36))
 func bt(t: String) -> Rect2:
 	for b in ui.desk.find_children("*", "Button", true, false): if b.text.begins_with(t): return b.get_global_rect()
 	return Rect2()

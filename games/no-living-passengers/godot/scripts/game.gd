@@ -324,7 +324,10 @@ func tap(p: Vector2) -> void:
 	var b := {}; var bd := 74.0
 	for s: Dictionary in spots_c:
 		var q := w3.project(Vector3(s.x, s.get("y", 1.2), s.z)); if q.z < 0: continue
-		var v := Vector2(q.x, q.y) * ui.size - p; v.y *= 0.6; var d := v.length() + q.z * 5; if d < bd: bd = d; b = s
+		var v := Vector2(q.x, q.y) * ui.size - p; v.y *= 0.6; var id := str(s.id)
+		if id in ["gleb", "sell", "shop"] or id.begins_with("p") and id.substr(1, 1).is_valid_int(): # человек: касаться можно всей фигуры, от шапки (и метки над ней) до ног
+			var hi := w3.project(Vector3(s.x, 2.1, s.z)).y * ui.size.y - 50; var lo := w3.project(Vector3(s.x, 0.1, s.z)).y * ui.size.y; v.y = 0.0 if p.y > hi and p.y < lo else 0.6 * minf(absf(p.y - hi), absf(p.y - lo))
+		var d := v.length() + q.z * 5; if d < bd: bd = d; b = s
 	if not b.is_empty():
 		if Vector2(b.x - X, b.z - Z).length() < b.get("r", 1.6) and not b.get("off", false): use(b)
 		else: go_spot(b)

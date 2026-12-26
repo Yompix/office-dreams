@@ -112,8 +112,8 @@ func layout() -> void:
 	modal_s.position = s.position; modal_s.size = s.size
 	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, 560); card_p.size.x = 0 # экран повернули при открытой карточке
 	pad_h = 258.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 198, 276, 76); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
-	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 132, s.end.y - 188, 116, 74); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
-	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 154, s.end.y - 138, 140, 52)  # под мышь — меньше
+	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 134, s.end.y - 198, 118, 86); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
+	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 184, s.end.y - 142, 170, 60)  # под мышь — меньше
 	set_shut(shut); walk.queue_redraw()
 
 func _process(_d: float) -> void:
@@ -267,12 +267,15 @@ func _btn_draw(r: Rect2, t: String, s: String, off: bool, c: Color, ic := "") ->
 	if t == "": return
 	var col := GREEN if off else INK; hud_plate(walk, r, Color("#1d1814") if off else c, AMBER if off else INK, 9.0, 3.0); hud_plate(walk, r.grow(-6), Color(0, 0, 0, 0), Color(col, 0.35), 6.0, 1.0, false)
 	var x := r.position.x + 8; var w := r.size.x - 16; var tall := r.size.x < 130 and r.size.y > 60; var i := Icon.t(ic) if ic != "" else null
-	if tall and i: walk.draw_texture_rect(i, Rect2(r.get_center().x - 18, r.position.y + 8, 36, 36), false, col); walk.draw_string(head, Vector2(x, r.end.y - 12), t, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(t, head, int(19 * big), w), col); return
+	if tall and i: # узкая: значок, название, под ним заряд
+		var up := 14.0 if s != "" else 0.0; var ih := r.size.y - 38 - up; ih = minf(36, ih); walk.draw_texture_rect(i, Rect2(r.get_center().x - ih / 2, r.position.y + 7, ih, ih), false, col); walk.draw_string(head, Vector2(x, r.end.y - 11 - up), t, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(t, head, int(19 * big), w), col)
+		if s != "": walk.draw_string(F2, Vector2(x, r.end.y - 10), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(14 * big), w), Color(col, 0.85))
+		return
 	if i: walk.draw_texture_rect(i, Rect2(x + 6, r.get_center().y - 18, 36, 36), false, col); walk.draw_line(Vector2(x + 49, r.position.y + 14), Vector2(x + 49, r.end.y - 14), Color(col, 0.4), 1.5); x += 54; w -= 54
 	var L := [t]; var fs := int(24 * big)
 	if head.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w and " " in t and s == "" and r.size.y > 56: # длинное дело — в две строки, а не мелко
 		var q := t.split(" "); var best := 1e9; for k in range(1, q.size()): var a := " ".join(q.slice(0, k)); var b := " ".join(q.slice(k)); var m := maxf(head.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, head.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x); if m < best: best = m; L = [a, b]
 	for l in L: fs = mini(fs, hud.fit(l, head, fs, w))
-	var y := r.get_center().y + fs * 0.34 - (L.size() - 1) * fs * 0.52 - (9 if s != "" else 0)
+	var low := r.size.y < 64; var y := r.get_center().y + fs * 0.34 - (L.size() - 1) * fs * 0.52 - ((7 if low else 9) if s != "" else 0)
 	for l in L: walk.draw_string(head, Vector2(x, y), l, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col); y += fs * 1.04
-	if s != "": walk.draw_string(F2, Vector2(x, r.get_center().y + 22), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(15 * big), w), Color(col, 0.85))
+	if s != "": walk.draw_string(F2, Vector2(x, r.get_center().y + (17 if low else 22)), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(15 * big), w), Color(col, 0.85))
