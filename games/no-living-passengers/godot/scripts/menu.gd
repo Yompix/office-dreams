@@ -10,6 +10,7 @@ func _ready() -> void:
 	list_f.picked.connect(_pick); foot = Label.new(); foot.add_theme_font_override("font", mono); foot.add_theme_font_size_override("font_size", 15); foot.add_theme_color_override("font_color", UI.CREAM); foot.add_theme_constant_override("outline_size", 7); foot.add_theme_color_override("font_outline_color", UI.INK); foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; foot.mouse_filter = MOUSE_FILTER_IGNORE; add_child(foot)
 	punch = Punch.new(); punch.fnt = fnt; punch.mono = mono; add_child(punch); punch.done.connect(func(): open(from)); punch.changed.connect(_changed); shelf = ScrollContainer.new(); shelf.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(shelf); visible = false
 func _changed(k: String) -> void:
+	if k == "win": Pc.window()
 	if k == "ori": game.apply_ori(); game.fit()
 	if k == "big": game.ui.big = 1.18 if D.cfg.big else 1.0; game.ui.theme.default_font_size = int(17 * game.ui.big)
 func open(m: String) -> void:
@@ -33,7 +34,7 @@ func fit() -> void:
 	if mode in ["main", "pause"]:
 		var tt := [{"t": "No"}, {"t": "Living", "red": true}, {"t": "Passengers"}] if mode == "main" else [{"t": "Пауза", "red": true}]
 		if land:
-			title_f.setup(tt, 10, 40, 66); title_f.position = s.position + Vector2(34, (s.size.y - title_f.size.y) / 2 - 14); var cw := minf(29, (s.size.x - title_f.size.x - 110) / 16.0); list_f.setup(R, 16, cw, 48); list_f.position = Vector2(s.end.x - list_f.size.x - 34, s.position.y + (s.size.y - list_f.size.y) / 2 - 14)
+			var z := clampf(s.size.x / 960.0, 1.0, 1.3); title_f.setup(tt, 10, 40 * z, 66 * z); title_f.position = s.position + Vector2(34, (s.size.y - title_f.size.y) / 2 - 14); var cw := minf(29 * z, (s.size.x - title_f.size.x - 110) / 16.0); list_f.setup(R, 16, cw, 48 * z); list_f.position = Vector2(s.end.x - list_f.size.x - 34, s.position.y + (s.size.y - list_f.size.y) / 2 - 14)
 		else:
 			title_f.setup(tt, 10, minf(50, (s.size.x - 46) / 10), 84); title_f.position = s.position + Vector2((s.size.x - title_f.size.x) / 2, s.size.y * 0.07); list_f.setup(R, 16, minf(30, (s.size.x - 50) / 16), 54); list_f.position = Vector2(s.position.x + (s.size.x - list_f.size.x) / 2, s.end.y - list_f.size.y - 70)
 		foot.text = "Лучше играть в наушниках. В игре есть скримеры." if mode == "main" else "Игра сохраняется в начале каждой ночи."; foot.size = Vector2(s.size.x - 30, 30); foot.position = Vector2(s.position.x + 15, s.end.y - 44)

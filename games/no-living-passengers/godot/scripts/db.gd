@@ -4,7 +4,7 @@ var S: Dictionary
 var W: Dictionary
 var PEOPLE: Dictionary
 var PARTS: Dictionary
-var cfg := {"snd": 4, "mus": 4, "voi": 4, "ori": 0, "look": 3, "slow": 0, "scare": 1, "jit": 1, "vib": 1, "big": 0}
+var cfg := {"snd": 4, "mus": 4, "voi": 4, "ori": 0, "look": 3, "slow": 0, "scare": 1, "jit": 1, "vib": 1, "big": 0, "win": 1}
 var args := {}
 
 func _enter_tree() -> void:

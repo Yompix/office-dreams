@@ -107,6 +107,7 @@ func layout() -> void:
 	modal_s.position = s.position; modal_s.size = s.size
 	pad_h = 232.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 208, 276, 84); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 132, s.end.y - 188, 116, 74); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
+	if not joy_show and not OS.has_feature("mobile"): act_r = Rect2(s.end.x - 226, s.end.y - 72, 212, 58); lamp_r = Rect2(s.end.x - 124, s.end.y - 134, 110, 54)  # под мышь — меньше
 	set_shut(shut); walk.queue_redraw()
 
 func _process(_d: float) -> void:

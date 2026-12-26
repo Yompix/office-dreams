@@ -35,6 +35,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); w3 = World.new(); add_child(w3)
 	view = TextureRect.new(); view.set_anchors_and_offsets_preset(PRESET_FULL_RECT); view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; view.texture_filter = TEXTURE_FILTER_NEAREST; view.mouse_filter = MOUSE_FILTER_IGNORE; view.texture = w3.get_texture(); post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); view.material = post; add_child(view)
 	ui = UI.new(); add_child(ui); ui.said.connect(tap_say); ui.menu_pressed.connect(pause); menu = Menu.new(); menu.game = self; add_child(menu)
+	if not OS.has_feature("mobile") and not D.args.has("joy") and DisplayServer.get_name() != "headless": pc = Pc.new(); pc.g = self; add_child(pc)
 	get_tree().root.size_changed.connect(fit); apply_ori(); fit(); fit.call_deferred()
 	if D.args.has("tool"): var t: Node = load("res://dev/tool.gd").new(); t.set("game", self); add_child(t)
 	else: splash()
@@ -42,10 +43,8 @@ func _ready() -> void:
 # ---------- экран
 func apply_ori() -> void:
 	if OS.has_feature("mobile"): DisplayServer.screen_set_orientation([DisplayServer.SCREEN_SENSOR, DisplayServer.SCREEN_SENSOR_PORTRAIT, DisplayServer.SCREEN_SENSOR_LANDSCAPE][int(D.cfg.ori)])
-	elif D.cfg.ori > 0 and DisplayServer.get_name() != "headless" and not D.args.has("tool"):
-		var sc := DisplayServer.screen_get_usable_rect().size; var h := mini(int(sc.y * 0.9), 1000); DisplayServer.window_set_size(Vector2i(int(h * 0.56), h) if D.cfg.ori == 1 else Vector2i(mini(int(sc.x * 0.9), 1280), mini(int(sc.x * 0.9), 1280) * 9 / 16))
 func fit() -> void:
-	var r := get_tree().root; var s := Vector2(r.size); var land := s.x > s.y * 1.1; var want := Vector2i(960, 540) if land else Vector2i(540, 960)
+	var r := get_tree().root; var s := Vector2(r.size); var land := s.x > s.y * 1.1; var want := (Vector2i(1120, 630) if pc else Vector2i(960, 540)) if land else Vector2i(540, 960)
 	if r.content_scale_size != want: r.content_scale_size = want
 	var q := (330.0 / s.y if land else 270.0 / s.x) * res_k; w3.size = Vector2i(maxi(64, int(s.x * q)), maxi(64, int(s.y * q)))
 	if ui: ui.fit(); menu.fit()
@@ -88,7 +87,11 @@ func clock_ui() -> void:
 	var s := maxi(0, ceili(sec)); ui.bar_ck.text = "%d:%02d" % [s / 60, s % 60]; ui.bar_ck.add_theme_color_override("font_color", UI.RED if s < 30 and s % 2 == 0 else UI.CREAM)
 	if sec < 30 and not warned: warned = true; Snd.fx("whistle")
 	if sec <= 0 and clock_on: clock_on = false; if time_up.is_valid(): time_up.call()
-func buzz(ms: int) -> void: if D.cfg.vib: Input.vibrate_handheld(ms)
+func buzz(ms: int) -> void:
+	if not D.cfg.vib: return
+	if pc:
+		if pc.pad: Input.start_joy_vibration(0, 0.4, 0.6, ms / 1000.0)
+	else: Input.vibrate_handheld(ms)
 func today() -> String: return "%s.%d" % [S.days[G.night], int(S.year)]
 func top(st: String, ck := false) -> void: ui.top(st, ck, G.strikes, G.money); if ck: clock_ui()
 
@@ -299,7 +302,7 @@ func flash() -> void:
 	if busy or not on or G.batt < 1 or beam > 0 or room == "perron": return
 	beam = 1.6; Snd.fx("click"); shine()
 func walk_ui() -> void:
-	var s := near(); var out := room == "perron"; ui.act = {"t": s.get("t", ""), "s": s.get("s", ""), "off": s.get("off", false), "show": not s.is_empty()}; ui.lamp = {"t": "Фонарь", "s": "заряд %d" % G.batt, "off": G.batt < 1, "show": not out}; ui.joy_show = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or D.args.has("joy"); if ui.pad_h == 0 and ui.joy_show and not ui.land: ui.layout()
+	var s := near(); var out := room == "perron"; ui.act = {"t": (pc.key("use") + " · " if pc and not s.is_empty() else "") + s.get("t", ""), "s": s.get("s", ""), "off": s.get("off", false), "show": not s.is_empty()}; ui.lamp = {"t": (pc.key("lamp") + " · " if pc else "") + "Фонарь", "s": "заряд %d" % G.batt, "off": G.batt < 1, "show": not out}; ui.joy_show = OS.has_feature("mobile") or D.args.has("joy"); if ui.pad_h == 0 and ui.joy_show and not ui.land: ui.layout()
 	ui.info.visible = true; ui.task_l.text = task; var h: float = G.heat; var bad := func(t: String, b: bool) -> String: return "[color=#ff5128]%s[/color]" % t if b else t
 	var hs: String = "" if out else bad.call("Печь: " + ("жарко" if h > 1.5 else "тепло" if h > 0.6 else "гаснет" if h > 0 else "остыла"), h < 0.7) + "   "
 	var t := "%sУголь %d   Чай %d   %s   Замки %d" % [hs, G.coal, G.tea, bad.call("Заряд %d" % G.batt, G.batt < 2), G.locks]; if ui.stat_l.get_meta("t", "") != t: ui.stat_l.set_meta("t", t); ui.stat_l.text = t
@@ -340,7 +343,7 @@ func station() -> void:
 			await say(gl, t, true)
 			if my != run: return
 		walk_view()
-	var how := "\n\n%s Коснись строки в документе, чтобы спросить о ней. У живых изо рта идёт пар." % ("Слева внизу — ходьба, справа — осмотр. Коснись человека, чтобы подойти." if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") else "WASD — идти, мышь с зажатой кнопкой — смотреть, E — действие, F — фонарь.") if N == 0 else ""
+	var how := "\n\n%s Коснись строки в документе, чтобы спросить о ней. У живых изо рта идёт пар." % ("Слева внизу — ходьба, справа — осмотр. Коснись человека, чтобы подойти." if OS.has_feature("mobile") else "WASD — идти, мышь — смотреть, E или левая кнопка — действие, F или правая кнопка — фонарь. Esc — пауза. Геймпад тоже работает.") if N == 0 else ""
 	await ui.card("НОЧЬ %d. %s" % [N + 1, S.stations[N].to_upper()], "[b]Сегодня %s[/b]\n\n• %s%s" % [today(), "\n• ".join(S.nights[N].news), how], [{"t": "Выйти на перрон", "c": "go"}])
 	if my != run: return
 	Snd.fx("door"); clock_on = true; time_up = func(): _station_end(out)
@@ -917,6 +920,7 @@ func revive(o: Dictionary) -> Dictionary:  # JSON превращает целы�
 	g.pages = pg; return g
 ## заставка студии: ночь, табличка, мимо проносится поезд; после него у таблички кто-то стоит
 var splash_on := false
+var pc: Pc # только на компьютере
 func splash() -> void:
 	splash_on = true; run += 1; var my := run; ui.clr(); ui.bar.visible = false; ui.info.visible = false; ui.set_shut(0); menu.close(); var st := {"near": 0.0, "train": -60.0, "power": 1.0}; var who := {"key": "sp", "look": "widow", "sd": 4, "x": -1.12, "z": 2.0, "pose": "stand", "still": true, "size": 1.0, "odd": 0.6, "p": {}}
 	set_shot({"room": "splash", "wide": true, "actors": [], "st": st, "cam": func(t: float): return {"x": sin(t * 0.7) * 0.05, "y": 1.5 + minf(t, 6.0) * 0.012, "z": -1.7 + minf(t, 6.0) * 0.07, "yaw": 0.0, "pitch": 0.06, "fov": 0.86}}); var sh := shot; Snd.fx("wind")
