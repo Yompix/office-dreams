@@ -17,6 +17,9 @@ for f in sorted(glob.glob(P + '/*_b.png')):
         if a.sum() < 300: bad.append(f'{who}: нет части «{k}»'); continue
         if k not in ('body', 'bsit', 'bag') and not a[min(py, hh - 1) - 8:py + 8, px - 8:px + 8].any(): bad.append(f'{who}: у части «{k}» сустав мимо рисунка')
         for side, v in (('слева', a[:, 0]), ('справа', a[:, -1]), ('сверху', a[0]), ('снизу', a[-1])):
+            if k[0] == 'h' and side == ('сверху' if k in ('hr', 'ho') else 'снизу'): # здесь запястье уходит в рукав, край закрыт
+                if not v.any(): bad.append(f'{who}: у кисти «{k}» нет запястья')
+                continue
             if v.any(): bad.append(f'{who}: часть «{k}» обрезана {side}')
         if R[y0 // 2:(y0 + hh) // 2, x0 // 2:(x0 + w) // 2, 2].max() < 12: bad.append(f'{who}: часть «{k}» плоская')
     for i, x in enumerate(h):

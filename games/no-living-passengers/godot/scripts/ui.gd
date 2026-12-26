@@ -201,15 +201,18 @@ var card_p: PanelContainer
 func slip_off() -> void:
 	if slip_tw: slip_tw.kill()
 	slip_tw = null; slip_p.visible = false
-func card(title: String, body: String, opts: Array, cls := "") -> Variant:
+func card(title: String, body: String, opts: Array, cls := "", art: Control = null) -> Variant:
 	if modal.visible and modal.has_meta("w"): modal.get_meta("w").done()
 	for c in modal_c.get_children(): modal_c.remove_child(c); c.queue_free()
 	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "pp", 20)
 	if dark: p.add_theme_stylebox_override("panel", sb(Color("#120d0b"), AMBER, 3, 20))
-	var w := minf(safe.size.x - 36, 560); card_p = p; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	var w := minf(safe.size.x - 36, 960 if art and land else 560); card_p = p; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
 	var h := _lab(34, RED if not dark else AMBER, true); h.text = title; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.add_theme_constant_override("line_spacing", -6); v.add_child(h)
+	var side: Container = v
+	if art and land: side = HBoxContainer.new(); side.add_theme_constant_override("separation", 18); v.add_child(side); art.size_flags_vertical = SIZE_SHRINK_BEGIN; art.size_flags_stretch_ratio = 1.15
+	if art: side.add_child(art)
 	if body != "":
-		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); v.add_child(r)
+		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); r.size_flags_horizontal = SIZE_EXPAND_FILL; side.add_child(r)
 	var wt := Wait.new(); var gr: Container = v
 	if land and opts.size() > 2: gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
 	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))

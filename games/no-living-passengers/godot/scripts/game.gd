@@ -140,11 +140,12 @@ func hush() -> void:
 func pause() -> void:
 	if ui.modal.visible or menu.visible or G.is_empty(): return
 	touches.clear(); joy_home(); menu.open("pause")
+func route_map() -> Route: return Route.new(G.night, S.stations, S.route, ui.head, ui.big)
 func book() -> void:
 	var L := []; for i in G.night + 1: for x: String in S.nights[i].news: if not (G.night >= 3 and D.t("ДВА раза") in x): L.append("• " + x)
 	L.append("• " + D.t("Попутчик чай не пьёт: возьмёт кружку и держит."))
 	var pg := "\n\n[i]%s[/i]" % S.tele.back if G.tele == 2 else ""; for i in 4: if G.pages.has(i): pg += "\n\n[i]%s[/i]" % S.journal[i]
-	reading = true; Snd.hold = true; await ui.card(D.t("ЖУРНАЛ"), D.t("[b]Сегодня:[/b] %s\n[b]Маршрут:[/b] %s\n\n%s\n\n%s в документе, чтобы спросить о ней. После трёх выговоров снимают с поезда.%s\n\nУдостоверение: Робин Вейн, проводник вагона № 7.%s") % [today(), " → ".join(S.route), "\n".join(L), D.t("Коснись строки") if D.mob else D.t("Щёлкни по строке"), pg, D.t(" Выдано 11.01.51.") if G.night > 2 else ""], [{"t": D.t("Закрыть"), "c": "go"}])
+	reading = true; Snd.hold = true; await ui.card(D.t("ЖУРНАЛ"), D.t("[b]Сегодня:[/b] %s\n[b]Маршрут:[/b] %s\n\n%s\n\n%s в документе, чтобы спросить о ней. После трёх выговоров снимают с поезда.%s\n\nУдостоверение: Робин Вейн, проводник вагона № 7.%s") % [today(), " → ".join(S.route), "\n".join(L), D.t("Коснись строки") if D.mob else D.t("Щёлкни по строке"), pg, D.t(" Выдано 11.01.51.") if G.night > 2 else ""], [{"t": D.t("Закрыть"), "c": "go"}], "", route_map())
 	reading = false; Snd.hold = false
 
 # ---------- ходьба
@@ -423,7 +424,7 @@ func station() -> void:
 			if my != run: return
 		walk_view()
 	var how := D.t("\n\n%s в документе, чтобы спросить о ней. У живых изо рта идёт пар.") % (D.t("Слева внизу — ходьба, справа — осмотр. Коснись человека, чтобы подойти. Коснись строки") if D.mob else D.t("WASD — идти, мышь — смотреть, E или левая кнопка — действие, F или правая кнопка — фонарь. Esc — пауза. Геймпад тоже работает. Щёлкни по строке")) if N == 0 else ""
-	await ui.card(D.t("НОЧЬ %d. %s") % [N + 1, S.stations[N].to_upper()], D.t("[b]Сегодня %s[/b]\n\nПервого пассажира проверим вместе. Подсказки на экране скажут, что делать.") % today() if learn else D.t("[b]Сегодня %s[/b]\n\n• %s%s") % [today(), "\n• ".join(S.nights[N].news + ([S.stille[1 if got("lever") else 0]] if N == 4 else [D.t("Дальше по маршруту: %s.") % ", ".join(S.route.slice(N))] if N else []) + ([D.t("Дальше ларьков нет. Придержи 60 лютов на билет до Моря.")] if N == 3 else [])), how], [{"t": D.t("Выйти на перрон"), "c": "go"}])
+	await ui.card(D.t("НОЧЬ %d. %s") % [N + 1, S.stations[N].to_upper()], D.t("[b]Сегодня %s[/b]\n\nПервого пассажира проверим вместе. Подсказки на экране скажут, что делать.") % today() if learn else D.t("[b]Сегодня %s[/b]\n\n• %s%s") % [today(), "\n• ".join(S.nights[N].news + ([S.stille[1 if got("lever") else 0]] if N == 4 else [D.t("Дальше по маршруту: %s.") % ", ".join(S.route.slice(N))] if N else []) + ([D.t("Дальше ларьков нет. Придержи 60 лютов на билет до Моря.")] if N == 3 else [])), how], [{"t": D.t("Выйти на перрон"), "c": "go"}], "", route_map())
 	if my != run: return
 	if N == 3 and G.tele == 1:
 		G.tele = 2; G.mercy += 1; Snd.fx("paper"); await ui.card(D.t("ТЕЛЕГРАММА"), S.tele.back, [{"t": D.t("Спрятать в карман"), "c": "go"}], "paper")
@@ -759,7 +760,7 @@ func dark_car() -> void: set_shot({"room": "w7", "wide": true, "st": {"power": 0
 func put(id: String, r: String, x: float, z: float, k: Variant, y := 0.05) -> void: items.append({"id": id, "room": r, "x": x, "z": z, "k": k, "y": y})
 func rules_n() -> void: await ui.card(D.t("НОЧЬ"), D.t("Ходи по поезду: двери купе открываются сами. Говори с людьми, носи им чай, ищи ключи и находки.\n\nСледи за печкой. Попутчик чай не пьёт.\n\nПод утро попутчики выйдут в коридор. Если у кого-то меняется лицо, свети фонарём прямо в него."), [{"t": D.t("Начать обход"), "c": "go"}], "dark")
 func rules_p() -> void:
-	await ui.card(D.t("НОЧЬ %d. %s") % [1, S.stations[0].to_upper()], D.t("[b]Сегодня %s[/b]\n\n• %s%s") % [today(), "\n• ".join(S.nights[0].news), ""], [{"t": D.t("Понятно"), "c": "go"}])
+	await ui.card(D.t("НОЧЬ %d. %s") % [1, S.stations[0].to_upper()], D.t("[b]Сегодня %s[/b]\n\n• %s%s") % [today(), "\n• ".join(S.nights[0].news), ""], [{"t": D.t("Понятно"), "c": "go"}], "", route_map())
 func night() -> void:
 	var my := run; var N: int = G.night; await ui.fade(true); hush(); Snd.music("night")
 	if my != run: return

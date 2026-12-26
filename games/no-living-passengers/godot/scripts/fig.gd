@@ -15,6 +15,7 @@ var bm: ShaderMaterial
 const BONES := ["body", "bsit", "ua", "fa", "ua", "fa", "th", "sh", "th", "sh", "tc", "tc", "hr", "hr", "hg", "he", "he", "bag", "ht", "hp", "hc", "hk", "hk", "hb", "hb", "ho", "ho"]
 var B: PackedVector4Array = []
 var W := 86.0
+var SY := 134.0 # высота плечевого сустава: у длиннолицых плечи ниже
 var fem := false
 var own := "stand"
 var wr := [Vector3.ZERO, Vector3.ZERO] # кисти, единицы рисунка: x вправо, y вниз от лица, z вперёд
@@ -58,7 +59,7 @@ static func made(id: String, k: String) -> ArrayMesh:
 	if k == "head": patch(st, Vector2(240, 290), Vector2(120, 145), K, 24, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K, Z.head)
 	else:
 		var P: Dictionary = D.PARTS; var S := Vector2(P.size[0], P.size[1])
-		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Vector2(c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 8, 30 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2], Z[BONES[i]])
+		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Vector2(c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 8, 60 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2], Z[BONES[i]])
 	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[id + k] = m; return m
 
 func shell(id: String, part: String, mk: String, par: Node3D) -> MeshInstance3D:
@@ -69,7 +70,7 @@ func shell(id: String, part: String, mk: String, par: Node3D) -> MeshInstance3D:
 	var q := MeshInstance3D.new(); q.mesh = made(id, mk); q.material_override = m; par.add_child(q); return q
 
 func setup(id: String, k: float) -> void:
-	look = id; scale = Vector3(k, k, k); W = D.PARTS.w.get(id, 86.0); fem = bool(D.PARTS.fem.get(id, 0)); own = D.PARTS.pose.get(id, "stand"); B.resize(BONES.size() * 3)
+	look = id; scale = Vector3(k, k, k); W = D.PARTS.w.get(id, 86.0); SY = D.PARTS.get("sy", {}).get(id, 134.0); fem = bool(D.PARTS.fem.get(id, 0)); own = D.PARTS.pose.get(id, "stand"); B.resize(BONES.size() * 3)
 	body = shell(id, "b", "body", self); bm = body.material_override
 	neck = Node3D.new(); add_child(neck)
 	head = shell(id, "h", "head", neck); hm = head.material_override; head.position = Vector3(0, 43 * K, 0.03)
@@ -144,34 +145,34 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	neck.position = tilt.call(P.call(0, 70 - br * 1.6, 0))
 	# руки
 	var talk: bool = str(a.get("p", {}).get("vis", "")) not in ["", "m0"]; var st: String = a.get("act", ""); var base: String = "sit" if se > 0.45 else "stand" if go > 0.3 and own in ["clasp", "cross"] else own; var hand := ["hr", "hr"]; var k := 7.0
-	var w := W; var T := [Vector3(-w - 8, 402, 16), Vector3(w + 8, 402, 16)]
+	var w := W; var T := [Vector3(-w - 6, SY + 276, 16), Vector3(w + 6, SY + 276, 16)]
 	match base:
 		"sit": T = [Vector3(-w * 0.42, 356, 128), Vector3(w * 0.42, 356, 128)]
 		"clasp": T = [Vector3(-20, 318, 84), Vector3(16, 326, 76)]
-		"cross": T = [Vector3(w * 0.2, 232, 88), Vector3(-w * 0.24, 214, 74)]
+		"cross": T = [Vector3(w * 0.1, SY + 108, 104), Vector3(-w * 0.12, SY + 90, 78)] # предплечья лежат на груди, кисти под чужими локтями
 	if go > 0.3 and base != "clasp" and base != "cross": for s in 2: T[s].z -= ft[s].z * (0.25 if base == "bag" and s == 1 else 0.8); T[s].y -= absf(ft[s].z) * 0.12
 	elif not still and not sit and base in ["stand", "bag"]: T[0] += Vector3(sin(t * 0.8 + sd) * 3, 0, sin(t * 0.6 + sd) * 7)
 	if talk and st == "": # говорит — помогает рукой
 		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; if sin(t * 0.55 + sd * 1.3) > -0.25: T[0] = Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30); hand[0] = "ho"
 	match st:
-		"reach": T[0] = Vector3(6 + sin(t * 9.0) * 7, 170 + sin(t * 7.0) * 8, 46); k = 9.0; if wr[0].distance_to(T[0]) < 60.0: hand[0] = "" # кисть за пазухой
-		"stow": T[0] = Vector3(6, 172, 46); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 62.0 else ""
+		"reach": T[0] = Vector3(2 + sin(t * 9.0) * 7, SY + 44 + sin(t * 7.0) * 8, 42); k = 9.0; if wr[0].distance_to(T[0]) < 34.0: hand[0] = "" # кисть за пазухой
+		"stow": T[0] = Vector3(2, SY + 46, 42); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 40.0 else ""
 		"give": T[0] = Vector3(-92, 142 if wide else 176, 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
 		"ask": T[0] = Vector3(-86, 104 if wide else 146, 280).rotated(Vector3.UP, ca); hand[0] = "ho"; k = 8.0
 		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["ho", "ho"]
-		"sip": T[0] = Vector3(-16, 92 if fmod(t + sd, 7.0) < 2.2 else 262, 108); hand[0] = "hc"; k = 3.5
-		"keep": T[0] = Vector3(-16, 262, 108); hand[0] = "hc"; k = 3.5
+		"sip": T[0] = Vector3(-30, 92, 74) if fmod(t + sd, 7.0) < 2.2 else Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
+		"keep": T[0] = Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
 		"show": T = [Vector3(-46, 196, 190).rotated(Vector3.UP, ca), Vector3(46, 196, 190).rotated(Vector3.UP, ca)]; hand = ["hb", "hb"]
 		"shield": T[0] = Vector3(-8, 14, 118); hand[0] = "he"; k = 11.0
 		"claw": T = [Vector3(-40, 150 + sin(t * 2.1) * 10, 262).rotated(Vector3.UP, ca), Vector3(44, 176 + sin(t * 1.7) * 10, 236).rotated(Vector3.UP, ca)]; hand = ["hk", "hk"]; k = 4.0
 		"bag": T[1] = Vector3(w * 0.5, 262, 190)
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; if wr[s] == Vector3.ZERO: wr[s] = T[s]
-		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), 92 + 30, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var J := mid(S, E, L.ua * K, L.fa * K, Vector3(m * 0.75, -0.75, -0.45))
+		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold := base == "cross" and (st not in ["show", "none", "claw", "bag"] if s == 1 else st == "" and not talk); var J := mid(S, E, L.ua * K, L.fa * K, Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" else Vector3(m * 0.75, -0.75, -0.45))
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)
 		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20, "hk": 21, "hb": 23, "ho": 25} if s == 0 else {"hr": 13, "he": 15, "hk": 22, "hb": 24, "ho": 26}; var kind: String = hand[s]
 		for q: String in hi: if q != kind: hide_b(hi[q])
-		if kind == "hr": bone(12 + s, J[1], J[1] + (J[1] - J[0]), ref, m)
+		if kind == "hr": bone(12 + s, J[1], J[1] + (J[1] - J[0]) if not fold else tilt.call(P.call(-m * w * 0.9, SY + (118 if s == 0 else 86), 48 if s == 0 else 30)), ref, m)
 		elif kind != "": # ладонь стоит, чуть откинута; пальцы вверх
 			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "ho": y = Vector3(m * 0.06, 0.97, 0.22).normalized() # ладонью вверх, к тебе
 			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized()
@@ -183,7 +184,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	var kilt := 0.0
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; var H: Vector3 = P.call(m * 33, 418, -4); var F: Vector3 = (Vector3(m * 37, 0, 0) + ft[s]) * K
-		if sit: F = Vector3(m * lerpf(37, 46, se), 6 * se, 214 * se) * K; H = tilt.call(P.call(m * lerpf(33, 38, se), lerpf(418, 402, se), lerpf(-4, 6, se)))
+		if sit: F = Vector3(m * lerpf(37, 28 if fem else 46, se), 6 * se, 214 * se) * K; H = tilt.call(P.call(m * lerpf(33, 30 if fem else 38, se), lerpf(418, 402, se), lerpf(-4, 6, se)))
 		var J := mid(H, F, L.th * K, L.sh * K, Vector3(m * 0.12, 0.6 * se, 1.0)); var i := 6 + s * 2; var th := 10 + s if se > 0.18 and fem else i
 		for q: int in [i, 10 + s]: if q != th: hide_b(q)
 		bone(th, H, J[0], Vector3(0, 0.5, 0.86)); bone(i + 1, J[0], J[1], Vector3(m * 0.12, 0.25, 1.0))
