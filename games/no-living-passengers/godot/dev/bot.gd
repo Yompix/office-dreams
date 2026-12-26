@@ -10,7 +10,8 @@ func _process(_d: float) -> void:
 	n += 1; if n % 4: return
 	if D.args.has("trace") and Time.get_ticks_msec() - tr_t > 4000: # --trace: раз в 4 с, где он и что делает
 		tr_t = Time.get_ticks_msec(); print("след: ночь %s %s x%.1f z%.1f T%.2f идут часы %s busy %s on %s охота %s уголь %s жар %.2f бат %.1f стук %s | %s" % [g.G.get("night"), g.room, g.X, g.Z, g.T, g.clock_on, g.busy, g.on, g.hunting, g.G.get("coal"), g.G.get("heat", 0.0), g.G.get("batt", 0.0), g.knock_d.keys(), str(hits).right(160)], " | кнопки: ", g.ui.desk.find_children("*", "Button", true, false).map(func(b): return b.text + (" (нельзя)" if b.disabled else "")), " стол ", g.ui.desk_p.visible, " ", g.ui.shut, " речь ", not g.line.is_empty(), " деньги ", g.G.get("money"), " лавка ", hits.get("лавка"))
-	if D.lang == "en" and Engine.get_process_frames() % 7 == 0: cyr(g.ui)
+	if D.lang == "en" and Engine.get_process_frames() % 7 == 0:
+		cyr(g.ui); for q in [g.ui.hud.st, g.ui.hud.task, g.ui.act.t, g.ui.act.s, g.ui.lamp.t]: rus(str(q))
 	var ui: UI = g.ui; quiet += 1; if quiet > 900: fin("ЗАСТРЯЛ: комната %s busy %s on %s линия %s панель %s модал %s" % [g.room, g.busy, g.on, not g.line.is_empty(), ui.desk_p.visible, ui.modal.visible]); return
 	hang = hang + 1 if ui.say_p.visible and g.can() and (g.line.is_empty() or g.line.done) else 0; slip_h = slip_h + 1 if ui.slip_p.visible else 0
 	if hang == 60: print("ЗАВИСЛО ОКНО РЕЧИ: %s | %s" % [g.room, ui.say_t.text]); hit("зависло окно")
@@ -83,7 +84,8 @@ func _walk() -> void:
 ## английская версия: любая кириллица на экране — пропущенный перевод
 var seen_ru := {}
 func cyr(n: Node) -> void:
-	var t: String = str(n.get("text")) if n is Label or n is Button or n is RichTextLabel else ""; if t != "" and not seen_ru.has(t):
-		for c in t:
-			if c >= "А" and c <= "я" or c == "ё": seen_ru[t] = 1; print("КИРИЛЛИЦА: ", t.left(120).replace("\n", " / ")); break
+	if n is Label or n is Button or n is RichTextLabel: rus(str(n.get("text"))); rus(str(n.get_meta("small", "")))
 	for c in n.get_children(): if not c is CanvasItem or c.visible: cyr(c)
+func rus(t: String) -> void:
+	if t == "" or seen_ru.has(t): return
+	for c in t: if c >= "А" and c <= "я" or c == "ё": seen_ru[t] = 1; print("КИРИЛЛИЦА: ", t.left(120).replace("\n", " / ")); break
