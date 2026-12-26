@@ -13,11 +13,20 @@ def close(a, b): return difflib.SequenceMatcher(None, ' '.join(norm(a)), ' '.joi
 def pcm(b): w = wave.open(io.BytesIO(b)); return np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float32) / 32768 # 24 кГц моно
 def trim(a): # убрать тишину по краям, оставить 60 мс
     e = np.sqrt(np.convolve(a * a, np.ones(480) / 480, 'same')); i = np.where(e > max(.006, e.max() * .03))[0]; return a[max(0, i[0] - 1440):i[-1] + 2400] if len(i) else a
+def ref(v): # образец короче = быстрее: берём первые предложения, 4–8 с. Место разреза — пауза после слова, которое услышала распознавалка
+    b = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{O}/{v}_{lang}.flac', '-f', 'wav', '-bitexact', '-'], capture_output=True, check=True).stdout; t = open(f'{O}/{v}_{lang}.txt').read(); w0 = wave.open(io.BytesIO(b)); a = np.frombuffer(w0.readframes(w0.getnframes()), '<i2')
+    f = np.interp(np.arange(0, len(a), 1.5), np.arange(len(a)), a / 32768).astype(np.float32); ws = [w for x in W.transcribe(f, language=lang, word_timestamps=True)[0] for w in x.words]; n = 0
+    for p in re.split(r'(?<=[.!?])\s+', t):
+        n += len(p.split()); u = ' '.join(t.split()[:n])
+        for i in range(max(1, n - 2), min(len(ws), n + 3)):
+            if norm(ws[i - 1].word)[-1:] == norm(p)[-1:] and 4 <= ws[i - 1].end <= 8 and ws[i].start - ws[i - 1].end > .1:
+                c = int((ws[i - 1].end + min(.35, (ws[i].start - ws[i - 1].end) / 2)) * 24000); o = io.BytesIO(); w1 = wave.open(o, 'wb'); w1.setparams((1, 2, 24000, 0, 'NONE', '')); w1.writeframes(a[:c].tobytes()); w1.close(); print(f'образец {v}: {c / 24000:.1f} с | {u}', flush=True); return o.getvalue(), u
+    print(f'образец {v}: целиком {len(a) / 24000:.1f} с', flush=True); return b, t
 known = set(); bad = []
 for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
     if v not in V or (only and v not in only) or k in rec and os.path.exists(f'{OUT}/{k}.ogg'): continue
     if not os.path.exists(f'{O}/{v}_{lang}.flac'): continue
-    if v not in known: post('voices', {'name': v, 'ref_text': open(f'{O}/{v}_{lang}.txt').read(), 'wav_b64': base64.b64encode(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{O}/{v}_{lang}.flac', '-f', 'wav', '-bitexact', '-'], capture_output=True, check=True).stdout).decode()}); known.add(v)
+    if v not in known: b, rt = ref(v); post('voices', {'name': v, 'ref_text': rt, 'wav_b64': base64.b64encode(b).decode()}); known.add(v)
     s = t
     for a, b in NUM: s = s.replace(a, b)
     best = None
