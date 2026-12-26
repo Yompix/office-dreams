@@ -395,7 +395,7 @@ func station() -> void:
 	while busy: await wait_s(0.06); if my != run: return
 	busy = true; ui.clr(); ui.chips_clr(); if G.over: return
 	if sec <= 0.0:
-		walk_view(); Snd.fx("whistle"); ui.slip(D.t("ВРЕМЯ ВЫШЛО"), D.t("Поезд трогается. Кого не проверили, те остаются.")); await wait_s(2.2)
+		walk_view(); Snd.fx("whistle"); ui.slip(D.t("ВРЕМЯ ВЫШЛО"), D.t("Поезд трогается. Кто не в вагоне, тот остаётся.")); await wait_s(2.2)
 		if my != run: return
 	for p in ps: if p.st != "in": G.stat.left.append(p)
 	await depart()
