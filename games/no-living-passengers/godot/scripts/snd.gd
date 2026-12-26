@@ -93,11 +93,26 @@ func speak(text: String, v: Dictionary) -> Dictionary:
 			var z := int(gap * 22050.0) * 2; var e := PackedByteArray(); e.resize(z)
 			if not mute: buf.append_array(e)
 			t += z / 44100.0 / ps
+	var r := {} if mute else recorded(text, v)
+	if not r.is_empty(): # рот и буквы идут по живой записи: где тишина, рот закрыт
+		var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m; var x := int(e[0] * 25.0); if x < r.env.length() and r.env[x] == "0": e[2] = "m0"
+		vo[0].stream = r.w; vo[0].pitch_scale = 1.0; vo[0].volume_db = 2.0; vo[0].play()
+		if v.get("odd", false): vo[1].stream = r.w; vo[1].pitch_scale = 0.985; vo[1].volume_db = -9.0; vo[1].play()
+		return {"ev": ev, "dur": r.dur}
 	if not mute and buf.size() > 0:
 		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = buf
 		vo[0].stream = w; vo[0].pitch_scale = ps; vo[0].volume_db = 0.0; vo[0].play()
 		if v.get("odd", false): vo[1].stream = w; vo[1].pitch_scale = ps * 1.018; vo[1].volume_db = -3.0; vo[1].play()  # у попутчика голос чуть двоится
 	return {"ev": ev, "dur": t}
+
+## записанные голоса: data/voices_<язык>.json {ключ: [длина, громкость по 25 знаков в секунду]}, файлы voices/<язык>/<ключ>.ogg. Нет записи — говорит слогами
+var rec := {}; var rec_l := ""
+static func vkey(id: String, text: String) -> String: return (id + "|" + text).md5_text().left(12)
+func recorded(text: String, v: Dictionary) -> Dictionary:
+	if rec_l != D.lang: rec_l = D.lang; var p := "res://data/voices_%s.json" % D.lang; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else {}; rec = j if j is Dictionary else {}
+	var k := vkey(v.get("id", ""), text); if not rec.has(k): return {}
+	var w: AudioStream = load("res://voices/%s/%s.ogg" % [D.lang, k]); if w == null: return {}
+	return {"w": w, "dur": float(rec[k][0]), "env": str(rec[k][1])}
 
 func shut() -> void:
 	for p in vo: p.stop()

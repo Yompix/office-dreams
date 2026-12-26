@@ -4,11 +4,20 @@ const PAL := ["night", "cold", "night", "cold", "blood"]
 const ALL := ["breath", "eyes", "teeth", "hands"]
 const GOOD := ["bread", "cloth", "book", "photo", "shoes", "tool"]
 const ODD := ["tickets", "earth", "buttons", "empty", "hats"]
-const PLAN := [["H", "zoya", "R", "F", "tolik"], ["F", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
+const PLAN := [["H", "zoya", "R", "F", "tolik"], ["T", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
 const FEM := {"ехал": "ехала", "нашёл": "нашла", "надевал": "надевала", "забыл": "забыла", "считал": "считала", "выбирал": "выбирала", "проверял": "проверяла", "попросил": "попросила", "лежал": "лежала", "доехал": "доехала", "просрочен": "просрочена", "допил": "допила", "обронил": "обронила"}
 static var uid := 1
 
 static func pick(a: Array) -> Variant: return a[randi() % a.size()]
+## реплики не повторяются, пока не прозвучат все
+static var bags := {}
+static func deal(k: String, a: Array) -> Variant:
+	var b: Array = bags.get(k, []); b = b.filter(func(i): return i < a.size()); if b.is_empty(): b = mix(range(a.size())); if b.size() > 1 and b[-1] == bags.get(k + "!", -1): b.reverse()
+	var i: int = b.pop_back(); bags[k] = b; bags[k + "!"] = i; return a[i]
+## порядок на перроне: каждую партию другой; первый пассажир первой ночи и обе Норы стоят на своих местах
+static func plan(N: int) -> Array:
+	var L: Array = PLAN[N].duplicate(); if N == 0: return [L[0]] + mix(L.slice(1))
+	return mix(L.slice(0, 3)) + L.slice(3) if N == 4 else mix(L)
 static func mix(a: Array) -> Array: var b := a.duplicate(); b.shuffle(); return b
 static func fem(t: String, g: String) -> String:
 	if g != "f" or D.lang != "ru": return t
@@ -53,7 +62,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		var s := mix(signs(N)); for k in s.slice(0, 1 if N < 1 else 2 if N < 3 else 3): p.signs[k] = 1
 		if randf() < 0.75: p.bag[randi() % 3] = pick(ODD)
 		p.age = age + randi_range(12, 26)
-	if kind == "T": var s: String = pick(signs(N)); var tr: Array = D.S.trap[s]; p.signs[s] = 1; p.bag[randi() % 3] = tr[0]; p.check[s] = D.S.trapF.get(s, tr[1]) if g == "f" else tr[1]
+	if kind == "T": var s: String = "breath" if N == 1 else pick(signs(N)); var tr: Array = D.S.trap[s]; p.signs[s] = 1; p.bag[randi() % 3] = tr[0]; p.check[s] = D.S.trapF.get(s, tr[1]) if g == "f" else tr[1]
 	docs(p, {}, N)
 	if kind == "F" or rider and N > 0 and randf() < 0.35:
 		var L := ["name", "date"]; if N > 0: L.append("to")
@@ -75,10 +84,10 @@ static func face(g: String, G: Dictionary) -> String:  # 40 незнакомце
 
 static func answer(p: Dictionary, f: String) -> String:
 	if p.q.has(f): return p.q[f]
-	var odd: bool = p.rider and not p.has("key") and randf() < 0.55; var src: Dictionary = D.S.qR if odd else D.S.q; var t: String = pick(src.get(f, D.S.q.none)); var d: Dictionary = p.docs; var tk: Dictionary = d.get("ticket", {})
+	var odd: bool = p.rider and not p.has("key") and randf() < 0.55; var src: Dictionary = D.S.qR if odd else D.S.q; var t: String = deal(("qR " if odd else "q ") + f, src.get(f, D.S.q.none)); var d: Dictionary = p.docs; var tk: Dictionary = d.get("ticket", {})
 	return fem(t.replace("{n}", p.name).replace("{to}", tk.get("to", p.to)).replace("{d}", tk.get("date", "")).replace("{b}", str(p.get("born", ""))).replace("{from}", p.get("from", "")).replace("{u}", d.get("pass", {}).get("until", "")).replace("{age}", str(int(p.get("age", 40)))), p.g)
 
 static func voice(p: Dictionary) -> Dictionary:
 	if not p.has("voice"): var s := int(p.sd) * 37 % 100 / 100.0; p.voice = {"g": p.g, "pitch": 0.9 + s * 0.28 - int(D.PEOPLE.get(p.look, 0)) * 0.03, "odd": p.rider and not p.kind}
-	return p.voice
+	p.voice.id = {"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(p.key, p.key) if p.has("key") else "%s%d" % [p.g, int(p.sd) % 3 + 1]; return p.voice # чей записанный голос
 static func r0(p: Dictionary) -> bool: return p.rider and not p.kind  # «настоящий» попутчик

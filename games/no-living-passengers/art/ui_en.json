@@ -338,5 +338,6 @@
 "НАЗАД": "BACK",
 "Билет?": "Ticket?",
 "» дальше": "» next",
-"ВЫГОВОР %d/3": "REPRIMAND %d/3"
+"ВЫГОВОР %d/3": "REPRIMAND %d/3",
+"%s едет дальше. Купе %d.": "%s is on board. Compartment %d."
 }

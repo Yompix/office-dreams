@@ -61,5 +61,12 @@ func shots() -> void:
 		G.night = 4; G.found = {"lever": 1}; game.run += 1; game.station(); var t := 0
 		while t < 900 and not (game.ui.modal.visible): await fr(3); t += 3; if not game.line.is_empty(): game.tap_say()
 		await snap("eco_n5", 10); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(null); await fr(20); print("стоянка ", game.sec, " на перроне ", game.act.size()); game.X = 6.4; game.Z = 1.6; game.yaw = 0.95; await snap("eco_five", 30)
-	if on.call("scare"): game.scare("widow"); await snap("scare", 24)
+	if on.call("scare"): # три испуга подряд, по три кадра
+		for i in 3:
+			game.scare("widow"); for j in 3: await snap("scare%d%d" % [i, j], 9 if j else 5)
+			await fr(60)
+	if on.call("dark"): # третья ночь: свет погас, щиток, фигура за спиной; потом стук оставленного и радио
+		game.G.night = 2; game.room = "w7"; game.X = 7.0; game.Z = 0.75; game.yaw = -1.5; game.act = []; game.items = []; game.walk_view(); game.shot = {}; game.busy = false; game.on = true; game.T = 0.4; game.spots_f = game._night_spots; game.tick_f = Callable(); game.blackout(); await snap("dark0", 40); game.X = 5.0; game.Z = 0.7; game.yaw = 0.0; await snap("dark1", 20); game.beam = 9.0; await snap("dark2", 20)
+		game.beam = 0; game.busy = true; game._fuse(); await snap("dark3", 10); await snap("dark4", 12); await snap("dark5", 40); await fr(30); game.tap_say(); game.tap_say(); await fr(6); game.busy = false
+		var q: Dictionary = L.story("tolik", 0); q.has("x"); q.came = 1; game.G.stat.left = [q]; game.ev = []; game.knock_d = {"r": false, "n": 2, "till": 9.0, "p": q}; game.open_door(); await fr(50); await snap("left0", 40); game.tap_say(); game.tap_say(); await fr(12); await snap("left1", 20); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(1); await snap("left2", 60); game.tap_say(); game.tap_say(); await fr(10); print("вошёл: купе ", game.G.cab.map(func(c): return c.p.size()), " на перроне ", game.G.stat.left.size())
 	get_tree().quit()
