@@ -17,7 +17,7 @@ var warned := false
 var time_up := Callable()
 var line: Dictionary = {}
 var zoom := Callable()
-var scaring := false; var scare_n := -1; var scare_t := -1.0; var scare_look := ""
+var lit := false; var dim := false; var scaring := false; var scare_n := -1; var scare_t := -1.0; var scare_look := ""
 var tick_t := 0.0
 var glitch := 0.0
 # ходьба
@@ -70,8 +70,9 @@ func _process(dt: float) -> void:
 func overlay(dt: float) -> void:
 	tick_t += dt
 	if scaring: # три испуга по очереди: в лицо; сначала темнота, потом лицо; сверху вниз головой
-		scare_t += dt; var k := maxf(0.0, scare_t) / 0.9; var kind := scare_n % 3; var jit := float(D.cfg.scare); ui.show_full(scare_look, 12 if k < 0.35 else 13 if k < 0.7 else 14); ui.full.visible = scare_t >= 0.0
-		var z := (1.0 + minf(1.2, k) * 0.5) if D.cfg.scare else 1.0; ui.full.scale = Vector2(z, z); ui.full.rotation = sin(scare_t * 40) * 0.02 * jit + (PI if kind == 2 else 0.0); ui.full.position = ui.size / 2 - ui.full.pivot_offset - Vector2(0, ui.size.y * (0.9 * maxf(0.0, 1.0 - k * 4.0) + 0.12) if kind == 2 else 0.0)
+		scare_t += dt; var k := maxf(0.0, scare_t) / 0.9; var kind := scare_n % 3 if D.cfg.scare else 0; var land := ui.size.x > ui.size.y; var jit := float(D.cfg.scare); ui.show_full(scare_look, 12 if k < 0.35 else 13 if k < 0.7 else 14); ui.full.visible = scare_t >= 0.0
+		var z := ((1.5 if kind == 1 else 1.12 if kind == 2 else 1.0) + minf(1.2, k) * (0.2 if land else 0.5)) if D.cfg.scare else 1.0; if land and kind == 1: z = 1.2 + minf(1.2, k) * 0.2
+		ui.full.scale = Vector2(z, z); ui.full.rotation = sin(scare_t * 40) * 0.02 * jit + (PI if kind == 2 else 0.0); ui.full.position = ui.size / 2 - ui.full.pivot_offset - Vector2(0, ui.size.y * (0.9 * maxf(0.0, 1.0 - k * 4.0) + (0.0 if land else 0.12)) if kind == 2 else 0.0)
 		if scare_t > 1.05: scaring = false; scare_t = -1.0; ui.show_full("", 0)
 	if zoom.is_valid(): zoom.call()
 	elif ui.close.visible: ui.show_close(null, 0, 1, 1, "night")
@@ -238,14 +239,14 @@ func camera(dt: float) -> void:
 	cut = false; was_shot = not shot.is_empty(); for q in ["x", "y", "z", "pitch", "fov", "ox", "oy", "d"]: C[q] += (t[q] - C[q]) * k
 	C.yaw += wrapf(t.yaw - C.yaw, -PI, PI) * k; C.roll = sin(tick_t * 0.8) * 0.004 if room != "perron" else 0.0
 
-func power() -> float: return 0.1 if int(G.get("dark", 0)) == 2 else (0.45 if randf() < 0.06 else 0.16) if hunting else (0.42 if G.dark else 1.0) * (0.75 if G.get("heat", 1.0) <= 0 else 1.0)
+func power() -> float: return 1.0 if lit else 0.1 if int(G.get("dark", 0)) == 2 else (0.45 if randf() < 0.06 else 0.16) if hunting else (0.42 if G.dark else 1.0) * (0.75 if G.get("heat", 1.0) <= 0 else 1.0)
 func state() -> Dictionary:
 	if not shot.is_empty() or G.is_empty():
 		var o := {"room": shot.get("room", "perron0"), "actors": shot.get("actors", []), "power": 1.0}; o.merge(shot.get("st", {}), true); return o
 	var r := rid(); var dk := bool(rm(r).dark); var lit: bool = beam > 0 or dk and G.batt > 0; var I := []
 	for i in items: if i.room == room: I.append({"x": i.x, "z": i.z, "y": i.y, "t": "page" if i.k is int else "key" if str(i.k).begins_with("key") else "box"})
 	if on and not busy: for s: Dictionary in spots_c: if s.get("mark", false): I.append({"x": s.x, "z": s.z, "y": s.get("my", 1.95), "t": "mark"})
-	return {"room": r, "actors": act.filter(func(a): return a.room == room), "items": I, "doors": doors, "locked": G.cab.map(func(c): return c.lock) if G.has("cab") else [0, 0, 0, 0], "power": 1.0 if room == "perron" else power(), "beam": 1.0 if lit else 0.0, "hold": "" if not focus.is_empty() or zoom.is_valid() else "lamp" if lit else hold, "step": dist, "mine": mine, "lift": (ui.pad_h + ui.size.y - ui.safe.end.y) / ui.size.y if ui.pad_h > 0 else 0.0, "heat": G.get("heat", 1.5)}
+	return {"room": r, "actors": act.filter(func(a): return a.room == room and (room == "perron" or Vector2(a.x - C.x, a.z - C.z).length() > 0.42)), "items": I, "doors": doors, "locked": G.cab.map(func(c): return c.lock) if G.has("cab") else [0, 0, 0, 0], "power": 1.0 if room == "perron" else power(), "beam": 1.0 if lit else 0.0, "hold": "" if not focus.is_empty() or zoom.is_valid() else "lamp" if lit else hold, "step": dist, "mine": mine, "palm": G.get("box", {}).has("palm"), "lift": (ui.pad_h + ui.size.y - ui.safe.end.y) / ui.size.y if ui.pad_h > 0 else 0.0, "heat": G.get("heat", 1.5)}
 
 # ---------- управление: слева джойстик, справа осмотр, касание — подойти
 func can() -> bool: return on and not busy and not ui.modal.visible and not menu.visible
@@ -676,15 +677,25 @@ func board(p: Dictionary) -> int: # тот, кого оставили, вошё�
 		p.st = "in"; p.out = false; p.next = T + 0.15; p.req = ""; p.seat = 1 if c.p.any(func(x): return x.seat == 0) else 0; c.p.append(p); var a := man(p, 0, 0, {"room": "w7", "cab": i, "seat": p.seat}); sit_down(a); act.append(a); return i
 	return -1
 ## третья ночь: во всём поезде гаснет свет, щиток у купе проводника
-func blackout() -> void: G.dark = 2; Snd.fx("flick"); Snd.fx("door", 0.5); buzz(200); ui.slip(S.dark3[0], S.dark3[1]); ev.append([T + 0.09, "dark2"]); ev.sort_custom(func(a, b): return a[0] < b[0])
-func _fuse() -> void:
-	var my := run; Snd.fx("click"); walk_view(); var a := {"p": {}, "key": "fuse", "sd": 6, "look": "major", "x": clampf(X - 1.5, 0.6, 15.0), "z": 0.75, "pose": "stand", "still": true, "room": "w7", "odd": 0.9, "size": 1.0, "fz": 9}; act.append(a); await wait_s(0.2); if my != run: return
-	look_at_p(a); await wait_s(0.5) # пока темно, кто-то встаёт за спиной
+func blackout() -> void: dim = G.dark == 1; G.dark = 2; Snd.fx("flick"); Snd.fx("door", 0.5); buzz(200); ui.slip(S.dark3[0], S.dark3[1]); ev.append([T + 0.09, "dark2"]); ev.sort_custom(func(a, b): return a[0] < b[0])
+func _fuse() -> void: # щелчок, поворот в темноте, вспышка: за спиной стоит кто-то с лицом из зеркала
+	var my := run; var fx := {"x": 4.85, "z": 1.5, "pose": "stand", "size": 0.93, "key": "fuse"}; walk_view(); ui.slip_p.visible = false; look_at_p(fx); Snd.fx("click"); await wait_s(0.45)
 	if my != run: return
-	G.dark = 0; Snd.fx("scare", 0, -14.0); buzz(120); await wait_s(0.42)
+	var far := func(x: float) -> float: return act.filter(func(q): return q.room == "w7").map(func(q): return Vector2(q.x - x, q.z - 0.75).length()).reduce(func(m, d): return minf(m, d), 9.0)
+	Z = 0.75; var xl := clampf(X - 1.5, 0.6, 15.0); var xr := clampf(X + 1.5, 0.6, 15.0); var a := {"p": {}, "key": "fuse", "sd": 6, "look": "me", "x": xr if far.call(xr) >= far.call(xl) else xl, "z": 0.75, "pose": "stand", "still": true, "room": "w7", "odd": 0.9, "act": "claw", "size": 1.0, "fz": 9}
+	var hid := act.filter(func(q): return q.room == "w7" and (Vector2(q.x - a.x, q.z - 0.75).length() < 1.7 or Vector2(q.x - X, q.z - 0.75).length() < 1.5)); for q in hid: q.room = "-" # никто не должен слиться с фигурой
+	act.append(a); look_at_p(a); await wait_s(0.6)
 	if my != run: return
-	Snd.fx("flick"); act.erase(a); await wait_s(0.3); if my != run: return
-	await say("", S.dark3on, true); walk_view()
+	lit = true; Snd.fx("scare", 0, -14.0); buzz(120); await wait_s(0.3)
+	if my != run: return
+	a.x += signf(X - a.x) * 0.3; await wait_s(0.16)
+	if my != run: return
+	Snd.fx("flick"); lit = false; act.erase(a); G.dark = 2; await wait_s(0.16)
+	if my != run: return
+	G.dark = 1 if dim else 0; G.box.palm = 1; lit = true; for q in hid: q.room = "w7"
+	look_at_p(fx); await wait_s(0.35)
+	if my != run: return
+	await say("", S.dark3on, true); lit = false; walk_view()
 func hunt() -> void:
 	G.hunts += 1; Snd.duck(0.3); Snd.fx("flick"); hunting = true; glitch = 0.05; var n := 0; var N2: bool = G.night > 1
 	for x in riders():
@@ -729,7 +740,7 @@ func shine() -> void:
 	var h := act.filter(func(a): return a.get("hunt", false) and not a.flee and sees(a)); if h.is_empty(): return
 	for a in h: a.flee = true; a.act = "shield"; a.eat = 0.0; a.stun = 0.95; a.lit = 1.3; go_seat(a)
 	Snd.fx("bad"); ui.slip(D.t("СВЕТ"), D.t("Попутчик: %s. Купе %d.") % [", ".join(h.map(func(a): return a.p.name.split(" ")[0])), h[0].cab + 1])
-func scare(look: String) -> void: Snd.fx("scare", 0, 0.0 if D.cfg.scare else -12.0); buzz(500); scare_look = look; scare_n += 1; scare_t = -0.55 if scare_n % 3 == 1 else 0.0; scaring = true; await wait_s(1.65 if scare_n % 3 == 1 else 1.1)
+func scare(look: String) -> void: Snd.fx("scare", 0, 0.0 if D.cfg.scare else -12.0); buzz(500); scare_look = look; scare_n += 1; var late: bool = scare_n % 3 == 1 and D.cfg.scare; scare_t = -0.55 if late else 0.0; scaring = true; await wait_s(1.65 if late else 1.1)
 func kill(p: Dictionary, v: Dictionary, i: int) -> void:
 	var my := run; if G.over or not alive().any(func(x): return x.p.id == v.id) or not alive().any(func(x): return x.p.id == p.id): return
 	busy = true; drop(v); G.stat.killed.append(v); G.died += 1; await scare(p.look)
@@ -766,7 +777,12 @@ func open_door() -> void:
 		if i >= 0:
 			G.stat.left.erase(who); G.mercy += 0.5; if not who.rider: G.left -= 1
 			if who.has("key"): G.met[who.key] = 1
-			ui.slip(D.t("ТАМБУР"), D.t("%s едет дальше. Купе %d.") % [who.name, i + 1]); await say(who, who.ok if who.get("ok", "") != "" else Folk.fem(Folk.deal("leftTy", S.leftTy), who.g), true); return
+			var a := act_of(who); who.out = true; a.pose = "stand"; a.x = 15.15; a.z = 0.75; a.puff = not who.signs.has("breath"); X = minf(X, 13.95); Z = 0.75; await ui.fade(true); cut = true; look_at_p(a); Snd.fx("wind"); await ui.fade(false)
+			if my != run: return
+			await say(who, who.ok if who.get("ok", "") != "" else Folk.fem(Folk.deal("leftTy", S.leftTy), who.g), true)
+			if my != run: return
+			await ui.fade(true); who.out = false; sit_down(a); walk_view(); cut = true; ui.slip(D.t("ТАМБУР"), D.t("%s едет дальше. Купе %d.") % [who.name, i + 1]); await ui.fade(false); return
+		G.mercy += 0.5; ui.slip(D.t("ТАМБУР"), D.t("Свободных мест нет. Человек согрелся в тамбуре и сошёл на полустанке.")); G.stat.left.erase(who); return
 	if not r:
 		if g[1] != "": await gain(g[1])
 		else: G.mercy += 0.5; G.money += 4; ui.slip(D.t("ТАМБУР"), D.t("Человек постоял рядом и оставил монеты."))
@@ -812,7 +828,7 @@ func _night_spots() -> Array:
 			var c: Dictionary = G.cab[i]; var x := 6.0 + i * 2; if ic == i: continue
 			o.append({"id": "cab%d" % i, "x": x, "z": 1.5, "y": 1.2, "r": 1.2, "t": D.t("Купе %d") % (i + 1), "s": D.t("заперто до утра") if c.lock else ", ".join(c.p.filter(func(p): return not p.out).map(func(p): return p.name.split(" ")[0])) if c.p.any(func(p): return not p.out) else D.t("пусто"), "off": c.lock, "my": 2.08, "mark": c.p.any(func(p): return p.req != "" and not p.out), "go": _go_cab.bind(x)})
 			if G.locks and not c.lock and c.p.size(): var ou: bool = c.p.any(func(p): return p.out); o.append({"id": "lock%d" % i, "x": x + 0.62, "z": 1.45, "y": 1.0, "r": 1.0, "pri": 0.12, "t": D.t("Запереть купе %d") % (i + 1), "s": D.t("кто-то вышел") if ou else D.t("замков %d") % G.locks, "off": ou, "go": func(): G.locks -= 1; c.lock = true; Snd.fx("lock"); ui.slip(D.t("ЗАПЕРТО"), D.t("Из этого купе до утра никто не выйдет.")); await wait_s(0.3)})
-		if G.dark == 2: o.append({"id": "fuse", "x": 4.85, "z": 1.45, "y": 1.4, "r": 1.4, "pri": -0.3, "t": S.dark3btn, "mark": true, "my": 2.0, "go": _fuse})
+		if G.dark == 2 and Z < 1.5: o.append({"id": "fuse", "x": 4.85, "z": 1.45, "y": 1.4, "r": 1.4, "pri": -0.3, "t": S.dark3btn, "mark": true, "my": 1.78, "go": _fuse})
 		if ic == -1: o.append({"id": "mirror", "x": 13.7, "z": 1.45, "y": 1.6, "r": 1.3, "t": D.t("Зеркало"), "mark": G.mir != N, "my": 2.12, "go": _mirror}); o.append({"id": "win", "x": 11.2, "z": 0.05, "y": 1.5, "r": 1.2, "pri": 0.15, "t": D.t("Посмотреть в окно"), "go": func(): Snd.fx("wind"); await say("", S.windows[N], true)})
 		o.append({"id": "out", "x": 0.1, "z": 0.75, "y": 1.4, "t": D.t("Восьмой вагон"), "s": D.t("дверь открыта"), "mark": not got("seat"), "my": 2.1, "go": go_room("w8", 12.3, 1.5, -1.57)} if got("key8") else {"id": "out", "x": 0.1, "z": 0.75, "y": 1.4, "t": D.t("Дверь в вагон 8"), "s": D.t("заперта"), "off": true})
 		o.append({"id": "far", "x": 15.9, "z": 0.75, "y": 1.4, "t": D.t("Ответить на стук"), "mark": true, "my": 2.1, "go": open_door} if not knock_d.is_empty() else {"id": "far", "x": 15.9, "z": 0.75, "y": 1.4, "t": D.t("В ресторан"), "s": D.t("вагон 6"), "mark": not got("crew"), "my": 2.1, "go": go_room("w6", 0.7, 1.05, 1.57)} if got("key6") else {"id": "far", "x": 15.9, "z": 0.75, "y": 1.4, "t": D.t("Дверь в ресторан"), "s": D.t("заперта, нужен ключ"), "off": true})
@@ -890,7 +906,7 @@ func talk(a: Dictionary) -> void:
 			if my != run: return
 		elif v == "req":
 			var k: String = p.req
-			if k == "lamp": G.dark = 1; p.req = ""; Snd.fx("flick"); await say(p, Q.lamp[1], true)
+			if k == "lamp": dim = true; G.dark = maxi(1, int(G.dark)); p.req = ""; Snd.fx("flick"); await say(p, Q.lamp[1], true)
 			elif k == "door": G.heat = maxf(0, G.heat - 1.4); p.req = ""; Snd.fx("door"); Snd.fx("wind"); await say(p, Q.door[1], true)
 			else:
 				if k == "sit": hush(); await wait_s(1.8)

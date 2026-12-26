@@ -13,7 +13,7 @@ func _process(_d: float) -> void:
 	if ui.modal.visible:
 		var o: Array = ui.modal.get_meta("o"); var t: String = _title(); quiet = 0; hit("карточка"); var ok := o.filter(func(x): return not x.get("d", false)); var c: Dictionary = ok[0]
 		if g.end_k != "" and o[-1].t == D.t("В главное меню"): fin("КОНЕЦ " + g.end_k); return
-		if t == D.t("КИОСК"): var sp := ok.filter(func(x): return x.get("v", "") in ["fine", "tele"]); c = sp[0] if sp.size() else ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 else o[-1]
+		if t == D.t("КИОСК"): var sp := ok.filter(func(x): return x.get("v", "") in ["fine", "tele"]); c = sp[0] if sp.size() else ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 and ok.any(func(x): return x.get("v", "") in ["coal", "batt", "locks"]) else o[-1]
 		elif t == D.t("ОТПРАВИТЬ ПОЕЗД?"): c = o[1] if randf() < 0.9 else o[0]
 		elif t == D.t("БИЛЕТА НЕТ"): c = ok[0]
 		elif t == D.t("ОТКРЫТЬ?"): c = o[1] if (how == "wise" and not g_r) or how == "kind" or how == "random" and randf() < 0.5 else o[0]

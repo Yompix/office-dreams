@@ -9,7 +9,7 @@ var train: MeshInstance3D # заставка: поезд за табличкой
 var mine: TextureRect # рука проводника: берёт и отдаёт бумаги, чай
 var room := ""
 var R: Dictionary
-var lamps: Array = []
+var lamps: Array = []; var fusem: ShaderMaterial; var palm := false
 var mats: Array[ShaderMaterial] = []
 var doors: Array = []
 var win: MeshInstance3D
@@ -60,7 +60,7 @@ func _mesh(v: PackedFloat32Array, t: String) -> void:
 		if not fl and g.dot(nn) > 0.0: o = [tri, tri + 2, tri + 1]; p = [p[0], p[2], p[1]]
 		for i in 3: var q: int = o[i] * 8; P[tri + i] = p[i]; N[tri + i] = Vector3.UP if fl else nn; U[tri + i] = Vector2(v[q + 3], v[q + 4]); C[tri + i] = Color(1.0 if fl else 0.0, 0, 0)
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; var sm := Fig.mat(tex(t)); mi.material_override = sm; mats.append(sm); root.add_child(mi); sm.set_meta("lamp", t == "lamp")
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; var sm := Fig.mat(tex(t)); mi.material_override = sm; mats.append(sm); root.add_child(mi); sm.set_meta("lamp", t == "lamp"); if t == "fuse": fusem = sm; palm = false
 	if room == "splash" and t == "side7":
 		train = mi; for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; mi.add_child(o)
 
@@ -89,6 +89,7 @@ func sync(st: Dictionary, dt: float) -> void:
 		var o: OmniLight3D = lamps[i]; var fl := 1.0 + 0.05 * sin(time * 9.0 + o.position.x * 3.0)
 		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
 		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
+	if room == "w7" and fusem and palm != bool(st.get("palm", false)): palm = not palm; fusem.set_shader_parameter("tex", tex("fuse2" if palm else "fuse"))
 	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
 	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (0.12 if pw < 0.12 and m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
