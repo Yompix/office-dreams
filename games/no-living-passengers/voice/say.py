@@ -2,7 +2,7 @@
 import json, sys, os, base64, io, re, subprocess, urllib.request, threading, difflib, wave
 import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); lang, L, O = sys.argv[1:4]; only = sys.argv[4].split(',') if len(sys.argv) > 4 else None; P = os.environ.get('PORT', '8080')
-V = json.load(open(H + '/voices.json')); OUT = f'{H}/../godot/voices/{lang}'; J = f'{H}/../godot/voices/{lang}.json'; os.makedirs(OUT, exist_ok=True); rec = json.load(open(J)) if os.path.exists(J) else {}
+V = json.load(open(H + '/voices.json')); G = os.environ.get('OUT', H + '/../godot/voices'); OUT = f'{G}/{lang}'; J = f'{G}/{lang}.json'; os.makedirs(OUT, exist_ok=True); rec = json.load(open(J)) if os.path.exists(J) else {}
 NUM = {'ru': [('613-го', 'шестьсот тринадцатого'), ('613-й', 'шестьсот тринадцатый'), ('613', 'шестьсот тринадцать'), ('№ ', 'номер ')], 'en': [('613', 'six thirteen')]}[lang]
 from faster_whisper import WhisperModel
 W = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
