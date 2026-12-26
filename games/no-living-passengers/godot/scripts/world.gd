@@ -56,7 +56,7 @@ func load_room(id: String) -> void:
 		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.75, 1.35); stove.omni_range = 2.6; root.add_child(stove)
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
-	var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
+	hard = float(R.get("hard", 0.0)); var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
 	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out); _no_prints()
 
 func _mesh(v: PackedFloat32Array, t: String) -> void:
@@ -73,7 +73,10 @@ func _mesh(v: PackedFloat32Array, t: String) -> void:
 
 # ---------- следы ----------
 func _no_prints() -> void: pr.clear(); pr.resize(PN); pr_i = 0; my_step = -1; for i in PN: prints.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-func _print(x: float, z: float, ya: float, key: String, hold := false) -> void: pr[pr_i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0}; pr_i = (pr_i + 1) % PN
+var hard := 0.0 # до этой глубины под ногами камень или доски: следов нет
+func _print(x: float, z: float, ya: float, key: String, hold := false) -> void:
+	if z < hard: return
+	pr[pr_i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0}; pr_i = (pr_i + 1) % PN
 ## живой оставляет след там, где стопа коснулась снега; кто пришёл раньше тебя, стоит в конце своей цепочки
 func _trail(a: Dictionary, f: Fig) -> void:
 	var n := int(floor(float(a.get("dist", 0.0)) / 0.46 + 0.001)); var kx := cos(f.rotation.y); var kz := -sin(f.rotation.y)

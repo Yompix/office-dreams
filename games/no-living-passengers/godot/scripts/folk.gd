@@ -38,7 +38,7 @@ static func docs(p: Dictionary, c: Dictionary, N: int) -> Dictionary:
 	var d := {}; p.docs = d
 	if c.get("noDocs", false): return p
 	if not c.get("noTicket", false): d.ticket = {"name": c.get("ticketName", p.name), "to": p.to, "date": "%s.%s" % [D.S.days[N], str(int(c.get("dateYear", D.S.year)))], "num": randi_range(1000, 9998)}
-	d["pass"] = {"name": c.get("full", p.name), "born": str(p.get("born", "20")), "from": p.get("from", ""), "until": str(p.get("until", "60")), "photo": p.look}
+	d["pass"] = {"name": c.get("full", p.name), "born": str(p.get("born", "20")), "from": p.get("from", ""), "until": str(p.get("until", "60")), "photo": c.get("photo", p.look)}
 	if c.has("paper"): d.paper = c.paper
 	return p
 
@@ -57,7 +57,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		sn = pick(names.s); nm = "%s %s" % [pick(names[g]), sn]
 		if not G.used.has(nm): break
 	G.used[nm] = 1; var look := face(g, G); var ag := int(D.PEOPLE.get(look, 0)); var age := randi_range(55, 74) if ag > 1 else randi_range(36, 51) if ag == 1 else randi_range(19, 32); var Y := int(D.S.year); uid += 1
-	var p := {"id": uid, "sd": uid, "g": g, "look": look, "name": nm, "rider": rider, "kind": false, "to": pick(D.S.route.slice(mini(N, 3))), "born": "%02d" % ((Y + 100 - age) % 100), "age": age, "from": pick(D.S.towns), "until": str(Y + 1 + randi() % 6), "signs": {}, "q": {}, "check": {}, "bag": mix(GOOD).slice(0, 3), "flaw": ""}
+	var p := {"id": uid, "sd": uid, "g": g, "look": look, "name": nm, "rider": rider, "kind": false, "to": pick(D.S.route.slice(mini(N, 3))), "born": "%02d" % ((Y + 100 - age) % 100), "age": age, "from": pick(D.S.towns.filter(func(t): return not t in D.S.stations[N])), "until": str(Y + 1 + randi() % 6), "signs": {}, "q": {}, "check": {}, "bag": mix(GOOD).slice(0, 3), "flaw": ""}
 	if rider:
 		var s := mix(signs(N)); for k in s.slice(0, 1 if N < 1 else 2 if N < 3 else 3): p.signs[k] = 1
 		if randf() < 0.75: p.bag[randi() % 3] = pick(ODD)
