@@ -336,6 +336,7 @@ func tap(p: Vector2) -> void:
 	var h := o + n * (-o.y / n.y); var st := stand({"x": h.x, "z": h.z}); goal = {"way": route(room, X, Z, st.x, st.y)}
 func burn() -> void: # уголь кончился — последний огонь на ночь, чтобы было куда бежать
 	G.used.crate = 1; G.money -= mini(5, G.money); G.heat = 0.6; Snd.fx("coal"); Snd.fx("knock"); ui.slip(D.t("ОГОНЬ"), D.t("Ящик горит. Второго сегодня нет.")); await wait_s(0.5)
+func chased(a: Dictionary) -> bool: return a.get("hunt", false) and not a.flee and a.get("me", false)
 func can_whistle() -> bool: return G.batt < 1 and hunting and room == "w7" and act.any(func(a): return a.get("hunt", false) and not a.flee and not a.get("me", false))
 func whistle() -> void: # фонарь сел, а он идёт за пассажиром: свистнуть, увести на себя и довести до огня
 	Snd.fx("pea"); buzz(60)
@@ -348,7 +349,8 @@ func flash() -> void:
 		if not missed: missed = true; G.batt += 1
 		ui.slip(D.t("МИМО"), D.t("Подойди ближе и посмотри прямо на него."))
 func walk_ui() -> void:
-	var s := near(); var out := room == "perron"; ui.act = {"t": (pc.key("use") + " · " if pc and not s.is_empty() else "") + s.get("t", ""), "s": s.get("s", ""), "off": s.get("off", false), "show": not s.is_empty(), "i": "talk" if not out and str(s.get("id", "")).begins_with("p") and s.get("id", "") != "piano" and not str(s.get("id", "")).begins_with("pg") else Icon.of(str(s.get("id", "")))}; ui.lamp = {"t": (pc.key("lamp") + " · " if pc else "") + D.t("Фонарь"), "s": D.t("заряд %d") % G.batt if G.batt else D.t("сел"), "off": G.batt < 1, "show": not out and not rm().dark}; if not out and can_whistle(): ui.lamp.t = (pc.key("lamp") + " · " if pc else "") + D.t("Свисток"); ui.lamp.s = D.t("отвлечь на себя"); ui.lamp.off = false; ui.lamp.i = "whistle"
+	var s := near(); var out := room == "perron"; ui.act = {"t": (pc.key("use") + " · " if pc and not s.is_empty() else "") + s.get("t", ""), "s": s.get("s", ""), "off": s.get("off", false), "show": not s.is_empty(), "i": "talk" if not out and str(s.get("id", "")).begins_with("p") and s.get("id", "") != "piano" and not str(s.get("id", "")).begins_with("pg") else Icon.of(str(s.get("id", "")))}; ui.lamp = {"t": (pc.key("lamp") + " · " if pc else "") + D.t("Фонарь"), "s": D.t("заряд %d") % G.batt if G.batt else D.t("сел"), "off": G.batt < 1, "show": not out and not rm().dark}; if not out and can_whistle(): ui.lamp.t = (pc.key("lamp") + " · " if pc else "") + D.t("Свисток"); ui.lamp.s = D.t("отвлечь"); ui.lamp.off = false; ui.lamp.i = "whistle"
+	elif not out and G.batt < 1 and hunting and room == "w7" and act.any(chased): ui.lamp.s = D.t("беги к печке") if G.heat > 0.15 else D.t("разожги печку")
 	ui.joy_show = D.mob or D.args.has("joy"); if ui.pad_h == 0 and ui.joy_show and not ui.land: ui.layout()
 	ui.info.visible = true; ui.hud.set_task(task if out else task_now()); var kit := {} if out else {"fire": G.heat}; for k in ["coal", "tea", "batt", "locks"]: kit[k] = G[k]
 	ui.hud.set_kit(kit)
@@ -884,7 +886,7 @@ func hunt() -> void:
 		if x.c.lock: continue
 		a.hunt = true; a.act = "claw"; a.odd = 1.0; a.still = false; a.going = false; a.eat = 0.0; a.wait = 4.5 if room == "w7" else 10.0; a.vic = {}; a.me = N2 and n == 0 and randf() < 0.4; a.flee = false; x.p.out = true; send(a, 6 + x.i * 2, 0.72); n += 1
 	if n: guide.once("hunt", D.t("Попутчик вышел в коридор и ищет жертву. Подойди, посмотри прямо на него и нажми «Фонарь»: он уйдёт. Фонарь сел? Нажми «Свисток», и он пойдёт за тобой. Веди его к горящей печке: огня он боится."), func(): return ui.lamp_r, func(): return hunting)
-	if n: Snd.music("hunt"); ui.slip(D.t("СВЕТ МИГНУЛ") if room == "w7" else D.t("ШУМ В СЕДЬМОМ"), ((D.t("Фонарь сел. Свистни и веди попутчика к печке!") if G.heat > 0.15 else D.t("Фонарь сел, печка остыла. Разожги её и свистни!")) if G.batt < 1 else D.t("Кто-то вышел в коридор. Свети!") if G.hunts < 3 else "") if room == "w7" else D.t("Беги назад!")); buzz(250); Snd.fx("wind"); Snd.fx("heart", 0.8); Snd.fx("heart", 1.8); Snd.fx("heart", 2.7)
+	if n: Snd.music("hunt"); ui.slip(D.t("СВЕТ МИГНУЛ") if room == "w7" else D.t("ШУМ В СЕДЬМОМ"), ((D.t("Фонарь сел, а он идёт за тобой. Беги к печке!") if G.heat > 0.15 and act.any(chased) else D.t("Фонарь сел. Свистни и веди попутчика к печке!") if G.heat > 0.15 else D.t("Фонарь сел, печка остыла. Разожги её и свистни!")) if G.batt < 1 else D.t("Кто-то вышел в коридор. Свети!") if G.hunts < 3 else "") if room == "w7" else D.t("Беги назад!")); buzz(250); Snd.fx("wind"); Snd.fx("heart", 0.8); Snd.fx("heart", 1.8); Snd.fx("heart", 2.7)
 	else: ui.slip(D.t("СВЕТ МИГНУЛ"), D.t("Все на местах.") if G.hunts < 3 else ""); hunting = false
 func hunt_over(a: Dictionary) -> void:
 	a.act = ""; a.hunt = false; a.lit = 0.0; a.stun = 0.0; a.odd = 0.0; a.flee = false; a.still = true; sit_down(a); a.p.next = 2.0

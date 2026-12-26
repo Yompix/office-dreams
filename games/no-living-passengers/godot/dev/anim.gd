@@ -63,6 +63,12 @@ func run(tl: Node) -> void:
 			if i == 150: g.beam = 3.0; g.shine()
 			await get_tree().process_frame
 			if i % ev == 0: await shoot("hunt")
+	if "pea" in W: # фонарь сел: кнопка «Свисток», попутчик идёт на свист
+		g.room = "w7"; g.G.night = 2; var p: Dictionary = load("res://scripts/folk.gd").random("R", g.G); p.req = ""; p.seat = 0; p.next = 9.0; p.out = false; p.look = who; var a: Dictionary = g.man(p, 0, 0, {"room": "w7", "cab": 0, "seat": 0, "still": true}); g.sit_down(a); g.act = [a]; g.G.cab[0].p = [p]; g.X = 3.0; g.Z = 0.75; g.yaw = PI / 2; g.on = true; g.busy = false; g.cut = true; g.walk_view(); g.spots_f = g._night_spots; g.tick_f = (func(dt): g.drive(a, dt)); await t.fr(10); g.G.batt = 0; g.G.heat = 0.6; g.hunt(); a.me = false; a.wait = 0.3; n = 0
+		for i in fr:
+			if i == 200: g.flash()
+			await get_tree().process_frame
+			if i % ev == 0: await shoot("pea")
 	if "board" in W: # впустили: идёт в вагон мимо остальных
 		g.room = "perron"; g.G.night = 1; var A := []; for q in [["m06", 5.75, 3.05], ["zoya", 4.1, 2.3], ["prof", 7.4, 2.3]]: A.append(mk(q[0], q[1], q[2], {"room": "perron", "tracks": true, "puff": true}))
 		g.act = A; g.X = 1.2; g.Z = 3.4; cam("perron1", 3.6, 1.6, 3.6, 2.2, 1.0, 0.6, A, {}, 0.95); await t.fr(12); g.send(A[0], 2, 0.5); A[0].p.st = "in"; A[1].p.st = "wait"; A[2].p.st = "wait"; n = 0
