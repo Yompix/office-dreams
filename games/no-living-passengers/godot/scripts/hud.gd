@@ -2,11 +2,13 @@ class_name Hud extends Control
 ## Вещи проводника вместо строк: карманные часы, эмалевая табличка станции, поручение на бумажке, ремень с запасами, талон с выговорами.
 var ui: UI; var st := ""; var ck := ""; var count := false; var sec := 0.0; var tot := 1.0; var strikes := 0; var money := 0; var night := ""
 var task := ""; var old := ""; var task_t := 9.0   # новое поручение: старое зачёркивается, уезжает, приезжает новое
-var kit := {}; var was := {}; var pop := {}; var time := 0.0; var h := 58.0; var tk := 0.0
+var kit := {}; var was := {}; var pop := {}; var time := 0.0; var h := 58.0; var tk := 0.0; var task_r := Rect2(); var belt_r := Rect2(); var watch_r := Rect2(); var loss := 0; var loss_t := 9.0
+## проверка съела время: красное «–10 с» падает от часов
+func lose(n: int) -> void: loss = n; loss_t = 0.0
 func info_live() -> bool: return ui.info.visible and task_t < 1.4 or was_info != ui.info.visible
 var was_info := false
 func _process(dt: float) -> void:
-	time += dt; var live := pop.size() > 0 or info_live(); if ui.info.visible and task_t < 9: task_t += dt
+	time += dt; loss_t += dt; var live := pop.size() > 0 or info_live() or loss_t < 1.7; if ui.info.visible and task_t < 9: task_t += dt
 	tk -= dt; for k in pop.keys(): pop[k] -= dt; if pop[k] <= 0: pop.erase(k)
 	if live or tk <= 0: tk = 0.2; queue_redraw()
 func set_task(t: String) -> void:
@@ -44,6 +46,8 @@ func _draw() -> void:
 	if strikes:
 		var q := Rect2(m.position.x - 74, y + 2, 68, 34); plate(q, UI.RED, UI.INK, 4.0)
 		for i in 3: var c := q.position + Vector2(14 + i * 20, 17); draw_circle(c, 7.0, UI.INK if i < strikes else Color(UI.CREAM, 0.25)); draw_arc(c, 7.5, 0, TAU, 20, UI.CREAM, 1.5)
+	watch_r = Rect2(o.x + 6, o.y + 2, maxf(74.0, r.end.x - o.x), 70)
+	if loss_t < 1.6: var q := Rect2(r.end.x + 8, o.y + 18 + loss_t * 14, 84, 32); UI.hud_plate(self, q, Color(UI.RED, minf(1.0, 3.2 - loss_t * 2)), UI.INK, 5.0, 2.0, false); draw_string(ui.head, Vector2(q.position.x, q.position.y + 24), D.t("–%d с") % loss, HORIZONTAL_ALIGNMENT_CENTER, 84, 23, Color(UI.CREAM, minf(1.0, 3.2 - loss_t * 2)))
 	h = 66.0; was_info = ui.info.visible
 	if ui.info.visible and task != "": _task(o, W)
 	if ui.info.visible and kit.size(): _belt(s, W)
@@ -66,11 +70,11 @@ func _lines(t: String, w: float, fs: int) -> PackedStringArray:
 	if cur != "": o.append(cur)
 	return o
 func _task(o: Vector2, W: float) -> void:
-	var done := task_t < 0.9 and old != ""; var t := old if done else task; var fs := int(16 * ff()); var w := minf(W - 40, 400.0); var L := _lines(t, w - 52, fs); var lh := fs + 5; var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var done := task_t < 0.9 and old != ""; var t := old if done else task; var fs := int(16 * ff()); var w := minf(W - 40, 400.0); var L := _lines(t, w - 64, fs); var lh := fs + 5; var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	w = tw + 54; var H := L.size() * lh + 18.0; var x := 0.0
 	if done: x = -(w + 30) * pow(clampf((task_t - 0.6) / 0.3, 0, 1), 2)
 	else: x = -(w + 30) * pow(1.0 - clampf((task_t - 0.9) / 0.35, 0, 1), 3)
-	var y := o.y + 76; h = 76 + H + 8; draw_set_transform(Vector2(o.x + 12 + x, y), -0.008); var P := PackedVector2Array([Vector2(0, 2), Vector2(w * 0.4, 0), Vector2(w, 3), Vector2(w - 2, H - 9), Vector2(w - 13, H), Vector2(w * 0.5, H - 1), Vector2(2, H)]); var sh := PackedVector2Array(); for q in P: sh.append(q + Vector2(4, 5))
+	var y := o.y + 76; h = 76 + H + 8; task_r = Rect2(o.x + 12, y - 2, w, H + 4); draw_set_transform(Vector2(o.x + 12 + x, y), -0.008); var P := PackedVector2Array([Vector2(0, 2), Vector2(w * 0.4, 0), Vector2(w, 3), Vector2(w - 2, H - 9), Vector2(w - 13, H), Vector2(w * 0.5, H - 1), Vector2(2, H)]); var sh := PackedVector2Array(); for q in P: sh.append(q + Vector2(4, 5))
 	draw_colored_polygon(sh, Color(0, 0, 0, 0.55)); draw_colored_polygon(P, UI.CREAM); P.append(P[0]); draw_polyline(P, UI.INK, 2.0); draw_colored_polygon(PackedVector2Array([Vector2(w - 2, H - 9), Vector2(w - 13, H), Vector2(w - 13, H - 10)]), UI.CREAM.darkened(0.25))
 	draw_line(Vector2(34, 4), Vector2(34, H - 3), Color(UI.RED, 0.55), 1.5); draw_circle(Vector2(w - 12, 8), 4, UI.RED); draw_circle(Vector2(w - 13, 7), 1.5, UI.CREAM); draw_rect(Rect2(10, 11, 15, 15), UI.INK, false, 2.0)
 	for i in L.size(): draw_string(ui.F2, Vector2(42, 9 + lh * i + fs * 0.9), L[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.INK)
@@ -81,6 +85,7 @@ func _task(o: Vector2, W: float) -> void:
 ## ремень: печка, уголь, чай, батарейки, замки
 func _belt(s: Rect2, W: float) -> void:
 	var K := ["fire", "coal", "tea", "batt", "locks"].filter(func(k): return kit.has(k)); var full := ui.pad_h > 0; var cell := minf(78.0, (W - 16) / K.size()); var w := W if full else cell * K.size() + 24; var r := Rect2(s.position.x + (0.0 if full else (W - w) / 2), s.end.y - ui.pad_h + 3 if full else s.end.y - 54, w, 48 if full else 46)
+	belt_r = r
 	if full: draw_rect(Rect2(0, r.position.y, size.x, r.size.y), UI.BROWN)
 	else: plate(r, UI.BROWN, UI.INK, 10.0)
 	for yy in [r.position.y + 5, r.end.y - 6]: # строчка по краям кожи

@@ -159,6 +159,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"ask": T[0] = Vector3(-82, 176, 280).rotated(Vector3.UP, ca); hand[0] = "he"; k = 8.0
 		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["he", "he"]
 		"sip": T[0] = Vector3(-16, 92 if fmod(t + sd, 7.0) < 2.2 else 262, 108); hand[0] = "hc"; k = 3.5
+		"keep": T[0] = Vector3(-16, 262, 108); hand[0] = "hc"; k = 3.5
 		"show": T = [Vector3(-46, 172, 190), Vector3(46, 172, 190)]; hand = ["he", "he"]
 		"shield": T[0] = Vector3(-8, 14, 118); hand[0] = "he"; k = 11.0
 		"claw": T = [Vector3(-40, 150 + sin(t * 2.1) * 10, 262), Vector3(44, 176 + sin(t * 1.7) * 10, 236)]; hand = ["he", "he"]; k = 4.0

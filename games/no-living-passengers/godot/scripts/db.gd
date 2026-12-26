@@ -12,7 +12,7 @@ var W: Dictionary
 var PEOPLE: Dictionary
 var PARTS: Dictionary
 var SIL: Dictionary # контуры частей тела
-var cfg := {"snd": 4, "mus": 4, "voi": 4, "ori": 0, "look": 3, "slow": 0, "scare": 1, "jit": 1, "vib": 1, "big": 0, "win": 1}
+var cfg := {"snd": 4, "mus": 4, "voi": 4, "ori": 0, "look": 3, "slow": 0, "scare": 1, "jit": 1, "vib": 1, "big": 0, "win": 1, "learn": 1}
 var args := {}
 var web := OS.has_feature("web")
 var mob := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")  # телефон, в том числе в браузере

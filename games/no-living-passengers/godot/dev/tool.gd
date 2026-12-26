@@ -9,6 +9,7 @@ func _ready() -> void:
 		"bot": load("res://dev/bot.gd").new().play(self)
 		"turn": load("res://dev/turn.gd").new().run(self)
 		"demo": load("res://dev/demo.gd").new().run(self)
+		"learn": load("res://dev/learn.gd").new().run(self)
 		"pc": load("res://dev/pc.gd").new().run(self)
 		"trailer": load("res://dev/trailer.gd").new().run(self)
 		"anim": var an: Node = load("res://dev/anim.gd").new(); add_child(an); an.run(self)
@@ -17,7 +18,8 @@ func _ready() -> void:
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
 func fr(n := 4) -> void: for i in n: await get_tree().process_frame
 func snap(n: String, wait := 14) -> void:
-	await fr(wait); await RenderingServer.frame_post_draw; get_tree().root.get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("снимок ", n)
+	await fr(wait); if DisplayServer.get_name() == "headless": return
+	await RenderingServer.frame_post_draw; get_tree().root.get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("снимок ", n)
 func cam(r: String, x: float, z: float, ya: float, actors := [], st := {}, y := 1.6, pi := 0.0) -> void: game.set_shot({"room": r, "wide": true, "actors": actors, "st": st, "cam": game.still(x, y, z, ya, pi, 1.0)})
 func shots() -> void:
 	var W: PackedStringArray = str(D.args.get("only", "")).split(","); var on := func(k: String) -> bool: return W[0] == "" or k in W

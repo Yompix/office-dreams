@@ -158,7 +158,7 @@ func sync(st: Dictionary, dt: float) -> void:
 		var q := project((figs[mn.key] as Fig).palm() if mn.live else mn.at); if mn.live: mn.at = (figs[mn.key] as Fig).palm()
 		if q.z > 0: # кончики пальцев приходят точно к чужой руке
 			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
-			mine.size = Vector2(460, 600) * u; mine.position = hit - Vector2(120, 150) * u + off
+			mine.size = Vector2(460, 600) * u; mine.position = hit - Vector2(120, 150) * u + off; mine.position.x = maxf(mine.position.x, 4.0) # чужая рука ушла за край — нашу и бумагу всё равно видно
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":

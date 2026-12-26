@@ -1,6 +1,7 @@
 extends Node
 ## Играет сам: --how=wise|kind|cruel|random. Печатает ход, концовку и всё, что не дошло до конца.
 var hang := 0; var slip_h := 0; var g: Node; var how := "wise"; var n := 0; var quiet := 0; var said := {}; var hits := {}; var last := ""; var rooms := {}; var t0 := 0; var want := ""
+var slip_w := ""
 func play(tool: Node) -> void:
 	g = tool.game; how = D.args.get("how", "wise"); tool.add_child(self); D.save_k("save", null); seed(int(D.args.get("seed", "1"))); t0 = Time.get_ticks_msec(); await get_tree().process_frame; g.play_new()
 func fin(t: String) -> void:
@@ -13,7 +14,7 @@ func _process(_d: float) -> void:
 	if D.lang == "en" and Engine.get_process_frames() % 7 == 0:
 		cyr(g.ui); for q in [g.ui.hud.st, g.ui.hud.task, g.ui.act.t, g.ui.act.s, g.ui.lamp.t]: rus(str(q))
 	var ui: UI = g.ui; quiet += 1; if quiet > 900: fin("ЗАСТРЯЛ: комната %s busy %s on %s линия %s панель %s модал %s" % [g.room, g.busy, g.on, not g.line.is_empty(), ui.desk_p.visible, ui.modal.visible]); return
-	hang = hang + 1 if ui.say_p.visible and g.can() and (g.line.is_empty() or g.line.done) else 0; slip_h = slip_h + 1 if ui.slip_p.visible else 0
+	hang = hang + 1 if ui.say_p.visible and g.can() and (g.line.is_empty() or g.line.done) else 0; slip_h = slip_h + 1 if ui.slip_p.visible and slip_w == ui.slip_t.text + ui.slip_x.text else 0; slip_w = ui.slip_t.text + ui.slip_x.text
 	if hang == 60: print("ЗАВИСЛО ОКНО РЕЧИ: %s | %s" % [g.room, ui.say_t.text]); hit("зависло окно")
 	if slip_h == 80: print("ЗАВИСЛА ЗАПИСКА: ", ui.slip_t.text)
 	if ui.modal.visible:
@@ -62,6 +63,14 @@ func _walk() -> void:
 		g.yaw = atan2(a.x - g.X, a.z - g.Z); if Vector2(a.x - g.X, a.z - g.Z).length() < 5 and g.sees(a): g.beam = 1.0; g.shine(); hit("посветил")
 		else: g.X = a.x + (1.2 if a.x < 12 else -1.2); g.Z = 0.75
 		return
+	if g.hunting and g.room == "w7" and g.G.batt == 0 and how != "cruel":
+		if g.G.heat < 0.2: # сначала огонь, потом свисток
+			g.X = 2.6; g.Z = 0.9
+			if n % 40 == 0:
+				for q in g.spots_c: if q.id == "stove" and not q.get("off", false): g.use(q); hit("огонь при охоте"); return
+			return
+		if g.can_whistle(): g.flash(); hit("свистнул")
+		g.X = 3.9; g.Z = 1.4; hit("к огню"); return
 	if g.hunting and g.room != "w7": want = "back"
 	if n % 40: return
 	var S: Array = g.spots_c.filter(func(s): return not s.get("off", false)); if S.is_empty(): return

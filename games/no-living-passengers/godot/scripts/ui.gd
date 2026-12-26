@@ -105,7 +105,9 @@ func layout() -> void:
 	chips.position = s.position + Vector2(14, 78); chips.size = Vector2(fw - 28, 0)
 	var f := area(); var k := minf(f.size.x * 0.92 / 208.0, (f.size.y - 16) / 190.0); close.size = Vector2(208, 190) * k; close.position = f.get_center() - close.size / 2; close_fr.position = close.position - Vector2(5, 5); close_fr.size = close.size + Vector2(10, 10)
 	var q := maxf(size.x / 240.0, size.y / 290.0) * 1.1 if size.x < size.y else size.y / 290.0 * 1.5; full.size = Vector2(240, 290) * q; full.pivot_offset = full.size * Vector2(0.5, 0.45); full.position = size / 2 - full.pivot_offset
-	slip_p.size = Vector2(minf(fw - 40, 420), 0); slip_p.reset_size(); slip_p.size.x = minf(fw - 40, 420); if slip_tw == null or not slip_tw.is_running(): slip_p.position = Vector2(s.position.x + 20, s.position.y + (hud.h + 6 if info.visible else 118.0))
+	slip_p.size = Vector2(minf(fw - 40, 420), 0); slip_p.reset_size(); slip_p.size.x = minf(fw - 40, 420); if slip_tw == null or not slip_tw.is_running(): 
+		slip_p.position = Vector2(s.position.x + 20, s.position.y + (hud.h + 6 if info.visible else maxf(118.0, 84.0 + chips.size.y if chips.get_child_count() else 0.0)))
+		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size
 	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, 560); card_p.size.x = 0 # экран повернули при открытой карточке
@@ -138,10 +140,10 @@ func btn(t: String, cls: String, cb: Callable, small := "", off := false, ic := 
 func _btn_face(b: Button, small: String, ic: String, go: bool) -> void:
 	var c := Color("#6d5c48") if b.disabled else (CREAM if go else INK) if b.button_pressed or b.get_draw_mode() == BaseButton.DRAW_PRESSED else INK if go else CREAM; var x := 44.0 if ic != "" else 7.0
 	if ic != "": var i := Icon.t(ic); if i: b.draw_texture_rect(i, Rect2(8, b.size.y / 2 - 16, 32, 32), false, Color(c, 0.9) if go or b.disabled else AMBER.lightened(0.25) if c == CREAM else c)
-	if small != "": var fs := hud.fit(small, F2, int(14 * big), b.size.x - x - 8); b.draw_string(F2, Vector2(x, b.size.y - 9), small, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x - 7, fs, Color(c, 0.8))
+	if small != "": var fs := hud.fit(small, F2, int(14 * big), b.size.x - x - 8 - b.get_meta("pr", 0.0)); b.draw_string(F2, Vector2(x, b.size.y - 9), small, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x - 7 - b.get_meta("pr", 0.0), fs, Color(c, 0.8))
 ## товар на прилавке: рисунок, цена на бирке, сколько осталось — точками
 func good(t: String, ic: String, cost: int, left: int, small: String, dim: bool, cb: Callable) -> Button:
-	var b := btn(t, "dim" if dim else "", cb, small if left != 0 else D.t("распродано"), false, ic); b.custom_minimum_size.y = 76
+	var b := btn(t, "dim" if dim else "", cb, small if left != 0 else D.t("распродано"), false, ic); b.custom_minimum_size.y = 76; b.set_meta("pr", 6.0 + 11.0 * left if left > 0 else 0.0)
 	for q in ["normal", "hover", "pressed", "disabled"]: b.get_theme_stylebox(q).content_margin_right = 48
 	b.draw.connect(func(): var f := int(20 * big); var P := PackedVector2Array([Vector2(b.size.x - 46, 16), Vector2(b.size.x - 38, 8), Vector2(b.size.x + 3, 8), Vector2(b.size.x + 3, 38), Vector2(b.size.x - 38, 38), Vector2(b.size.x - 46, 30)]); b.draw_colored_polygon(P, CREAM); P.append(P[0]); b.draw_polyline(P, INK, 2.0); b.draw_circle(Vector2(b.size.x - 38, 23), 2.5, INK); b.draw_string(head, Vector2(b.size.x - 36, 23 + f * 0.35), str(cost), HORIZONTAL_ALIGNMENT_CENTER, 37, f, Color("#8c2415")); for i in maxi(0, left): b.draw_circle(Vector2(b.size.x - 12 - i * 11, b.size.y - 13), 3.5, AMBER))
 	return b
@@ -200,6 +202,7 @@ func slip_off() -> void:
 	if slip_tw: slip_tw.kill()
 	slip_tw = null; slip_p.visible = false
 func card(title: String, body: String, opts: Array, cls := "") -> Variant:
+	if modal.visible and modal.has_meta("w"): modal.get_meta("w").done()
 	for c in modal_c.get_children(): modal_c.remove_child(c); c.queue_free()
 	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "pp", 20)
 	if dark: p.add_theme_stylebox_override("panel", sb(Color("#120d0b"), AMBER, 3, 20))
@@ -220,7 +223,7 @@ func _leave(p: Control) -> void:
 	p.mouse_filter = MOUSE_FILTER_IGNORE; var t := create_tween().set_parallel(); t.tween_property(p, "position:y", at.y + 160, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(p, "modulate:a", 0.0, 0.22); t.tween_property(p, "rotation", -0.05, 0.24); t.chain().tween_callback(p.queue_free)
 func slip(t: String, x: String) -> void:
 	D.lg("записка", t + " | " + x, 1.0); slip_t.text = t; slip_x.text = x; slip_x.visible = x != ""; slip_p.visible = true; if slip_tw: slip_tw.kill()
-	slip_tw = null; layout(); var to := slip_p.position; slip_p.position.x = -slip_p.size.x - 20; slip_p.rotation = -0.02; slip_tw = create_tween(); slip_tw.tween_property(slip_p, "position:x", to.x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); slip_tw.tween_interval(3.6); slip_tw.tween_property(slip_p, "position:x", -slip_p.size.x - 20, 0.2); slip_tw.tween_callback(func(): slip_p.visible = false)
+	slip_tw = null; layout(); var to := slip_p.position; var off := size.x + 20 if land and desk_p.visible else -slip_p.size.x - 20; slip_p.position.x = off; slip_p.rotation = -0.02; slip_tw = create_tween(); slip_tw.tween_property(slip_p, "position:x", to.x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); slip_tw.tween_interval(3.6); slip_tw.tween_property(slip_p, "position:x", off, 0.2); slip_tw.tween_callback(func(): slip_p.visible = false)
 func chip(t: String, odd: bool) -> void:
 	D.lg("  отметка", t); var l := _lab(17, INK if not odd else CREAM, true); l.text = t; l.add_theme_stylebox_override("normal", sb(CREAM if not odd else RED, INK, 2, 5)); chips.add_child(l)
 func chips_clr() -> void:
@@ -259,7 +262,7 @@ func _draw_walk() -> void:
 		walk.draw_arc(joy_o, 58, 0, TAU, 40, Color(CREAM, 0.5 if joy_on else 0.28), 3.0); for i in 8: var v := Vector2.from_angle(i * TAU / 8); walk.draw_line(joy_o + v * 50, joy_o + v * 58, Color(CREAM, 0.4), 2.0)
 		walk.draw_circle(joy_o + joy_k * 40, 25, Color(CREAM, 0.85 if joy_on else 0.4)); walk.draw_arc(joy_o + joy_k * 40, 25, 0, TAU, 30, INK, 3.0)
 	if act.show: _btn_draw(act_r, act.t, act.s, act.off, CREAM, act.get("i", ""))
-	if lamp.show: _btn_draw(lamp_r, lamp.t, lamp.get("s", ""), lamp.off, AMBER, "lamp")
+	if lamp.show: _btn_draw(lamp_r, lamp.t, lamp.get("s", ""), lamp.off, AMBER, lamp.get("i", "lamp"))
 func _btn_draw(r: Rect2, t: String, s: String, off: bool, c: Color, ic := "") -> void:
 	if t == "": return
 	var col := GREEN if off else INK; hud_plate(walk, r, Color("#1d1814") if off else c, AMBER if off else INK, 9.0, 3.0); hud_plate(walk, r.grow(-6), Color(0, 0, 0, 0), Color(col, 0.35), 6.0, 1.0, false)

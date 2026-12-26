@@ -2,13 +2,13 @@ class_name Punch extends Control
 ## Настройки в виде бланка: щёлкни по кружку, компостер пробьёт дырку.
 signal done
 signal changed(k: String)
-static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]]]
+static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]], ["learn", "ОБУЧЕНИЕ", ["выкл.", "вкл."]]]
 const INK := Color("#0b0e12"); const CREAM := Color("#e3d7b4"); const RED := Color("#8c2415")
-var fnt: Font; var mono: Font; var spots := []; var bits := []; var tool_p := Vector2.ZERO; var tool_k := 0.0; var tool_on := 0.0; var stub := 0.0; var W := 500.0; var H := 800.0; var two := false; var stub_r := Rect2(); var num := randi_range(100000, 999999)
+var hf := 5; var fnt: Font; var mono: Font; var spots := []; var bits := []; var tool_p := Vector2.ZERO; var tool_k := 0.0; var tool_on := 0.0; var stub := 0.0; var W := 500.0; var H := 800.0; var two := false; var stub_r := Rect2(); var num := randi_range(100000, 999999)
 func fit(area: Rect2) -> void:
-	two = area.size.x > area.size.y; W = minf(area.size.x - 28, 900.0 if two else 520.0); var rh := (area.size.y - 150) / (5.0 if two else 10.0); rh = clampf(rh, 48, 74); H = 78 + rh * (5 if two else 10) + 66; size = Vector2(W, H); position = area.position + (area.size - size) / 2; pivot_offset = Vector2(W / 2, 0); spots.clear()
+	two = area.size.x > area.size.y; W = minf(area.size.x - 28, 900.0 if two else 520.0); hf = ceili(ROWS.size() / 2.0); var rh := (area.size.y - 150) / float(hf if two else ROWS.size()); rh = clampf(rh, 44, 74); H = 78 + rh * (hf if two else ROWS.size()) + 66; size = Vector2(W, H); position = area.position + (area.size - size) / 2; pivot_offset = Vector2(W / 2, 0); spots.clear()
 	for i in ROWS.size():
-		var c := i / 5 if two else 0; var r := i % 5 if two else i; var cw := W / (2 if two else 1); var x0 := c * cw + 18; var y := 78 + r * rh; var q: Array = ROWS[i]; var lw := 178.0 if cw > 430 else 150.0
+		var c := i / hf if two else 0; var r := i % hf if two else i; var cw := W / (2 if two else 1); var x0 := c * cw + 18; var y := 78 + r * rh; var q: Array = ROWS[i]; var lw := 178.0 if cw > 430 else 150.0
 		if q[2] is int: var st := minf(46, (cw - lw - 40) / 5.0); for n in 5: spots.append([Vector2(x0 + lw + st * (n + 0.5), y + rh / 2), q[0], n + 1, str(n + 1), rh, y, x0])
 		else: var n: int = q[2].size(); if n > 2: lw -= 42.0
 		if not q[2] is int: var n: int = q[2].size(); var st := (cw - lw - 30) / n; for j in n: spots.append([Vector2(x0 + lw + 15 + st * j, y + rh / 2), q[0], j, D.t(q[2][j]), rh, y, x0])
