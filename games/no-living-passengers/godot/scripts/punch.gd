@@ -11,7 +11,7 @@ func fit(area: Rect2) -> void:
 		var c := i / 5 if two else 0; var r := i % 5 if two else i; var cw := W / (2 if two else 1); var x0 := c * cw + 18; var y := 78 + r * rh; var q: Array = ROWS[i]; var lw := 178.0 if cw > 430 else 150.0
 		if q[2] is int: var st := minf(46, (cw - lw - 40) / 5.0); for n in 5: spots.append([Vector2(x0 + lw + st * (n + 0.5), y + rh / 2), q[0], n + 1, str(n + 1), rh, y, x0])
 		else: var n: int = q[2].size(); if n > 2: lw -= 42.0
-		if not q[2] is int: var n: int = q[2].size(); var st := (cw - lw - 30) / n; for j in n: spots.append([Vector2(x0 + lw + 15 + st * j, y + rh / 2), q[0], j, q[2][j], rh, y, x0])
+		if not q[2] is int: var n: int = q[2].size(); var st := (cw - lw - 30) / n; for j in n: spots.append([Vector2(x0 + lw + 15 + st * j, y + rh / 2), q[0], j, D.t(q[2][j]), rh, y, x0])
 	stub_r = Rect2(14, H - 60, W - 28, 50); tool_p = Vector2(W + 60, H * 0.5); queue_redraw()
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
@@ -26,16 +26,16 @@ func _draw() -> void:
 	var sh := PackedVector2Array(); for p in P: sh.append(p + Vector2(7, 9))
 	draw_colored_polygon(sh, Color(0, 0, 0, 0.55)); draw_colored_polygon(P, CREAM); P.append(P[0]); draw_polyline(P, INK, 2.0)
 	for i in int(H / 7): var x := fmod(i * 97.3, W - 80); draw_line(Vector2(x + 10, i * 7 + 8), Vector2(x + 10 + fmod(i * 41.7, 60), i * 7 + 8), CREAM.darkened(0.08), 1.0)
-	draw_string(fnt, Vector2(18, 46), "НАСТРОЙКИ", HORIZONTAL_ALIGNMENT_LEFT, W - 150, 36, RED); draw_string(mono, Vector2(W - 138, 40), "№%d" % num, HORIZONTAL_ALIGNMENT_RIGHT, 120, 18, INK); draw_dashed_line(Vector2(12, 66), Vector2(W - 12, 66), INK, 2.0, 8.0)
+	draw_string(fnt, Vector2(18, 46), D.t("НАСТРОЙКИ"), HORIZONTAL_ALIGNMENT_LEFT, W - 150, 36, RED); draw_string(mono, Vector2(W - 138, 40), "№%d" % num, HORIZONTAL_ALIGNMENT_RIGHT, 120, 18, INK); draw_dashed_line(Vector2(12, 66), Vector2(W - 12, 66), INK, 2.0, 8.0)
 	var last := ""
 	for s in spots:
-		if s[1] != last: last = s[1]; for q in ROWS: if q[0] == last: draw_string(fnt, Vector2(s[6], s[5] + s[4] / 2 + 9), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK); draw_line(Vector2(s[6], s[5] + s[4]), Vector2(s[6] + (W / (2 if two else 1)) - 36, s[5] + s[4]), Color(INK, 0.25), 1.0)
+		if s[1] != last: last = s[1]; for q in ROWS: if q[0] == last: draw_string(fnt, Vector2(s[6], s[5] + s[4] / 2 + 9), D.t(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK); draw_line(Vector2(s[6], s[5] + s[4]), Vector2(s[6] + (W / (2 if two else 1)) - 36, s[5] + s[4]), Color(INK, 0.25), 1.0)
 		var cur := int(D.cfg[s[1]]); var p: Vector2 = s[0]; var lev: bool = (s[1] in ["snd", "mus", "voi", "look"]); var hit: bool = cur >= s[2] if lev and s[1] != "look" else cur == s[2]
 		draw_arc(p, 13, 0, TAU, 20, INK, 2.0)
 		if hit: _hole(p, 13)
 		if lev: if not hit: draw_string(fnt, p + Vector2(-13, 8), s[3], HORIZONTAL_ALIGNMENT_CENTER, 26, 21, Color(INK, 0.7))
 		if not lev: draw_string(mono, p + Vector2(19, 6), s[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK if hit else Color(INK, 0.65))
-	draw_dashed_line(Vector2(6, H - 66), Vector2(W - 6, H - 66), RED, 3.0, 9.0); draw_string(fnt, Vector2(0, H - 24), "НАЗАД", HORIZONTAL_ALIGNMENT_CENTER, W, 26, RED)
+	draw_dashed_line(Vector2(6, H - 66), Vector2(W - 6, H - 66), RED, 3.0, 9.0); draw_string(fnt, Vector2(0, H - 24), D.t("НАЗАД"), HORIZONTAL_ALIGNMENT_CENTER, W, 26, RED)
 	for b in bits: draw_circle(b[0], 6, CREAM.lightened(0.2)); draw_arc(b[0], 6, 0, TAU, 10, INK, 1.0)
 	if tool_on > 0: _tool(tool_p, 1.0 if tool_on > 0.16 and tool_on < 0.3 else 0.0)
 func _tool(p: Vector2, k: float) -> void:  # компостер: две ручки и клюв
@@ -56,5 +56,5 @@ func set_v(k: String, v: int) -> void:
 	if b.is_empty(): return
 	tool_p = b[0]; tool_on = 0.42; await get_tree().create_timer(0.12).timeout; D.cfg[k] = v; D.save_cfg(); Snd.apply(); Snd.fx("punch"); if D.cfg.vib and D.mob: Input.vibrate_handheld(35)
 	for i in 3: bits.append([b[0], Vector2(randf_range(-90, 90), randf_range(-160, -40)), 0.0])
-	if b[1] == "voi": Snd.speak("Билет?", {"g": "f"})
+	if b[1] == "voi": Snd.speak(D.t("Билет?"), {"g": "f"})
 	changed.emit(b[1]); queue_redraw()

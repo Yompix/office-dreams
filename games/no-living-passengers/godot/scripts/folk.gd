@@ -11,7 +11,7 @@ static var uid := 1
 static func pick(a: Array) -> Variant: return a[randi() % a.size()]
 static func mix(a: Array) -> Array: var b := a.duplicate(); b.shuffle(); return b
 static func fem(t: String, g: String) -> String:
-	if g != "f": return t
+	if g != "f" or D.lang != "ru": return t
 	for k: String in FEM:
 		if k == "просрочен" and not t.begins_with("Я не"): continue
 		for q: String in [k, k.substr(0, 1).to_upper() + k.substr(1)]:

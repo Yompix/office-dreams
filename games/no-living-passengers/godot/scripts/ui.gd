@@ -17,7 +17,7 @@ var chips: HFlowContainer
 var modal: ColorRect; var modal_s: ScrollContainer; var modal_c: CenterContainer
 var slip_p: PanelContainer; var slip_t: Label; var slip_x: Label; var slip_tw: Tween
 var stamp_l: Label
-var sh_l: ColorRect; var sh_r: ColorRect; var shut := 0.0
+var ink: ColorRect; var shut := 0.0; var desk_k := 0.0; var desk_m := true
 var walk: Control
 var act := {"t": "", "s": "", "off": true, "show": false}
 var lamp := {"t": "", "off": true, "show": false}
@@ -47,20 +47,19 @@ func _ready() -> void:
 	info = VBoxContainer.new(); info.mouse_filter = MOUSE_FILTER_IGNORE; add_child(info); task_l = _lab(17, CREAM); task_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _shadow(task_l); info.add_child(task_l)
 	stat_l = RichTextLabel.new(); stat_l.bbcode_enabled = true; stat_l.fit_content = true; stat_l.mouse_filter = MOUSE_FILTER_IGNORE; stat_l.add_theme_font_size_override("normal_font_size", int(15 * big)); stat_l.add_theme_color_override("default_color", CREAM); stat_l.add_theme_constant_override("outline_size", 6); stat_l.add_theme_color_override("font_outline_color", INK); info.add_child(stat_l)
 	bar = HBoxContainer.new(); bar.add_theme_constant_override("separation", 14); add_child(bar)
-	bar_st = _lab(24, CREAM, true); bar_st.size_flags_horizontal = SIZE_EXPAND_FILL; bar_st.clip_text = true; bar_ck = _lab(32, CREAM, true); bar_sk = _lab(22, RED, true); bar_mo = _lab(24, AMBER, true); bar_menu = btn("≡", "", func(): menu_pressed.emit()); bar_menu.custom_minimum_size = Vector2(56, 46); bar_menu.size_flags_horizontal = 0
+	bar_st = _lab(24, CREAM, true); bar_st.size_flags_horizontal = SIZE_EXPAND_FILL; bar_st.clip_text = true; bar_ck = _lab(32, CREAM, true); bar_sk = _lab(22, RED, true); bar_mo = _lab(24, AMBER, true); bar_menu = btn("", "", func(): menu_pressed.emit()); bar_menu.draw.connect(func(): for i in 3: bar_menu.draw_rect(Rect2(bar_menu.size.x / 2 - 11, bar_menu.size.y / 2 - 9 + i * 8, 22, 3), CREAM)); bar_menu.custom_minimum_size = Vector2(56, 46); bar_menu.size_flags_horizontal = 0
 	for x: Label in [bar_st, bar_ck, bar_sk, bar_mo]: _shadow(x); bar.add_child(x)
 	var lut := TextureRect.new(); lut.texture = load("res://lut.svg"); lut.modulate = AMBER; lut.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; lut.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; lut.custom_minimum_size = Vector2(17, 20); bar.add_child(lut); bar.add_child(bar_menu); bar.add_theme_constant_override("separation", 8)
 	chips = HFlowContainer.new(); chips.mouse_filter = MOUSE_FILTER_IGNORE; add_child(chips)
 	desk_p = PanelContainer.new(); desk_p.add_theme_stylebox_override("panel", sb(Color(INK, 0.9), AMBER, 0, 10)); add_child(desk_p); desk_s = ScrollContainer.new(); desk_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; desk_p.add_child(desk_s); desk = VBoxContainer.new(); desk.size_flags_horizontal = SIZE_EXPAND_FILL; desk.add_theme_constant_override("separation", 8); desk_s.add_child(desk)
 	say_p = PanelContainer.new(); say_p.add_theme_stylebox_override("panel", sb(Color(INK, 0.95), CREAM, 2, 14)); add_child(say_p); var v := VBoxContainer.new(); v.mouse_filter = MOUSE_FILTER_IGNORE; v.add_theme_constant_override("separation", 2); say_p.add_child(v)
-	say_n = _lab(21, AMBER, true); say_t = _lab(19, CREAM); say_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; say_t.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING; say_m = _lab(17, AMBER, true); say_m.text = "▼ дальше"; say_m.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; for x in [say_n, say_t, say_m]: v.add_child(x)
+	say_n = _lab(21, AMBER, true); say_t = _lab(19, CREAM); say_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; say_t.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING; say_m = _lab(17, AMBER, true); say_m.text = D.t("» дальше"); say_m.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; for x in [say_n, say_t, say_m]: v.add_child(x)
 	say_p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: said.emit()); say_p.visible = false
 	stamp_l = _lab(64, RED, true); stamp_l.visible = false; stamp_l.add_theme_stylebox_override("normal", sb(Color(0, 0, 0, 0), RED, 6, 12)); add_child(stamp_l)
 	slip_p = PanelContainer.new(); slip_p.mouse_filter = MOUSE_FILTER_IGNORE; slip_p.add_theme_stylebox_override("panel", sb(CREAM, INK, 2, 10)); add_child(slip_p); var sv := VBoxContainer.new(); sv.mouse_filter = MOUSE_FILTER_IGNORE; sv.add_theme_constant_override("separation", 0); slip_p.add_child(sv); slip_t = _lab(20, RED, true); slip_x = _lab(16, INK); slip_x.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sv.add_child(slip_t); sv.add_child(slip_x); slip_p.visible = false
 	full_bg = ColorRect.new(); full_bg.color = Color("#0c0506"); full_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(full_bg); full = TextureRect.new(); full.texture_filter = TEXTURE_FILTER_NEAREST; full.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; full_m = _flat(0); full.material = full_m; full.mouse_filter = MOUSE_FILTER_IGNORE; add_child(full); full.visible = false; full_bg.visible = false
 	modal = ColorRect.new(); modal.color = Color(INK, 0.62); modal.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(modal); modal_s = ScrollContainer.new(); modal_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; modal.add_child(modal_s); modal_c = CenterContainer.new(); modal_c.size_flags_horizontal = SIZE_EXPAND_FILL; modal_c.size_flags_vertical = SIZE_EXPAND_FILL; modal_s.add_child(modal_c); modal.visible = false
-	sh_l = ColorRect.new(); sh_r = ColorRect.new()
-	for x: ColorRect in [sh_l, sh_r]: x.color = INK; add_child(x); x.draw.connect(_draw_shut.bind(x))
+	ink = ColorRect.new(); ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ink.mouse_filter = MOUSE_FILTER_IGNORE; var im := ShaderMaterial.new(); im.shader = load("res://shaders/ink.gdshader"); ink.material = im; add_child(ink)
 	clr(); bar.visible = false; info.visible = false; resized.connect(fit); fit()
 
 func _flat(mode: int) -> ShaderMaterial:
@@ -97,10 +96,11 @@ func area() -> Rect2:
 func layout() -> void:
 	if bar == null: return
 	var s := safe; bar.position = s.position + Vector2(12, 6); bar.size = Vector2(s.size.x - 24 - (dw() if land and desk_p.visible else 0.0), 46); info.position = s.position + Vector2(14, 58); info.size = Vector2(minf(s.size.x - 28, 470), 0)
+	var sl := pow(1 - desk_k, 3)
 	if desk_p.visible:
 		var need := desk.get_combined_minimum_size().y + 20
-		if land: desk_p.size = Vector2(dw(), s.size.y); desk_p.position = Vector2(s.end.x - dw(), s.position.y); desk_s.custom_minimum_size.y = 0
-		else: var h := minf(need, s.size.y * 0.56); desk_p.size = Vector2(s.size.x, h); desk_p.position = Vector2(s.position.x, s.end.y - h)
+		if land: desk_p.size = Vector2(dw(), s.size.y); desk_p.position = Vector2(s.end.x - dw() + dw() * sl, s.position.y); desk_s.custom_minimum_size.y = 0
+		else: var h := minf(need, s.size.y * 0.56); desk_p.size = Vector2(s.size.x, h); desk_p.position = Vector2(s.position.x, s.end.y - h + h * sl)
 	var fw := s.size.x - (dw() if land and desk_p.visible else 0.0)
 	if say_p.visible:
 		var w := minf(fw - 24, 640); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y; say_p.position = Vector2(s.position.x + (fw - w) / 2, b - say_p.size.y - 12)
@@ -116,6 +116,8 @@ func layout() -> void:
 	set_shut(shut); walk.queue_redraw()
 
 func _process(_d: float) -> void:
+	desk_k = minf(1, desk_k + _d * 4.5) if desk_p.visible and desk_m else 0.0 if not desk_p.visible else 1.0
+	if not desk_p.visible: desk_m = true
 	if desk_p.visible or say_p.visible: layout()
 	if slip_p.visible: slip_p.size.y = 0
 
@@ -164,10 +166,15 @@ func card(title: String, body: String, opts: Array, cls := "") -> Variant:
 		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); v.add_child(r)
 	var wt := Wait.new(); var gr: Container = v
 	if land and opts.size() > 2: gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
-	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
-	modal_c.add_child(p); modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.scale = Vector2(0.96, 0.96); p.modulate.a = 0; var tw := p.create_tween().set_parallel(); tw.tween_property(p, "modulate:a", 1.0, 0.14); tw.tween_property(p, "scale", Vector2.ONE, 0.18)
+	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
+	modal_c.add_child(p); modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.modulate.a = 0; var ca := modal.color.a; modal.color.a = 0; var tw := create_tween().set_parallel(); tw.tween_property(modal, "color:a", ca, 0.25); tw.tween_property(p, "modulate:a", 1.0, 0.16); await get_tree().process_frame
+	if is_instance_valid(p) and p.is_inside_tree(): p.pivot_offset = p.size / 2; p.scale = Vector2(1.07, 1.07); p.rotation = 0.035; tw = p.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(p, "scale", Vector2.ONE, 0.32); tw.tween_property(p, "rotation", 0.0, 0.32)
 	return await wt.val()
 
+## закрытый лист соскальзывает вниз, пока игра уже идёт дальше
+func _leave(p: Control) -> void:
+	var at := p.global_position; modal_c.remove_child(p); p.process_mode = PROCESS_MODE_DISABLED; add_child(p); move_child(p, modal.get_index()); p.global_position = at; for c: Control in p.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
+	p.mouse_filter = MOUSE_FILTER_IGNORE; var t := create_tween().set_parallel(); t.tween_property(p, "position:y", at.y + 160, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(p, "modulate:a", 0.0, 0.22); t.tween_property(p, "rotation", -0.05, 0.24); t.chain().tween_callback(p.queue_free)
 func slip(t: String, x: String) -> void:
 	slip_t.text = t; slip_x.text = x; slip_p.visible = true; if slip_tw: slip_tw.kill()
 	slip_tw = null; layout(); var to := slip_p.position; slip_p.position.x = -slip_p.size.x - 20; slip_p.rotation = -0.02; slip_tw = create_tween(); slip_tw.tween_property(slip_p, "position:x", to.x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); slip_tw.tween_interval(3.6); slip_tw.tween_property(slip_p, "position:x", -slip_p.size.x - 20, 0.2); slip_tw.tween_callback(func(): slip_p.visible = false)
@@ -177,7 +184,7 @@ func chips_clr() -> void:
 	for c in chips.get_children(): c.queue_free()
 
 func top(st: String, clock: bool, strikes: int, money: int) -> void:
-	bar.visible = true; bar_st.text = st; bar_ck.visible = clock; bar_sk.visible = strikes > 0; bar_sk.text = "ВЫГОВОР %d/3" % strikes; bar_mo.text = str(money); layout()
+	bar.visible = true; bar_st.text = st; bar_ck.visible = clock; bar_sk.visible = strikes > 0; bar_sk.text = D.t("ВЫГОВОР %d/3") % strikes; bar_mo.text = str(money); layout()
 
 # ---------- крупный план, испуг, двери-занавес
 func show_close(tex: Texture2D, frame: int, cols: int, rows: int, p: String) -> void:
@@ -189,13 +196,11 @@ func show_full(look: String, frame: int) -> void:
 	full.visible = look != ""; full_bg.visible = look != ""
 	if look == "": return
 	var a := AtlasTexture.new(); a.atlas = load("res://people/%s_h.png" % look); a.region = Rect2(frame % 4 * 240, (frame >> 2) * 290, 240, 290); full.texture = a; pal(full_m, "blood")
-func set_shut(k: float) -> void:
-	shut = k; var w := size.x / 2 + 2; sh_l.size = Vector2(w, size.y); sh_r.size = Vector2(w, size.y); sh_l.position = Vector2(-w * (1 - k), 0); sh_r.position = Vector2(size.x - w + w * (1 - k), 0); sh_l.visible = k > 0.001; sh_r.visible = k > 0.001
-func _draw_shut(x: ColorRect) -> void:  # створки дверей вагона
-	var s := x.size; var e := s.x - 8 if x == sh_l else 0.0; x.draw_rect(Rect2(e, 0, 8, s.y), BROWN); x.draw_rect(Rect2(s.x * 0.5 - 60, s.y * 0.2, 120, s.y * 0.3), Color("#17120f")); x.draw_rect(Rect2(s.x * 0.5 - 60, s.y * 0.2, 120, s.y * 0.3), BROWN, false, 3.0); x.draw_rect(Rect2((s.x - 40) if x == sh_l else 26.0, s.y * 0.55, 14, 70), AMBER)
+func set_shut(k: float) -> void: shut = k; ink.visible = k > 0.001; var m: ShaderMaterial = ink.material; m.set_shader_parameter("k", k); m.set_shader_parameter("px", size)
+## сцена зарастает штрихом и проступает обратно
 func fade(on: bool) -> void:
 	if (shut > 0.5) == on: set_shut(1.0 if on else 0.0); return
-	Snd.fx("slide", 0.0, -5.0); var t := create_tween(); t.tween_method(set_shut, shut, 1.0 if on else 0.0, 0.34).set_trans(Tween.TRANS_QUAD); await t.finished
+	Snd.fx("slide", 0.0, -8.0); var t := create_tween(); t.tween_method(set_shut, shut, 1.0 if on else 0.0, 0.42 if on else 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await t.finished
 
 func say_show(n: String, t: String) -> void:
 	say_n.text = n; say_n.visible = n != ""; say_t.text = t; say_t.visible_characters = 0; say_m.modulate.a = 0.0; say_p.visible = true; layout()

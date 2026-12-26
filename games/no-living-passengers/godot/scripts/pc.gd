@@ -131,7 +131,7 @@ func ok() -> void:
 func move(v: Vector2i) -> void:
 	if walking(): return
 	if menu.visible:
-		if menu.mode in Menu.BRD: row = posmod((row if row >= 0 or v.y < 0 else -1) + v.y, menu.list_f.rows.size()); Snd.fx("tick")
+		if menu.mode in Menu.BRD: row = posmod((row if row >= 0 or v.y < 0 else -1) + v.y, menu.list_f.rows.size()); Snd.fx("tick"); menu.list_f.hot = row
 		elif menu.mode in ["ends", "about"]: menu.shelf.scroll_vertical += v.y * 90
 		elif menu.mode == "set": sets(v)
 		return
@@ -150,14 +150,13 @@ func sets(v: Vector2i) -> void:
 	if q[0] == "look": lo = 1
 	var n := clampi(int(D.cfg[q[0]]) + v.x, lo, hi); if n != int(D.cfg[q[0]]): p.set_v(q[0], n)
 
-func line(i: int) -> Rect2: var f: Flap = menu.list_f; var h := f.size.y / maxi(1, f.rows.size()); return Rect2(f.global_position + Vector2(0, h * i), Vector2(f.size.x, h))
+func line(i: int) -> Rect2: var r := menu.list_f.line(i); r.position += menu.list_f.global_position; return r
 func _draw() -> void:
 	if g.splash_on: return
 	if need_click():
-		var t := "Щёлкни, чтобы осмотреться"; var w := ui.head.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x; var o := size / 2 + Vector2(-w / 2, 60); draw_rect(Rect2(o - Vector2(16, 30), Vector2(w + 32, 44)), Color(UI.INK, 0.9)); draw_string(ui.head, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UI.CREAM); return
+		var t := D.t("Щёлкни, чтобы осмотреться"); var w := ui.head.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x; var o := size / 2 + Vector2(-w / 2, 60); draw_rect(Rect2(o - Vector2(16, 30), Vector2(w + 32, 44)), Color(UI.INK, 0.9)); draw_string(ui.head, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UI.CREAM); return
 	if cap or quiet() and walking(): draw_circle(size / 2, 2.6, UI.INK); draw_circle(size / 2, 1.6, UI.CREAM); return
 	if menu.visible:
-		if menu.mode in Menu.BRD and row >= 0 and row < menu.list_f.rows.size() and not menu.lock: var r := line(row); var c := Vector2(r.position.x - 8, r.get_center().y); draw_colored_polygon(PackedVector2Array([c + Vector2(-16, -10), c, c + Vector2(-16, 10)]), UI.RED)
 		if menu.mode == "set" and row >= 0:
 			var p: Punch = menu.punch
 			if row >= p.ROWS.size(): draw_rect(Rect2(p.position + p.stub_r.position, p.stub_r.size), UI.RED, false, 3.0)

@@ -1,7 +1,7 @@
 extends Node
 ## Звук: музыка с плавной сменой, эффекты, речь «слогами» — один ход времени ведёт голос, текст и рот.
-const VOW := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "y", "и": "i", "й": "i"}
-const VIS := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "i", "и": "i", "й": "i", "м": "m0", "п": "m0", "б": "m0", "ф": "f", "в": "f", "с": "s", "з": "s", "ц": "s", "ч": "s", "ш": "s", "щ": "s", "ж": "s", "л": "l", "н": "l", "т": "l", "д": "l", "р": "l", "к": "k", "г": "k", "х": "k"}
+const VOW := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "y", "и": "i", "й": "i", "a": "a", "o": "o", "u": "u", "e": "e", "i": "i", "y": "i"}
+const VIS := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "i", "и": "i", "й": "i", "м": "m0", "п": "m0", "б": "m0", "ф": "f", "в": "f", "с": "s", "з": "s", "ц": "s", "ч": "s", "ш": "s", "щ": "s", "ж": "s", "л": "l", "н": "l", "т": "l", "д": "l", "р": "l", "к": "k", "г": "k", "х": "k", "a": "a", "o": "o", "u": "u", "e": "e", "i": "i", "y": "i", "m": "m0", "p": "m0", "b": "m0", "f": "f", "v": "f", "w": "u", "s": "s", "z": "s", "c": "s", "j": "s", "l": "l", "n": "l", "t": "l", "d": "l", "r": "l", "k": "k", "g": "k", "q": "k", "x": "k", "h": "k"}
 const VARY := {"step": 3, "snow": 3, "flap": 3}
 var pool: Array[AudioStreamPlayer] = []
 var mus: Array[AudioStreamPlayer] = []
@@ -64,18 +64,20 @@ func speak(text: String, v: Dictionary) -> Dictionary:
 	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false)
 	for i in n:
 		var c := L[i]; var id := ""; var vis: String = VIS.get(c, ""); var gap := 0.0
+		var nx := L[i + 1] if i + 1 < n else " "; var pv := L[i - 1] if i else " "
+		if c == "e" and i > 1 and not (nx >= "a" and nx <= "z") and pv >= "a" and not VOW.has(pv) and L[i - 2] >= "a" or c == pv and c >= "a" and c <= "z": ev.append([t, i, vis]); continue # немая e и двойные буквы
 		if VOW.has(c):
 			k += 1; var p := float(i) / n; var pi := 2 if k % 3 else 3
 			if p > 0.7 and not quest: pi -= 1
 			if p > 0.85 and quest: pi = 4
 			if p > 0.92 and not quest: pi = 0
 			id = g + VOW[c] + str(pi)
-		elif c in "сзц": id = "xs"
-		elif c in "шщчж": id = "xh"
-		elif c in "кгх": id = "xk"
-		elif c in "тп": id = "xt"
-		elif c in "ф": id = "xf"
-		elif c in "мнлрвбдй": id = g + "n"
+		elif c in "сзцszc": id = "xs"
+		elif c in "шщчжj": id = "xh"
+		elif c in "кгхkgqxh": id = "xk"
+		elif c in "тпtp": id = "xt"
+		elif c in "фf": id = "xf"
+		elif c in "мнлрвбдйmnlrvbdw": id = g + "n"
 		elif c in "0123456789": id = g + ("a2" if i % 2 else "i2"); vis = "a" if i % 2 else "i"
 		elif c in ".!?…": gap = 0.24 if i + 1 < n and L[i + 1] in " \n" else 0.06; vis = "m0"
 		elif c in ",:;—": gap = 0.12; vis = "m0"

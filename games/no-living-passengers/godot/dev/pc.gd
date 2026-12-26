@@ -34,8 +34,8 @@ func run(tool: Node) -> void:
 	while not (g.ui.desk_p.visible and pc.btns().size() > 2) and t < 14: await w(0.2); t += 0.2; await key(KEY_SPACE)
 	await w(0.6); ok("документы на столе, курсор свободен", g.ui.desk_p.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE); await key(KEY_DOWN); await key(KEY_DOWN); await shot("desk"); ok("стрелки ходят по документам: %d" % pc.sel, pc.sel >= 0)
 	await joy(JOY_BUTTON_DPAD_DOWN); await shot("pad"); ok("геймпад включился", pc.pad)
-	var B: Array = pc.btns().filter(pc.plain); var i := -1; for k in B.size(): if B[k].text.begins_with("Отказать"): i = k
-	ok("у «Отказать» есть цифра %d" % (i + 1), i >= 0 and i < 9); await key((KEY_1 + i) as Key); await w(0.15); ok("цифра нажала кнопку", g.ui.stamp_l.visible and g.ui.stamp_l.text == "ОТКАЗ")
+	var B: Array = pc.btns().filter(pc.plain); var i := -1; for k in B.size(): if B[k].text.begins_with(D.t("Отказать")): i = k
+	ok("у «Отказать» есть цифра %d" % (i + 1), i >= 0 and i < 9); await key((KEY_1 + i) as Key); await w(0.15); ok("цифра нажала кнопку", g.ui.stamp_l.visible and g.ui.stamp_l.text == D.t("ОТКАЗ"))
 	t = 0.0
 	while not pc.walking() and t < 14: await w(0.2); t += 0.2; await key(KEY_SPACE); if g.ui.modal.visible: await key(KEY_1)
 	await key(KEY_ESCAPE); await w(0.4); ok("Esc ставит паузу", g.menu.mode == "pause"); await shot("pause"); var X0: float = g.X; await key(KEY_W, 0.3); ok("на паузе не ходит", X0 == g.X); await key(KEY_ESCAPE); await w(0.3); ok("Esc снимает паузу", not g.menu.visible and pc.walking())

@@ -8,6 +8,6 @@ const id = 'g' + crypto.createHash('sha1').update(pck).update(wasm).update(js).d
 const cut = (b, k) => { const L = [], n = 3 << 20; for (let i = 0; i * n < b.length; i++) { const q = b.subarray(i * n, i * n + n), f = `${id}.${k}${String(i).padStart(2, '0')}.bin`; put(f, q); L.push([f, q.length]); } return L; };
 const cfg = JSON.parse(rd('nlp.html').toString().match(/const GODOT_CONFIG = (\{.*?\});\n/)[1]); cfg.executable = id; cfg.fileSizes = { [id + '.pck']: pck.length, [id + '.wasm']: wasm.length };
 const pack = { gz: 1, pck: cut(pck, 'p'), wasm: cut(gz, 'w') };
-put(id + '.js', js); for (const f of ['audio.worklet.js', 'audio.position.worklet.js']) put(`${id}.${f}`, rd('nlp.' + f)); put('icon.png', rd('nlp.icon.png')); for (const f of ['cover.jpg', 'bg.jpg']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
+put(id + '.js', js); for (const f of ['audio.worklet.js', 'audio.position.worklet.js']) put(`${id}.${f}`, rd('nlp.' + f)); put('icon.png', rd('nlp.icon.png')); for (const f of ['cover.jpg', 'bg.jpg', 'logo.webp']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
 put('index.html', shell.replace('$GODOT_URL', id + '.js').replace('$GODOT_CONFIG', () => JSON.stringify(cfg)).replace('/*PACK*/null', () => JSON.stringify(pack)));
 console.log(id, 'скачивать', ((pck.length + gz.length) / 1048576).toFixed(1), 'МБ,', pack.pck.length + pack.wasm.length, 'кусков');

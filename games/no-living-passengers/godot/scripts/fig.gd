@@ -103,7 +103,7 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 # ---------- суставы ----------
 func put(i: int, o: Vector3, x: Vector3, y: Vector3, z: Vector3) -> void: B[i * 3] = Vector4(x.x, x.y, x.z, o.x); B[i * 3 + 1] = Vector4(y.x, y.y, y.z, o.y); B[i * 3 + 2] = Vector4(z.x, z.y, z.z, o.z)
 func hide_b(i: int) -> void: put(i, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
-## кость от a к b, лицом к ref; m = −1 — зеркально
+## кость от a к b, лицом к ref; m = –1 — зеркально
 func bone(i: int, a: Vector3, b: Vector3, ref: Vector3, m := 1.0) -> void:
 	var y := (a - b).normalized(); var z := (ref - y * ref.dot(y)).normalized(); put(i, a, y.cross(z) * m, y, z)
 ## два звена: где локоть или колено

@@ -8,15 +8,16 @@ func fin(t: String) -> void:
 func hit(k: String) -> void: hits[k] = hits.get(k, 0) + 1
 func _process(_d: float) -> void:
 	n += 1; if n % 4: return
+	if D.lang == "en" and Engine.get_process_frames() % 7 == 0: cyr(g.ui)
 	var ui: UI = g.ui; quiet += 1; if quiet > 900: fin("ЗАСТРЯЛ: комната %s busy %s on %s линия %s панель %s модал %s" % [g.room, g.busy, g.on, not g.line.is_empty(), ui.desk_p.visible, ui.modal.visible]); return
 	if ui.modal.visible:
 		var o: Array = ui.modal.get_meta("o"); var t: String = _title(); quiet = 0; hit("карточка"); var ok := o.filter(func(x): return not x.get("d", false)); var c: Dictionary = ok[0]
-		if g.end_k != "" and o[-1].t == "В главное меню": fin("КОНЕЦ " + g.end_k); return
-		if t == "КИОСК": var sp := ok.filter(func(x): return x.get("v", "") in ["fine", "tele"]); c = sp[0] if sp.size() else ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 else o[-1]
-		elif t == "ОТПРАВИТЬ ПОЕЗД?": c = o[1] if randf() < 0.9 else o[0]
-		elif t == "БИЛЕТА НЕТ": c = ok[0]
-		elif t == "ОТКРЫТЬ?": c = o[1] if (how == "wise" and not g_r) or how == "kind" or how == "random" and randf() < 0.5 else o[0]
-		elif t == "ВЫСАДИТЬ НА ХОДУ?": c = o[0]
+		if g.end_k != "" and o[-1].t == D.t("В главное меню"): fin("КОНЕЦ " + g.end_k); return
+		if t == D.t("КИОСК"): var sp := ok.filter(func(x): return x.get("v", "") in ["fine", "tele"]); c = sp[0] if sp.size() else ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 else o[-1]
+		elif t == D.t("ОТПРАВИТЬ ПОЕЗД?"): c = o[1] if randf() < 0.9 else o[0]
+		elif t == D.t("БИЛЕТА НЕТ"): c = ok[0]
+		elif t == D.t("ОТКРЫТЬ?"): c = o[1] if (how == "wise" and not g_r) or how == "kind" or how == "random" and randf() < 0.5 else o[0]
+		elif t == D.t("ВЫСАДИТЬ НА ХОДУ?"): c = o[0]
 		if c == null: c = o[-1]
 		ui.modal.visible = false; ui.modal.get_meta("w").done(c.get("v")); return
 	if not g.line.is_empty() and (g.line.wait or not g.line.done): quiet = 0; g.tap_say(); return
@@ -34,15 +35,15 @@ func _desk() -> void:
 	var by := func(t: String) -> Button:
 		for b in L: if b.text.begins_with(t): return b
 		return null
-	if not g.sv.is_empty() and not g.sv.over and by.call("Впустить"):
+	if not g.sv.is_empty() and not g.sv.over and by.call(D.t("Впустить")):
 		if g.sv.busy: return
 		var p: Dictionary = g.sv.p
-		if by.call("Новый билет") and p.get("flaw", "") in ["name", "date", "to"] and not p.has("excuse") and how in ["wise", "fake", "loop", "keeper"] and not p.rider: press(by.call("Новый билет")); hit("новый билет"); return
-		if randf() < 0.45: press(L.filter(func(b): return not b.text.begins_with("Впустить") and not b.text.begins_with("Отказать") and not b.text.begins_with("Отойти")).pick_random()); hit("проверка"); return
-		var fin_k: String = {"fake": "vera1", "loop": "-"}.get(how, "vera7"); var yes: bool = p.key == fin_k if p.get("final", false) else {"fake": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "loop": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "keeper": p.key == "vera7" if p.get("final", false) else not p.rider and p.get("flaw", "") == "" and randf() < 0.8, "wise": p.get("key", "") == "vera7" if p.get("final", false) else p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse") or p.get("key", "") == "tolik"), "kind": true if not p.get("final", false) else p.key == "vera7", "cruel": false, "sloppy": not p.rider and p.get("key", "") != "major", "random": randf() < 0.5}.get(how, true); hit("впустил" if yes else "отказал"); press(by.call("Впустить" if yes else "Отказать")); return
-	var free: Array = L.filter(func(b): return b.text.begins_with("Купе") and "пусто" in b.text); if free.size(): press(free[0]); hit("посадил"); return
-	if by.call("Высадить") and how in ["wise", "fake", "loop", "keeper"] and Folk.r0(g.talk_p): press(by.call("Высадить")); hit("высадил"); return
-	var no := L.filter(func(b): return not b.text.begins_with("Высадить") or how == "cruel"); var b: Button = no.pick_random(); if randf() < 0.3 and by.call("Уйти"): b = by.call("Уйти")
+		if by.call(D.t("Новый билет")) and p.get("flaw", "") in ["name", "date", "to"] and not p.has("excuse") and how in ["wise", "fake", "loop", "keeper"] and not p.rider: press(by.call(D.t("Новый билет"))); hit("новый билет"); return
+		if randf() < 0.45: press(L.filter(func(b): return not b.text.begins_with(D.t("Впустить")) and not b.text.begins_with(D.t("Отказать")) and not b.text.begins_with(D.t("Отойти"))).pick_random()); hit("проверка"); return
+		var fin_k: String = {"fake": "vera1", "loop": "-"}.get(how, "vera7"); var yes: bool = p.key == fin_k if p.get("final", false) else {"fake": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "loop": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "keeper": p.key == "vera7" if p.get("final", false) else not p.rider and p.get("flaw", "") == "" and randf() < 0.8, "wise": p.get("key", "") == "vera7" if p.get("final", false) else p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse") or p.get("key", "") == "tolik"), "kind": true if not p.get("final", false) else p.key == "vera7", "cruel": false, "sloppy": not p.rider and p.get("key", "") != "major", "random": randf() < 0.5}.get(how, true); hit("впустил" if yes else "отказал"); press(by.call(D.t("Впустить") if yes else D.t("Отказать"))); return
+	var free: Array = L.filter(func(b): return b.text.begins_with(D.t("Купе %d").left(4)) and D.t("пусто") in b.text); if free.size(): press(free[0]); hit("посадил"); return
+	if by.call(D.t("Высадить")) and how in ["wise", "fake", "loop", "keeper"] and Folk.r0(g.talk_p): press(by.call(D.t("Высадить"))); hit("высадил"); return
+	var no := L.filter(func(b): return not b.text.begins_with(D.t("Высадить")) or how == "cruel"); var b: Button = no.pick_random(); if randf() < 0.3 and by.call(D.t("Уйти")): b = by.call(D.t("Уйти"))
 	if b: hit("разговор"); press(b)
 func _walk() -> void:
 	quiet = 0; g_r = g.knock_d.get("r", false)
@@ -65,3 +66,10 @@ func _walk() -> void:
 		elif g.G.heat < 0.8 and S.any(func(q): return q.id == "back"): s = S.filter(func(q): return q.id == "back")[0]
 	if s == null or s.is_empty(): return
 	hit("дело " + str(s.id).rstrip("0123456789")); g.X = s.x if g.walkable(s.x, s.z) else g.X; g.Z = s.z if g.walkable(s.x, s.z) else g.Z; g.use(s)
+## английская версия: любая кириллица на экране — пропущенный перевод
+var seen_ru := {}
+func cyr(n: Node) -> void:
+	var t: String = str(n.get("text")) if n is Label or n is Button or n is RichTextLabel else ""; if t != "" and not seen_ru.has(t):
+		for c in t:
+			if c >= "А" and c <= "я" or c == "ё": seen_ru[t] = 1; print("КИРИЛЛИЦА: ", t.left(120).replace("\n", " / ")); break
+	for c in n.get_children(): if not c is CanvasItem or c.visible: cyr(c)

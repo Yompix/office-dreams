@@ -120,7 +120,7 @@ func sync(st: Dictionary, dt: float) -> void:
 		var lm := h != "tea"; held.texture = tex("hlamp" if lm else "htea"); var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex["hlamp" if lm else "htea"]; var b := sin(float(st.get("step", 0.0)) * 3.2) * 0.012 * s.y; var land := s.x > s.y
 		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (0.5 if land else 0.45 if lm else 0.36) + b, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b)); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
 
-## fov — по короткой стороне экрана; ox, oy — куда на экране (−1..1) поставить точку на расстоянии d
+## fov — по короткой стороне экрана; ox, oy — куда на экране (–1..1) поставить точку на расстоянии d
 func aim(c: Dictionary) -> void:
 	var land := size.x > size.y; cam.keep_aspect = Camera3D.KEEP_HEIGHT if land else Camera3D.KEEP_WIDTH; cam.fov = rad_to_deg(c.fov); var t := tan(c.fov / 2.0); var asp := float(size.x) / size.y
 	tan_v = t if land else t / asp; tan_h = t * asp if land else t

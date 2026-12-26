@@ -1,6 +1,9 @@
 extends Node
 ## Тексты, комнаты, люди, настройки и сохранения.
 var S: Dictionary
+static var lang := "ru"; static var TR := {}; var again := false  # again — сцену перезапустили ради языка, заставка не нужна
+## перевод надписи; ключ — русский текст, таблица в art/ui_en.json
+static func t(s: String) -> String: return TR.get(s, s)
 var W: Dictionary
 var PEOPLE: Dictionary
 var PARTS: Dictionary
@@ -13,10 +16,13 @@ func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	S = rj("res://data/story.json"); W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json")
+	W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json")
 	var c = load_k("cfg")
 	if c is Dictionary: cfg.merge(c, true)
+	set_lang(str(args.get("lang", cfg.get("lang", "ru" if OS.get_locale_language() in ["ru", "uk", "be", "kk"] or args.has("tool") else "en"))))
 	if web: cfg.win = 0  # полный экран браузер даёт только по щелчку
+
+func set_lang(l: String) -> void: lang = "ru" if l == "ru" else "en"; S = rj("res://data/story.json" if lang == "ru" else "res://data/story_en.json"); TR = {} if lang == "ru" else rj("res://data/ui_en.json")
 
 func rj(p: String) -> Variant:
 	if not FileAccess.file_exists(p): return null
@@ -39,4 +45,4 @@ func pal(n: String) -> Array: return (W.pal[n] as Array).map(func(c): return Col
 
 static func money(n: int) -> String:
 	var a := absi(n) % 100; var b := a % 10
-	return "%d %s" % [n, "лютов" if a > 10 and a < 20 or b == 0 or b > 4 else "лют" if b == 1 else "люта"]
+	return "%d %s" % [n, t("лютов") if a > 10 and a < 20 or b == 0 or b > 4 else t("лют") if b == 1 else t("люта")]
