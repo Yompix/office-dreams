@@ -1,7 +1,7 @@
 extends Control
 ## No Living Passengers. Ход игры: перрон (3 минуты) → купе → ночь (ходишь по поезду) → утро → следующая станция.
 const LANE := {"w7": 0.75, "w6": 1.0, "w5": 1.5, "w8": 1.5, "loco": 1.4}
-const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "met": {}, "vera": "", "faces": {}}
+const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {}}
 const NIGHT := 190.0
 var S: Dictionary
 var w3: World
@@ -131,7 +131,7 @@ func pause() -> void:
 	menu.open("pause")
 func book() -> void:
 	var L := []; for i in G.night + 1: for x: String in S.nights[i].news: if not (G.night >= 3 and "ДВА раза" in x): L.append("• " + x)
-	var pg := ""; for i in 4: if G.pages.has(i): pg += "\n\n[i]%s[/i]" % S.journal[i]
+	var pg := "\n\n[i]%s[/i]" % S.tele.back if G.tele == 2 else ""; for i in 4: if G.pages.has(i): pg += "\n\n[i]%s[/i]" % S.journal[i]
 	await ui.card("ЖУРНАЛ", "[b]Сегодня:[/b] %s\n[b]Маршрут:[/b] %s\n\n%s\n\n%s в документе, чтобы спросить о ней. После трёх выговоров снимают с поезда.%s\n\nУдостоверение: Робин Вейн, проводник вагона № 7.%s" % [today(), " → ".join(S.route), "\n".join(L), "Коснись строки" if D.mob else "Щёлкни по строке", pg, " Выдано 11.01.51." if G.night > 2 else ""], [{"t": "Закрыть", "c": "go"}])
 
 # ---------- ходьба
@@ -329,9 +329,11 @@ func act_of(p: Dictionary) -> Dictionary:
 	return {}
 func station() -> void:
 	var my := run; var N: int = G.night; G.cab = []; for i in 4: G.cab.append({"p": [], "lock": false})
-	G.heat = 2.0; G.stat = {"left": [], "killed": [], "clean": true}; G.used = {}; G.over = false; sec = 180; warned = false; st_out = Wait.new(); coal_left = N < 4; var out := st_out
+	G.heat = 2.0; G.stat = {"left": [], "killed": [], "clean": true}; G.stock = {"tea": 3, "batt": 2, "coal": 2, "locks": 2}; G.used = {}; G.over = false; sec = 180 if N < 4 or got("lever") else 115; warned = false; st_out = Wait.new(); coal_left = N < 4; var out := st_out
 	ps = []; for k: String in Folk.PLAN[N]: var p := Folk.story(k, N) if k.length() > 2 else Folk.random(k, G); p.st = "wait"; ps.append(p)
 	act = []; for i in ps.size(): var p: Dictionary = ps[i]; var v7: bool = p.get("key", "") == "vera7"; act.append(man(p, 22.0 if v7 else 4.1 + i * 1.65, 3.6 if v7 else 2.3 + (i % 2) * 0.75, {"room": "perron", "still": Folk.r0(p), "puff": N > 1 and p.get("key", "") != "vera1" or not p.signs.has("breath"), "tracks": not p.rider or randf() < 0.4}))
+	if N == 4 and got("lever"): # рычаг повёрнут: восьмой вагон наконец выходит
+		var fz := ["miner", "zoya", "singer", "prof", "gleb"]; for i in 5: act.append(man({"look": fz[i], "sd": 20 + i, "id": "fz%d" % i, "st": "fz", "g": "m", "rider": true, "seen": true}, 9.4 + i * 1.75, 5.2 - (i % 2) * 0.5, {"room": "perron", "still": true, "tracks": false}))
 	for a in act: a.home = Vector2(a.x, a.z)
 	room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = "Кто-то копает снег в конце перрона." if N == 4 else S.tasks.p; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
 	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("station"); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
@@ -345,8 +347,11 @@ func station() -> void:
 			if my != run: return
 		walk_view()
 	var how := "\n\n%s в документе, чтобы спросить о ней. У живых изо рта идёт пар." % ("Слева внизу — ходьба, справа — осмотр. Коснись человека, чтобы подойти. Коснись строки" if D.mob else "WASD — идти, мышь — смотреть, E или левая кнопка — действие, F или правая кнопка — фонарь. Esc — пауза. Геймпад тоже работает. Щёлкни по строке") if N == 0 else ""
-	await ui.card("НОЧЬ %d. %s" % [N + 1, S.stations[N].to_upper()], "[b]Сегодня %s[/b]\n\n• %s%s" % [today(), "\n• ".join(S.nights[N].news), how], [{"t": "Выйти на перрон", "c": "go"}])
+	await ui.card("НОЧЬ %d. %s" % [N + 1, S.stations[N].to_upper()], "[b]Сегодня %s[/b]\n\n• %s%s" % [today(), "\n• ".join(S.nights[N].news + ([S.stille[1 if got("lever") else 0]] if N == 4 else [])), how], [{"t": "Выйти на перрон", "c": "go"}])
 	if my != run: return
+	if N == 3 and G.tele == 1:
+		G.tele = 2; G.mercy += 1; Snd.fx("paper"); await ui.card("ТЕЛЕГРАММА", S.tele.back, [{"t": "Спрятать в карман", "c": "go"}], "paper")
+		if my != run: return
 	Snd.fx("door"); clock_on = true; time_up = func(): _station_end(out)
 	busy = false; await out.val()
 	if my != run: return
@@ -370,7 +375,7 @@ func _perron_spots() -> Array:
 	return o
 func _send_train(left: bool) -> void:
 	var my := run; var out := st_out; var v: Variant = 1
-	if left: v = await ui.card("ОТПРАВИТЬ ПОЕЗД?", "Кто не проверен, останется на перроне.", [{"t": "Отправить", "c": "no", "v": 1}, {"t": "Ещё нет", "c": "go", "v": 0}])
+	if left or G.night == 4: v = await ui.card("ОТПРАВИТЬ ПОЕЗД?", ("Это последняя станция. Решение уже не изменить." if G.night == 4 else "") + ("\n\n" if left and G.night == 4 else "") + ("Все, кто ещё ждёт, останутся на перроне." if left else ""), [{"t": "Отправить", "c": "no", "v": 1}, {"t": "Остаться", "c": "go", "v": 0}])
 	if v and my == run: out.done()
 func look_still(n: String, p: String, text: String) -> void:
 	zoom = func(): ui.show_close(load("res://still/%s.png" % n), 0, 1, 1, p)
@@ -381,6 +386,7 @@ func meet(a: Dictionary) -> void:
 	say(p, p.greet); await pass_docs(a, false)
 	if my != run: return
 	clock_on = was_ck; var v: String = await serve(p, a)
+	while v == "again" and my == run: v = await serve(p, a)
 	if my != run: return
 	zoom = Callable(); hush(); ui.chips_clr(); ui.clr(); a.act = ""; a.lean = 0.0
 	if v != "time":
@@ -440,8 +446,21 @@ func serve(p: Dictionary, a: Dictionary) -> String:
 	var tr := []
 	for t: String in TOOLS: if has_tool(t): var b := ui.btn(TN[t], "", Callable(), "заряд %d" % G.batt if t == "eyes" else "−10 с", p.used.has(t) or t == "eyes" and G.batt < 1); b.set_meta("t", t); b.pressed.connect(func(): _check(me, t, b)); tr.append(b)
 	if p.get("final", false): var b := ui.btn("Спросить", "", Callable(), "про собаку"); b.pressed.connect(func(): _dog(me, b)); tr.append(b)
+	if d.has("ticket") and d.has("pass") and not p.get("final", false) and not p.has("newt"): tr.append(ui.btn("Новый билет", "", func(): _new_ticket(me), "%d лютов" % TICKET, G.money < TICKET))
 	tr.append(ui.btn("Отойти", "", func(): if not me.busy: _fin(me, "later"), "на перрон")); ui.add(ui.grid(tr, 3)); ui.add(ui.row([ui.btn("Отказать", "no", func(): _decide(me, false)), ui.btn("Впустить", "go", func(): _decide(me, true))]))
 	_slip_face(p); return await w.val()
+## выписать билет за свои: имя, станция и число станут верными; паспорт это не исправит
+const TICKET := 12
+func _new_ticket(me: Dictionary) -> void:
+	if me.busy or me.over or G.money < TICKET: return
+	var p: Dictionary = me.p; G.money -= TICKET; p.newt = 1; Snd.fx("coin"); Snd.fx("stamp", 0.15); var t: Dictionary = p.docs.ticket; t.name = p.docs["pass"].name; t.date = today(); t.num = randi_range(1000, 9998)
+	if not p.to in S.route: p.to = S.route[-1]
+	t.to = p.to
+	if p.get("flaw", "") in ["name", "date", "to"]:
+		if not p.rider and not p.has("excuse"): G.mercy += 1
+		p.flaw = ""
+	for f in ["name", "date", "to"]: p.q.erase(f); p.asked.erase(f)
+	top(S.stations[G.night], true); ui.slip("НОВЫЙ БИЛЕТ", "−%d лютов. Имя, станция и число верные." % TICKET); _fin(me, "again")
 func _fin(me: Dictionary, v: String) -> void:
 	if me.over: return
 	me.over = true; cancel = Callable(); me.w.done(v)
@@ -524,13 +543,19 @@ func depart() -> void:
 		await wait_s(4.4)
 		if my != run: return
 	on = false; night()
+func price(k: String) -> int: return ceili({"tea": 2, "batt": 5, "coal": 6, "locks": 9}[k] * (1.0 + 0.25 * G.night)) # зима дорожает
 func shop() -> void:
-	var my := run; var it := [["tea", "Чай с сахаром", 2, "на одну кружку"], ["batt", "Батарейка", 5, "для фонаря"], ["coal", "Уголь", 6, "на одну топку"], ["locks", "Навесной замок", 9, "запереть купе до утра"]]
+	var my := run; var it := [["tea", "Чай с сахаром", "на одну кружку"], ["batt", "Батарейка", "для фонаря"], ["coal", "Уголь", "на одну топку"], ["locks", "Навесной замок", "запереть купе"]]
 	while true:
-		var L := []; for q in it: L.append({"t": "%s — %d" % [q[1], q[2]], "s": q[3], "v": q[0], "d": G.money < q[2]})
+		var L := []; for q in it: var n: int = G.stock[q[0]]; L.append({"t": "%s — %d" % [q[1], price(q[0])], "s": "%s, осталось %d" % [q[2], n] if n else "распродано", "v": q[0], "d": n < 1 or G.money < price(q[0])})
+		if G.strikes: L.append({"t": "Снять выговор — 25", "s": "станет на один меньше", "v": "fine", "d": G.money < 25})
+		if G.tele == 0 and G.night in [1, 2] and G.poster == G.night: L.append({"t": "Телеграмма — 20", "s": "тому, кто дал объявление", "v": "tele", "d": G.money < 20})
 		L.append({"t": "Отойти", "c": "go", "v": ""}); var v: String = await ui.card("КИОСК", "В кармане [b]%s[/b]. Есть: уголь %d, чай %d, заряд %d, замки %d." % [D.money(G.money), G.coal, G.tea, G.batt, G.locks], L)
 		if my != run or v == "": return
-		for q in it: if q[0] == v: G.money -= q[2]; G[v] += 1; Snd.fx("coin"); top(S.stations[G.night], true)
+		if v == "fine": G.money -= 25; G.strikes -= 1; Snd.fx("stamp"); ui.slip("ВЫГОВОР СНЯТ", "Осталось: %d из 3." % G.strikes)
+		elif v == "tele": G.money -= 20; G.tele = 1; Snd.fx("tick"); ui.slip("ТЕЛЕГРАММА УШЛА", S.tele.sent)
+		else: G.money -= price(v); G.stock[v] -= 1; G[v] += 1
+		Snd.fx("coin"); top(S.stations[G.night], true)
 
 # ================= НОЧЬ =================
 func alive() -> Array:
@@ -583,7 +608,9 @@ func night() -> void:
 	var loot := Folk.mix(["coal", "tea", "batt", "lut", "lut", "tea"]); put("l0", "w6", 2 + randf() * 8, 0.5, loot[0]); put("l1", "w5", 5.6, 0.8, loot[1]); put("l2", "w8", 3 + randf() * 7, 1.4, loot[2]); put("l3", "w7", 3.4 + randf(), 2, loot[3]); G.box = {}
 	if N: for r in ["w5", "w8"]: act.append({"lurk": true, "p": {}, "key": "lurk" + r, "sd": 6, "look": "widow" if r == "w5" else "major", "x": 10.8 if r == "w5" else 1.6, "z": 1.5, "pose": "stand", "still": true, "room": r, "odd": 0.8, "size": 1.0})
 	room = "w7"; X = 4; Z = 2.2; yaw = 3.14; pitch = 0; goal = {}; hold = ""; beam = 0; on = true; busy = true; doors = {}; T = 0; drain = 0; hunting = false; knock_d = {}; talk_p = {}; cut = true; kills = []; clock_s = ""
-	ev = [[0.3, "knock"], [0.68, "knock"], [0.82, "hunt"]]; if N: ev.append([0.48, "hunt"])
+	ev = [[randf_range(0.18, 0.4), "knock"], [randf_range(0.76, 0.87), "hunt"]]; if N == 0 or randf() < 0.75: ev.append([randf_range(0.6, 0.71), "knock"])
+	if N: ev.append([randf_range(0.42, 0.55), "hunt"])
+	if N > 1 and randf() < 0.5: ev.append([randf_range(0.2, 0.33), "hunt"])
 	if N and randf() < 0.8: ev.append([0.15, "piano"])
 	if stowed: ev.append([0.05, "stow"])
 	ev.sort_custom(func(a, b): return a[0] < b[0]); set_task(); spots_f = _night_spots; tick_f = _night_tick; walk_view(); ui.clr(); clock_n(); await ui.fade(false)
@@ -603,7 +630,7 @@ func _night_tick(dt: float) -> void:
 		var e: String = ev.pop_front()[1]
 		if e == "knock": knock()
 		elif e == "hunt": hunt()
-		elif e == "stow": Snd.fx("door"); Snd.fx("wind"); buzz(120); ui.slip("ДВЕРЬ ХЛОПНУЛА НА ХОДУ", "В вагоне на одного больше. Пересчитай людей.")
+		elif e == "stow": Snd.fx("door"); Snd.fx("wind"); buzz(120); ui.slip("КТО-ТО СЕЛ НА ХОДУ", "В вагоне на одного больше. Обойди купе и найди лишнего.")
 		elif room != "w6": for q in [[69, 0.0], [72, 0.5], [70, 1.0], [65, 1.7]]: Snd.note(q[0], q[1])
 		if e == "piano" and room != "w6": ui.slip("РЕСТОРАН", "Там кто-то играет на пианино.")
 	if not knock_d.is_empty() and T > knock_d.till: knock_d = {}; ui.slip("ТАМБУР", "За дверью больше никого.")
@@ -877,7 +904,7 @@ func morning() -> void:
 	for p in G.stat.killed: li.append("• %s: пустое место." % p.name)
 	if not fr.is_empty(): li.append("• %s: %s. Печка остыла." % [fr.name, "замёрзла" if fr.g == "f" else "замёрз"])
 	for x in rs: li.append("• %s сошла до рассвета. На полке варежки с буквой «Р»." % x.p.name if x.p.kind else "• %s: полка пуста, на ней иней. Это был не человек." % x.p.name)
-	await ui.card("УТРО", "%s\n\nДовезено: %d. Оплата: %s.%s" % ["\n".join(li), hs.size(), D.money(pay), "\nСмена без ошибок: один выговор снят." if cut_s else ""], [{"t": "Дальше", "c": "go"}])
+	await ui.card("УТРО", "%s\n\nДовезено: %d. Оплата: %s.%s" % ["\n".join(li), hs.size(), D.money(pay), ("\nСмена без ошибок: один выговор снят." if cut_s else "") + ("\n\n" + S.sled if hs.size() else "")], [{"t": "Дальше", "c": "go"}])
 	if my != run: return
 	if hs.is_empty(): ending("empty"); return
 	G.night += 1; G.dark = 0; save(); await ui.fade(true); if my == run: station()
@@ -895,7 +922,7 @@ func finale() -> void:
 	for t in S.final.mirror:
 		await say(v, t, true)
 		if my != run: return
-	var good := score() >= 20; var B := {"t0": -1.0}; zoom = func(): var k: float = 0.0 if B.t0 < 0 else (tick_t - B.t0) / 3.2; ui.show_close(load("res://still/mirror%d.png" % ((3 if k > 0.75 else 2 if k > 0.4 else 1 if k > 0.05 else 0) if good else 1 if k > 0.05 and k < 0.6 else 0)), 0, 1, 1, "night")
+	var good := score() >= 25; var B := {"t0": -1.0}; zoom = func(): var k: float = 0.0 if B.t0 < 0 else (tick_t - B.t0) / 3.2; ui.show_close(load("res://still/mirror%d.png" % ((3 if k > 0.75 else 2 if k > 0.4 else 1 if k > 0.05 else 0) if good else 1 if k > 0.05 and k < 0.6 else 0)), 0, 1, 1, "night")
 	var w := Wait.new(); ui.add(ui.btn("Дыхнуть на стекло", "go", func(): B.t0 = tick_t; Snd.fx("breath"); w.done())); await w.val(); ui.clr(); await wait_s(4.2)
 	if my == run: ending("sea" if good else "keeper")
 func ending(k: String) -> void:
@@ -913,7 +940,7 @@ func ending(k: String) -> void:
 	await ui.fade(false); await wait_s(1.6)
 	if my != run: return
 	var chk: Variant = D.load_k("chk"); var retry: bool = chk is Dictionary and not k in ["sea", "keeper", "loop", "fake"]; var e: Array = S.caught if by_hunt and k == "knock" else S.ends[k]; by_hunt = false; var L := []; if retry: L.append({"t": "Повторить эту ночь", "c": "go", "v": 1})
-	L.append({"t": "В главное меню", "c": "" if retry else "go", "v": 0}); var v: int = await ui.card(e[0], "%s\n\n[b]%s[/b]\n\nДовезено людей: %d. Осталось на перронах: %d. Концовок открыто: %d из 7." % [e[1], e[2], G.saved, G.left, seen.size()], L, "dark low")
+	L.append({"t": "В главное меню", "c": "" if retry else "go", "v": 0}); var v: int = await ui.card(e[0], "%s\n\n[b]%s[/b]\n\nДовезено людей: %d. Осталось на перронах: %d. Концовок открыто: %d из 7." % [e[1] + (S.stille[2] if got("lever") and k in ["sea", "keeper"] else ""), e[2], G.saved, G.left, seen.size()], L, "dark low")
 	if my != run: return
 	if v:
 		G = revive(chk); run += 1; my = run; save(); await ui.fade(true); if my == run: station()
@@ -924,7 +951,7 @@ func save() -> void:
 	var o := {}; for k in FRESH: o[k] = G[k]
 	D.save_k("save", o); D.save_k("chk", o)
 func revive(o: Dictionary) -> Dictionary:  # JSON превращает целые в дробные, а ключи страниц — в строки
-	var g := FRESH.duplicate(true); g.merge(o, true); for k in ["night", "money", "strikes", "coal", "tea", "batt", "locks", "poster", "mir", "glebN", "glove", "dark", "saved", "left", "died", "thrown", "kept"]: g[k] = int(g[k])
+	var g := FRESH.duplicate(true); g.merge(o, true); for k in ["night", "money", "strikes", "coal", "tea", "batt", "locks", "poster", "mir", "glebN", "glove", "dark", "saved", "left", "died", "thrown", "kept", "tele"]: g[k] = int(g[k])
 	var pg := {}; for k in g.pages: pg[int(k)] = 1
 	g.pages = pg; return g
 ## заставка студии: ночь, табличка, мимо проносится поезд; после него у таблички кто-то стоит

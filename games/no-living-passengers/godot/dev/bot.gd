@@ -12,7 +12,7 @@ func _process(_d: float) -> void:
 	if ui.modal.visible:
 		var o: Array = ui.modal.get_meta("o"); var t: String = _title(); quiet = 0; hit("карточка"); var ok := o.filter(func(x): return not x.get("d", false)); var c: Dictionary = ok[0]
 		if g.end_k != "" and o[-1].t == "В главное меню": fin("КОНЕЦ " + g.end_k); return
-		if t == "КИОСК": c = ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 else o[-1]
+		if t == "КИОСК": var sp := ok.filter(func(x): return x.get("v", "") in ["fine", "tele"]); c = sp[0] if sp.size() else ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 else o[-1]
 		elif t == "ОТПРАВИТЬ ПОЕЗД?": c = o[1] if randf() < 0.9 else o[0]
 		elif t == "БИЛЕТА НЕТ": c = ok[0]
 		elif t == "ОТКРЫТЬ?": c = o[1] if (how == "wise" and not g_r) or how == "kind" or how == "random" and randf() < 0.5 else o[0]
@@ -37,6 +37,7 @@ func _desk() -> void:
 	if not g.sv.is_empty() and not g.sv.over and by.call("Впустить"):
 		if g.sv.busy: return
 		var p: Dictionary = g.sv.p
+		if by.call("Новый билет") and p.get("flaw", "") in ["name", "date", "to"] and not p.has("excuse") and how in ["wise", "fake", "loop", "keeper"] and not p.rider: press(by.call("Новый билет")); hit("новый билет"); return
 		if randf() < 0.45: press(L.filter(func(b): return not b.text.begins_with("Впустить") and not b.text.begins_with("Отказать") and not b.text.begins_with("Отойти")).pick_random()); hit("проверка"); return
 		var fin_k: String = {"fake": "vera1", "loop": "-"}.get(how, "vera7"); var yes: bool = p.key == fin_k if p.get("final", false) else {"fake": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "loop": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "keeper": p.key == "vera7" if p.get("final", false) else not p.rider and p.get("flaw", "") == "" and randf() < 0.8, "wise": p.get("key", "") == "vera7" if p.get("final", false) else p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse") or p.get("key", "") == "tolik"), "kind": true if not p.get("final", false) else p.key == "vera7", "cruel": false, "sloppy": not p.rider and p.get("key", "") != "major", "random": randf() < 0.5}.get(how, true); hit("впустил" if yes else "отказал"); press(by.call("Впустить" if yes else "Отказать")); return
 	var free: Array = L.filter(func(b): return b.text.begins_with("Купе") and "пусто" in b.text); if free.size(): press(free[0]); hit("посадил"); return

@@ -30,7 +30,7 @@ func back() -> void:
 func rows() -> Array:
 	var R := []; var sv: Variant = D.load_k("save"); var e: Variant = D.load_k("ends"); var n: int = e.size() if e is Dictionary else 0
 	if mode == "pause": return [{"t": "Продолжить", "id": "resume"}, {"t": "Журнал", "id": "book"}, {"t": "Настройки", "id": "set"}, {"t": "Выйти в меню", "id": "quit"}]
-	if mode == "sure": return [{"t": "Да, стереть", "id": "wipe"}, {"t": "Нет, назад", "id": "back"}]
+	if mode == "sure": return [{"t": "Да, начать", "id": "wipe"}, {"t": "Нет, назад", "id": "back"}]
 	var ck: Variant = D.load_k("chk")
 	if sv is Dictionary and int(sv.get("night", 9)) < 5: R.append({"t": "Продолжить", "id": "cont"})
 	elif ck is Dictionary and int(ck.get("night", 9)) < 5: R.append({"t": "Повторить ночь %d" % (int(ck.night) + 1), "id": "retry"})
@@ -40,12 +40,12 @@ func fit() -> void:
 	if list_f == null or not visible: return
 	var s: Rect2 = game.ui.safe; var land: bool = s.size.x > s.size.y; var R := rows()
 	if mode in BRD:
-		var tt := [{"t": "No"}, {"t": "Living", "red": true}, {"t": "Passengers"}] if mode == "main" else [{"t": "Стереть"}, {"t": "старую", "red": true}, {"t": "игру?"}] if mode == "sure" else [{"t": "Пауза", "red": true}]
+		var tt := [{"t": "No"}, {"t": "Living", "red": true}, {"t": "Passengers"}] if mode == "main" else [{"t": "Начать"}, {"t": "новую", "red": true}, {"t": "игру?"}] if mode == "sure" else [{"t": "Пауза", "red": true}]
 		if land:
 			var z := clampf(s.size.x / 960.0, 1.0, 1.3); title_f.setup(tt, 10, 40 * z, 66 * z); title_f.position = s.position + Vector2(34, (s.size.y - title_f.size.y) / 2 - 14); var cw := minf(29 * z, (s.size.x - title_f.size.x - 110) / 16.0); list_f.setup(R, 16, cw, 48 * z); list_f.position = Vector2(s.end.x - list_f.size.x - 34, s.position.y + (s.size.y - list_f.size.y) / 2 - 14)
 		else:
 			title_f.setup(tt, 10, minf(50, (s.size.x - 46) / 10), 84); title_f.position = s.position + Vector2((s.size.x - title_f.size.x) / 2, s.size.y * 0.07); list_f.setup(R, 16, minf(30, (s.size.x - 50) / 16), 54); list_f.position = Vector2(s.position.x + (s.size.x - list_f.size.x) / 2, s.end.y - list_f.size.y - 70)
-		foot.text = "Лучше играть в наушниках. В игре есть скримеры." if mode == "main" else "Начнёшь с первой ночи. Открытые концовки останутся." if mode == "sure" else "Игра сохраняется в начале каждой ночи."; foot.size = Vector2(s.size.x - 30, 30); foot.position = Vector2(s.position.x + 15, s.end.y - 44)
+		foot.text = "Лучше играть в наушниках. В игре есть скримеры." if mode == "main" else "Старое сохранение сотрётся. Открытые концовки останутся." if mode == "sure" else "Игра сохраняется в начале каждой ночи."; foot.size = Vector2(s.size.x - 30, 30); foot.position = Vector2(s.position.x + 15, s.end.y - 44)
 		if not foot.has_meta("bg"): var fb := StyleBoxFlat.new(); fb.bg_color = Color(0.03, 0.04, 0.05, 0.72); fb.set_content_margin_all(4); foot.add_theme_stylebox_override("normal", fb); foot.set_meta("bg", 1)
 	elif mode == "set": punch.fit(s)
 	elif mode in ["ends", "about"]: shelf.position = s.position; shelf.size = s.size

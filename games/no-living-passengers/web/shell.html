@@ -39,7 +39,7 @@ const mb = n => (n / 1048576).toFixed(0), total = [...PACK.pck, ...PACK.wasm].re
 const say = t => { $('tx').textContent = t; }, prog = () => { const n = Object.values(got).reduce((a, b) => a + b, 0); $('bar').firstElementChild.style.width = Math.min(100, n / total * 100) + '%'; if (!ended) say('Загружено ' + mb(Math.min(n, total)) + ' из ' + mb(total) + ' МБ'); };
 const phone = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 if (phone) { $('ph').hidden = false; $('how').innerHTML = 'Лучше в наушниках. В игре есть скримеры.'; }
-function fail(t, again) { ended = true; say(t); $('bar').hidden = true; $('go').textContent = 'Попробовать ещё раз'; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
+function fail(t, again, label = 'Повторить') { ended = true; say(t); $('bar').hidden = true; $('go').textContent = label; $('go').hidden = false; $('go').onclick = again || (() => location.reload()); }
 /* Кусок качается сам, с повторами; скачанное лежит в кэше браузера: обрыв или обновление страницы не начинают всё заново. */
 let box = null;
 async function part(name, size) {
@@ -69,7 +69,7 @@ async function boot() {
   const miss = typeof Engine === 'undefined' ? null : Engine.getMissingFeatures({ threads: false });
   if (miss === null) return fail('Не удалось загрузить игру. Проверь связь.');
   if (miss.length || typeof DecompressionStream === 'undefined') { ended = true; $('bar').hidden = true; return say('Этот браузер не потянет игру: нужна поддержка WebGL 2. Обнови браузер или открой страницу в Chrome, Edge или Firefox.'); }
-  let D; try { D = await load(); } catch (e) { return fail(e.gone ? 'Вышла новая версия игры. Обнови страницу.' : 'Связь прервалась. Скачанное сохранилось.'); }
+  let D; try { D = await load(); } catch (e) { return e.gone ? fail('Вышла новая версия игры.', null, 'Обновить') : fail('Связь прервалась. Скачанное сохранилось.'); }
   ended = true; $('bar').hidden = true; say(''); $('go').hidden = false; $('go').focus();
   $('go').onclick = async () => {
     $('go').hidden = true; say('Поезд подходит…'); await sleep(60);
@@ -83,7 +83,7 @@ async function boot() {
   };
 }
 $('canvas').addEventListener('contextmenu', e => e.preventDefault());
-$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>Видеокарта сбросила игру. Сохранение на месте, в начале этой ночи.</div><button onclick="location.reload()">Запустить снова</button>'; document.body.append(d); });
+$('canvas').addEventListener('webglcontextlost', () => { const d = document.createElement('div'); d.id = 'ld'; d.innerHTML = '<div>Сбой видеокарты. Сохранение цело: эта ночь начнётся сначала.</div><button onclick="location.reload()">Запустить снова</button>'; document.body.append(d); });
 boot();
 </script>
 <noscript>Чтобы играть, включи JavaScript.</noscript>

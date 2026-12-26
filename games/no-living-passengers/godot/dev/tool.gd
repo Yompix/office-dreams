@@ -50,5 +50,16 @@ func shots() -> void:
 		game._fin(game.sv, "later"); game.ui.clr(); game.ui.card("НОЧЬ 1. СЕВЕРНАЯ", "[b]Сегодня 12.01.58[/b]\n\n• " + "\n• ".join(D.S.nights[0].news), [{"t": "Выйти на перрон", "c": "go"}]); await snap("card", 20); game.ui.modal.visible = false; game.walk_view(); game.busy = false; game.on = false
 	if on.call("walk"):
 		game.G.night = 0; game.room = "w7"; game.X = 4.6; game.Z = 0.75; game.yaw = 1.2; var p: Dictionary = L.random("H", game.G); p.seat = 0; p.next = 9.0; p.out = false; p.req = "tea"; game.G.cab[0].p = [p]; var a: Dictionary = game.man(p, 0, 0, {"room": "w7", "cab": 0, "seat": 0}); game.sit_down(a); game.act = [a]; game.walk_view(); game.shot = {}; game.busy = false; game.on = true; game.spots_f = game._night_spots; game.tick_f = Callable(); game.set_task(); game.top("Вагон 7. 23:00"); await snap("walk", 30); game.ui.slip("НАХОДКА", D.S.finds.coal); game.beam = 5.0; await snap("walklamp", 30); game.X = 6.0; game.Z = 1.9; game.yaw = -0.4; await fr(30); game.use(game.spots_c.filter(func(s): return s.id == "p%d" % p.id)[0]); await fr(30); game.tap_say(); game.tap_say(); await snap("talk", 40)
+	if on.call("eco"): # новый билет, киоск, телеграмма, последняя станция после рычага
+		var G: Dictionary = game.G; seed(5); G.night = 1; G.money = 80; G.strikes = 1; G.poster = 1; G.stock = {"tea": 3, "batt": 2, "coal": 0, "locks": 2}; game.room = "perron"; var p: Dictionary = L.random("F", G)
+		while not p.flaw in ["name", "date"]: p = L.random("F", G)
+		p.st = "wait"; var a: Dictionary = game.man(p, 4.1, 2.3, {"room": "perron", "puff": true}); a.home = Vector2(4.1, 2.3); game.act = [a]; game.X = 3.2; game.Z = 1.6; game.on = true; game.busy = true; game.sec = 100; game.top("Тальвальд", true); game.meet(a)
+		while not game.ui.desk_p.visible: await fr()
+		await snap("eco_desk", 70); var was: String = p.flaw; game._new_ticket(game.sv); await snap("eco_new", 30); print("билет: было ", was, ", стало «", p.flaw, "», денег ", G.money, " (ждём 68), доброта ", G.mercy, ", документ ", p.docs.ticket, " паспорт ", p.docs["pass"].name)
+		game._fin(game.sv, "later"); await fr(80); game.shop(); await snap("eco_shop", 30); for v in ["fine", "tele", "locks"]: game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(v); await fr(6)
+		print("киоск: выговоров ", G.strikes, " (0), телеграмма ", G.tele, " (1), денег ", G.money, " (11), замков ", G.locks, " (2), запас ", G.stock); await snap("eco_shop2", 6); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(""); game.ui.card("ТЕЛЕГРАММА", D.S.tele.back, [{"t": "Спрятать в карман", "c": "go"}], "paper"); await snap("eco_tele", 20); game.ui.modal.visible = false
+		G.night = 4; G.found = {"lever": 1}; game.run += 1; game.station(); var t := 0
+		while t < 900 and not (game.ui.modal.visible): await fr(3); t += 3; if not game.line.is_empty(): game.tap_say()
+		await snap("eco_n5", 10); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(null); await fr(20); print("стоянка ", game.sec, " на перроне ", game.act.size()); game.X = 6.4; game.Z = 1.6; game.yaw = 0.95; await snap("eco_five", 30)
 	if on.call("scare"): game.scare("widow"); await snap("scare", 24)
 	get_tree().quit()
