@@ -89,7 +89,7 @@ func alive_run(my: int) -> bool: return my == run
 func wait_s(s: float) -> void: await get_tree().create_timer(s, false).timeout
 func rate() -> float: return [0.55, 0.65, 0.7, 0.7, 0.65][G.night] * (0.5 if D.cfg.slow else 1.0) * (0.5 if not line.is_empty() and not line.done else 1.0)
 func clock_ui() -> void:
-	var s := maxi(0, ceili(sec)); ui.bar_ck.text = "%d:%02d" % [s / 60, s % 60]; ui.bar_ck.add_theme_color_override("font_color", UI.RED if s < 30 and s % 2 == 0 else UI.CREAM)
+	var s := maxi(0, ceili(sec)); ui.hud.ck = "%d:%02d" % [s / 60, s % 60]; ui.hud.sec = sec; ui.hud.tot = maxf(ui.hud.tot, sec)
 	if sec < 30 and not warned: warned = true; Snd.fx("whistle")
 	if sec <= 0 and clock_on: clock_on = false; if time_up.is_valid(): time_up.call()
 func buzz(ms: int) -> void:
@@ -102,7 +102,10 @@ func top(st: String, ck := false) -> void: ui.top(st, ck, G.strikes, G.money); i
 
 # ---------- речь: текст, голос и рот идут по одному времени
 func mouths(dt: float) -> void:
-	if line.is_empty() or line.done or reading: return
+	if line.is_empty() or reading: return
+	if line.done: # сказано и ответа не ждут: дочитал — окно само уходит; за проверкой документов ответ висит, пока не тронешь
+		if not line.wait and not (not sv.is_empty() and not sv.over and ui.desk_p.visible): line.hold -= dt; if line.hold <= 0: line = {}; ui.say_p.visible = false; ui.layout()
+		return
 	line.t += dt; var e: Array = line.ev
 	while line.k < e.size() and e[line.k][0] <= line.t: line.vis = e[line.k][2]; line.n = e[line.k][1] + 1; line.k += 1
 	if line.p is Dictionary: line.p.vis = line.vis if line.vis != "" else "m0"
@@ -112,17 +115,17 @@ func end_line() -> void:
 	if line.is_empty() or line.done: return
 	line.done = true; Snd.shut(); if line.p is Dictionary: line.p.vis = ""
 	ui.say_t.visible_characters = -1
-	if line.wait: ui.say_m.modulate.a = 1.0
+	if line.wait: ui.say_wait = true
 	else: line.w.done()
 func say(p: Variant, text: String, wt := false, vo := {}) -> void:
 	hush(); var isp := p is Dictionary; var v: Dictionary = vo if not vo.is_empty() else Folk.voice(p) if isp else {"g": "m", "pitch": 0.74, "id": "radio"} if p == D.t("Радио") else {"mute": true, "pitch": 1.45}
-	ui.say_show(p.name if isp else p, text); var sp := Snd.speak(text, v); var w := Wait.new(); line = {"p": p if isp else null, "ev": sp.ev, "dur": sp.dur, "t": 0.0, "k": 0, "n": 0, "vis": "", "wait": wt, "done": false, "w": w}
+	ui.say_show(p.name if isp else p, text); var sp := Snd.speak(text, v); var w := Wait.new(); line = {"p": p if isp else null, "ev": sp.ev, "dur": sp.dur, "t": 0.0, "k": 0, "n": 0, "vis": "", "wait": wt, "done": false, "w": w, "hold": 1.4 + text.length() * 0.04}
 	if D.args.has("bot"): line.dur = 0.05
 	await w.val()
 func tap_say() -> void:
 	if line.is_empty(): return
 	if not line.done: end_line(); return
-	if line.wait: var l := line; line = {}; ui.say_p.visible = false; ui.layout(); l.w.done()
+	var l := line; line = {}; ui.say_p.visible = false; ui.layout(); l.w.done()
 func hush() -> void:
 	var l := line; line = {}; ui.say_p.visible = false
 	if l.is_empty(): return
@@ -301,7 +304,7 @@ func release(i: int, canceled: bool) -> void:
 	var q: Dictionary = touches[i]; touches.erase(i); if q.j: joy_home(); ui.walk.queue_redraw()
 	if not canceled and not q.far and tick_t - q.t < 0.45: tap(q.p0)
 func tap(p: Vector2) -> void:
-	if not line.is_empty(): tap_say(); return
+	if not line.is_empty(): var over: bool = line.done and not line.wait; tap_say(); if not over: return
 	if not can(): return
 	var b := {}; var bd := 74.0
 	for s: Dictionary in spots_c:
@@ -317,10 +320,9 @@ func flash() -> void:
 	if busy or not on or G.batt < 1 or beam > 0 or room == "perron" or rm().dark: return  # в тёмных вагонах фонарь и так горит
 	beam = 1.6; Snd.fx("click"); shine()
 func walk_ui() -> void:
-	var s := near(); var out := room == "perron"; ui.act = {"t": (pc.key("use") + " · " if pc and not s.is_empty() else "") + s.get("t", ""), "s": s.get("s", ""), "off": s.get("off", false), "show": not s.is_empty()}; ui.lamp = {"t": (pc.key("lamp") + " · " if pc else "") + D.t("Фонарь"), "s": D.t("заряд %d") % G.batt, "off": G.batt < 1, "show": not out and not rm().dark}; ui.joy_show = D.mob or D.args.has("joy"); if ui.pad_h == 0 and ui.joy_show and not ui.land: ui.layout()
-	ui.info.visible = true; ui.task_l.text = task; var h: float = G.heat; var bad := func(t: String, b: bool) -> String: return "[color=#ff5128]%s[/color]" % t if b else t
-	var hs: String = "" if out else bad.call(D.t("Печь: ") + (D.t("жарко") if h > 1.5 else D.t("тепло") if h > 0.6 else D.t("гаснет") if h > 0 else D.t("остыла")), h < 0.7) + "   "
-	var t := D.t("%sУголь %d   Чай %d   %s   Замки %d") % [hs, G.coal, G.tea, bad.call(D.t("Заряд %d") % G.batt, G.batt < 2), G.locks]; if ui.stat_l.get_meta("t", "") != t: ui.stat_l.set_meta("t", t); ui.stat_l.text = t
+	var s := near(); var out := room == "perron"; ui.act = {"t": (pc.key("use") + " · " if pc and not s.is_empty() else "") + s.get("t", ""), "s": s.get("s", ""), "off": s.get("off", false), "show": not s.is_empty(), "i": Icon.of(str(s.get("id", "")))}; ui.lamp = {"t": (pc.key("lamp") + " · " if pc else "") + D.t("Фонарь"), "s": "" if G.batt else D.t("сел"), "off": G.batt < 1, "show": not out and not rm().dark}; ui.joy_show = D.mob or D.args.has("joy"); if ui.pad_h == 0 and ui.joy_show and not ui.land: ui.layout()
+	ui.info.visible = true; ui.hud.set_task(task); var kit := {} if out else {"fire": G.heat}; for k in ["coal", "tea", "batt", "locks"]: kit[k] = G[k]
+	ui.hud.set_kit(kit)
 	ui.walk.queue_redraw()
 
 func send(a: Dictionary, x: float, z: float) -> void:
@@ -355,6 +357,7 @@ func step(a: Dictionary, v: float, dt: float) -> bool:
 # ================= ПЕРРОН =================
 var ps: Array = []; var st_out: Wait; var coal_left := false
 const TOOLS := ["breath", "eyes", "teeth", "hands", "bag"]
+const TI := {"breath": "glass", "eyes": "lamp", "teeth": "teeth", "hands": "hands", "bag": "bag"}
 const TN := {"breath": "Стекло", "eyes": "Фонарь", "teeth": "Зубы", "hands": "Руки", "bag": "Багаж"}
 func has_tool(t: String) -> bool: return {"breath": 0, "eyes": 1, "teeth": 2, "bag": 2, "hands": 3}[t] <= G.night
 func act_of(p: Dictionary) -> Dictionary:
@@ -498,10 +501,13 @@ func serve(p: Dictionary, a: Dictionary) -> String:
 		L.append(ui.paper("pp", D.t("ПАСПОРТ"), [top_r, ui.row([ln.call(D.t("ГОД РОЖД."), ("18" if int(q.born) > int(S.year) else "19") + q.born, "born"), ln.call(D.t("СРОК ДО"), "19" + q.until, "until")])]))
 	ui.add(ui.row(L)); if d.has("paper"): ui.add(ui.paper("note", d.paper[0], [ln.call("", d.paper[1].replace("\n", " "), "paper")]))
 	var tr := []
-	for t: String in TOOLS: if has_tool(t): var b := ui.btn(D.t(TN[t]), "", Callable(), D.t("заряд %d") % G.batt if t == "eyes" else D.t("–10 с"), p.used.has(t) or t == "eyes" and G.batt < 1); b.set_meta("t", t); b.pressed.connect(func(): _check(me, t, b)); tr.append(b)
-	if p.get("final", false): var b := ui.btn(D.t("Спросить"), "", Callable(), D.t("про собаку")); b.pressed.connect(func(): _dog(me, b)); tr.append(b)
-	if d.has("ticket") and d.has("pass") and not p.get("final", false) and not p.has("newt"): tr.append(ui.btn(D.t("Новый билет"), "", func(): _new_ticket(me), D.t("%d лютов") % TICKET, G.money < TICKET))
-	tr.append(ui.btn(D.t("Отойти"), "", func(): if not me.busy: _fin(me, "later"), D.t("на перрон"))); ui.add(ui.grid(tr, 3)); ui.add(ui.row([ui.btn(D.t("Отказать"), "no", func(): _decide(me, false)), ui.btn(D.t("Впустить"), "go", func(): _decide(me, true))]))
+	for t: String in TOOLS: if has_tool(t): var b := ui.btn(D.t(TN[t]), "", Callable(), D.t("заряд %d") % G.batt if t == "eyes" else D.t("–10 с"), p.used.has(t) or t == "eyes" and G.batt < 1, TI[t]); b.set_meta("t", t); b.pressed.connect(func(): _check(me, t, b)); tr.append(b)
+	if p.get("final", false): var b := ui.btn(D.t("Спросить"), "", Callable(), D.t("про собаку"), false, "talk"); b.pressed.connect(func(): _dog(me, b)); tr.append(b)
+	if d.has("ticket") and d.has("pass") and not p.get("final", false) and not p.has("newt"): tr.append(ui.btn(D.t("Новый билет"), "", func(): _new_ticket(me), D.t("%d лютов") % TICKET, G.money < TICKET, "stamp"))
+	var aw := ui.btn(D.t("Отойти"), "", Callable(), D.t("на перрон"), false, "back"); aw.pressed.connect(func(): if not me.busy: _fin(me, "later")); var end := []
+	if tr.size() % 3 == 2: tr.append(aw)
+	else: end.append(aw)
+	ui.add(ui.grid(tr, 3)); ui.add(ui.row(end + [ui.btn(D.t("Отказать"), "no", func(): _decide(me, false), "", false, "no"), ui.btn(D.t("Впустить"), "go", func(): _decide(me, true), "", false, "yes")]))
 	_slip_face(p); return await w.val()
 ## выписать билет за свои: имя, станция и число станут верными; паспорт это не исправит
 const TICKET := 12
@@ -579,7 +585,7 @@ func strike(t: String) -> void:
 	if G.strikes >= 3: G.over = true; clock_on = false; var my := run; await wait_s(2.4); if my == run: ending("fired")
 func seat(p: Dictionary) -> void:
 	set_shot({"room": "w7", "wide": false, "st": {"speed": 0.0}, "cam": still(4.6, 1.6, 0.7, 1.45, -0.02, 1.05)}); var w := Wait.new(); ui.clr(); ui.add(ui.note(D.t("%s: в какое купе? Попутчик ночью нападает на соседа.") % p.name)); var L := []
-	for i in 4: var c: Dictionary = G.cab[i]; L.append(ui.btn(D.t("Купе %d") % (i + 1), "" if c.p.size() else "go", func(): w.done(i), ", ".join(c.p.map(func(x): return x.name.split(" ")[0])) if c.p.size() else D.t("пусто"), c.p.size() > 1))
+	for i in 4: var c: Dictionary = G.cab[i]; L.append(ui.btn(D.t("Купе %d") % (i + 1), "" if c.p.size() else "go", func(): w.done(i), ", ".join(c.p.map(func(x): return x.name.split(" ")[0])) if c.p.size() else D.t("пусто"), c.p.size() > 1, "door"))
 	ui.add(ui.grid(L)); var old := time_up; time_up = func(): w.done(-1)
 	if G.cab.all(func(c): return c.p.size() > 1): w.done(0)
 	var i: int = await w.val(); var late := i < 0; time_up = old; if i < 0: i = 0
@@ -608,12 +614,12 @@ func shop() -> void:
 		await say(p, t, true)
 		if my != run: return
 	while true:
-		ui.clr(); var nt := ui.note(D.t("В кармане: %s. Есть: уголь %d, чай %d, заряд %d, замки %d.") % [D.money(G.money), G.coal, G.tea, G.batt, G.locks]); nt.add_theme_color_override("font_color", UI.INK); ui.add(ui.paper("note", c.place, [nt])); var w := Wait.new(); var L := []
-		for x: Array in IT: var n: int = G.stock[x[0]]; L.append(ui.btn("%s — %d" % [x[1], price(x[0])], "dim" if n < 1 or G.money < price(x[0]) else "", func(): w.done(x[0]), (D.t("%s, осталось %d") % [x[2], n]).replace(" %d" % n, char(160) + str(n)) if n else D.t("распродано")))
-		if G.strikes and c.has("fine"): L.append(ui.btn(D.t("Снять выговор — 25"), "dim" if G.money < 25 else "", func(): w.done("fine"), D.t("станет на один меньше")))
-		if G.tele == 0 and N in [1, 2] and G.poster == N: L.append(ui.btn(D.t("Телеграмма — 20"), "dim" if G.money < 20 else "", func(): w.done("tele"), D.t("тому, кто дал объявление")))
-		if p.get("told", 0) < c.talk.size(): L.append(ui.btn(D.t("Поговорить"), "", func(): w.done("talk"), D.t("время стоит")))
-		ui.add(ui.grid(L)); ui.add(ui.btn(D.t("Отойти"), "go", func(): w.done(""))); ui.layout(); var v: String = await w.val()
+		ui.clr(); ui.add(ui.paper("note", c.place, [ui.kit_row([["coin", G.money], ["coal", G.coal], ["tea", G.tea], ["batt", G.batt], ["locks", G.locks]])])); var w := Wait.new(); var L := []
+		for x: Array in IT: var n: int = G.stock[x[0]]; L.append(ui.good(x[1], x[0], price(x[0]), n, x[2], n < 1 or G.money < price(x[0]), func(): w.done(x[0])))
+		if G.strikes and c.has("fine"): L.append(ui.btn(D.t("Снять выговор — 25"), "dim" if G.money < 25 else "", func(): w.done("fine"), D.t("станет на один меньше"), false, "stamp"))
+		if G.tele == 0 and N in [1, 2] and G.poster == N: L.append(ui.btn(D.t("Телеграмма — 20"), "dim" if G.money < 20 else "", func(): w.done("tele"), D.t("тому, кто дал объявление"), false, "wire"))
+		if p.get("told", 0) < c.talk.size(): L.append(ui.btn(D.t("Поговорить"), "", func(): w.done("talk"), D.t("время стоит"), false, "talk"))
+		ui.add(ui.grid(L)); ui.add(ui.btn(D.t("Отойти"), "go", func(): w.done(""), "", false, "back")); ui.layout(); var v: String = await w.val()
 		if my != run: return
 		if v == "": break
 		if v == "talk":
@@ -979,8 +985,8 @@ func hint(t: Dictionary) -> String:
 		if G.night >= q[3] and not got(q[0]): return t[q[1]][q[2]]
 	return t["0"][1]
 func topics(L: Array, done: Dictionary) -> String:
-	var w := Wait.new(); ui.clr(); var b := []; for q in L: b.append(ui.btn(q[1], q[3] + (" dim" if done.has(q[0]) else ""), func(): w.done(q[0]), q[2]))
-	ui.add(ui.grid(b)); ui.add(ui.btn(D.t("Уйти"), "", func(): w.done(""))); var v: String = await w.val(); if talk_p.is_empty() or v == "": ui.clr()
+	var w := Wait.new(); ui.clr(); var b := []; for q in L: b.append(ui.btn(q[1], q[3] + (" dim" if done.has(q[0]) else ""), func(): w.done(q[0]), q[2], false, q[4] if q.size() > 4 else "talk"))
+	ui.add(ui.grid(b)); ui.add(ui.btn(D.t("Уйти"), "", func(): w.done(""), "", false, "back")); var v: String = await w.val(); if talk_p.is_empty() or v == "": ui.clr()
 	return v
 func talk(a: Dictionary) -> void:
 	var my := run; var p: Dictionary = a.p; var c: Dictionary = G.cab[a.cab]; var done := {}; talk_p = p; look_at_p(a); ui.clr(); hush(); var nb := {}; for x in c.p: if x.id != p.id: nb = x
@@ -992,7 +998,7 @@ func talk(a: Dictionary) -> void:
 		L.append(["self", S.ask.self, "", ""]); L.append(["vera", S.ask.vera, "", ""]); if not nb.is_empty(): L.append(["nb", S.ask.nb, nb.name.split(" ")[0], ""])
 		L.append(["road", S.ask.road, "", ""]); if G.night > 1 or G.met.has("prof"): L.append(["year", S.ask.year, "", ""])
 		if G.batt: L.append(["light", D.t("Посветить в глаза"), D.t("заряд %d") % G.batt, ""])
-		L.append(["out", D.t("Высадить"), D.t("на ходу"), "no"]); var v := await topics(L, done)
+		L.append(["out", D.t("Высадить"), D.t("на ходу"), "no", "kick"]); var v := await topics(L, done)
 		if my != run: return
 		if v == "": break
 		done[v] = 1; ui.clr()

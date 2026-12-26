@@ -18,8 +18,10 @@ func _draw() -> void:
 		P.append(Vector2(0, h))
 	elif kind == "note": P = PackedVector2Array([Vector2(0, 3), Vector2(w * 0.3, 0), Vector2(w - 2, 4), Vector2(w, h - 6), Vector2(w - 18, h), Vector2(3, h - 3)])
 	else: P = PackedVector2Array([Vector2(8, 0), Vector2(w - 8, 0), Vector2(w, 8), Vector2(w, h - 8), Vector2(w - 8, h), Vector2(8, h), Vector2(0, h - 8), Vector2(0, 8)])
-	draw_colored_polygon(P, base); P.append(P[0]); draw_polyline(P, edge, 2.0)
-	var dk := base.darkened(0.16)   # волокна и тень сгиба
-	for i in int(h / 9.0): var y := i * 9.0 + 6; var x := fmod(i * 73.7, maxf(1, w - 60)); draw_line(Vector2(x + 8, y), Vector2(x + 8 + fmod(i * 31.3, 46), y), dk, 1.0)
+	draw_colored_polygon(P, base)
+	if kind == "wire": var hh: float = get_child(0).get_child(0).size.y + 15.0 if get_child_count() and get_child(0).get_child_count() else 34.0; draw_colored_polygon(PackedVector2Array([Vector2(8, 0), Vector2(w - 8, 0), Vector2(w, 8), Vector2(w, hh), Vector2(0, hh), Vector2(0, 8)]), Color("#c5331f")); draw_line(Vector2(0, hh), Vector2(w, hh), edge, 2.0)
+	P.append(P[0]); draw_polyline(P, edge, 2.0)
+	var dk := base.darkened(0.08)   # волокна и тень сгиба
+	for i in range(4 if kind == "wire" else 0, int(h / 9.0)): var y := i * 9.0 + 6; var x := fmod(i * 73.7, maxf(1, w - 60)); draw_line(Vector2(x + 8, y), Vector2(x + 8 + fmod(i * 31.3, 46), y), dk, 1.0)
 	if kind == "pp": draw_line(Vector2(w / 2, 4), Vector2(w / 2, h - 4), dk, 2.0)
 	for q in punched: draw_circle(q, 7, edge)

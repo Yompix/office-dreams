@@ -38,7 +38,7 @@ func _desk() -> void:
 		return null
 	if by.call(D.t("Чай с сахаром")): # лавка
 		hit("лавка")
-		if g.G.stock.values().all(func(q): return int(q) <= 0) if g.G.get("stock") is Dictionary else L.filter(func(b): return D.t("распродано") in b.text).size() >= 4: press(by.call(D.t("Отойти"))); return
+		if g.G.stock.values().all(func(q): return int(q) <= 0) if g.G.get("stock") is Dictionary else L.filter(func(b): return D.t("распродано") in b.get_meta("small", "")).size() >= 4: press(by.call(D.t("Отойти"))); return
 		var by_ok := func(t: String) -> bool: return by.call(t) != null
 		var w: String = "Поговорить" if by_ok.call(D.t("Поговорить")) else "Снять выговор — 25" if by_ok.call(D.t("Снять выговор — 25")) and g.G.money >= 25 else "Телеграмма — 20" if by_ok.call(D.t("Телеграмма — 20")) and g.G.money >= 20 else ["Уголь", "Батарейка", "Навесной замок", "Чай с сахаром"].pick_random() if g.G.money > 20 and g.G.coal < 4 or randf() < 0.1 else "Отойти"
 		press(by.call(D.t(w))); return
@@ -48,7 +48,7 @@ func _desk() -> void:
 		if by.call(D.t("Новый билет")) and p.get("flaw", "") in ["name", "date", "to"] and not p.has("excuse") and how in ["wise", "fake", "loop", "keeper"] and not p.rider: press(by.call(D.t("Новый билет"))); hit("новый билет"); return
 		if randf() < 0.45: press(L.filter(func(b): return not b.text.begins_with(D.t("Впустить")) and not b.text.begins_with(D.t("Отказать")) and not b.text.begins_with(D.t("Отойти"))).pick_random()); hit("проверка"); return
 		var fin_k: String = {"fake": "vera1", "loop": "-"}.get(how, "vera7"); var yes: bool = p.key == fin_k if p.get("final", false) else {"fake": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "loop": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "keeper": p.key == "vera7" if p.get("final", false) else not p.rider and p.get("flaw", "") == "" and randf() < 0.8, "wise": p.get("key", "") == "vera7" if p.get("final", false) else p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse") or p.get("key", "") == "tolik"), "kind": true if not p.get("final", false) else p.key == "vera7", "cruel": false, "sloppy": not p.rider and p.get("key", "") != "major", "random": randf() < 0.5}.get(how, true); hit("впустил" if yes else "отказал"); press(by.call(D.t("Впустить") if yes else D.t("Отказать"))); return
-	var free: Array = L.filter(func(b): return b.text.begins_with(D.t("Купе %d").left(4)) and D.t("пусто") in b.text); if free.size(): press(free[0]); hit("посадил"); return
+	var free: Array = L.filter(func(b): return b.text.begins_with(D.t("Купе %d").left(4)) and D.t("пусто") in b.get_meta("small", "")); if free.size(): press(free[0]); hit("посадил"); return
 	if by.call(D.t("Высадить")) and how in ["wise", "fake", "loop", "keeper"] and Folk.r0(g.talk_p): press(by.call(D.t("Высадить"))); hit("высадил"); return
 	var no := L.filter(func(b): return not b.text.begins_with(D.t("Высадить")) or how == "cruel"); var b: Button = no.pick_random(); if randf() < 0.3 and by.call(D.t("Уйти")): b = by.call(D.t("Уйти"))
 	if b: hit("разговор"); press(b)
