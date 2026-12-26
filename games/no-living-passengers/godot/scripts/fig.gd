@@ -12,7 +12,7 @@ var neck: Node3D
 var hm: ShaderMaterial
 var bm: ShaderMaterial
 ## кости по порядку — имена клеток атласа (People.CELL)
-const BONES := ["body", "bsit", "ua", "fa", "ua", "fa", "th", "sh", "th", "sh", "tc", "tc", "hr", "hr", "hg", "he", "he", "bag", "ht", "hp", "hc"]
+const BONES := ["body", "bsit", "ua", "fa", "ua", "fa", "th", "sh", "th", "sh", "tc", "tc", "hr", "hr", "hg", "he", "he", "bag", "ht", "hp", "hc", "hk", "hk", "hb", "hb", "ho", "ho"]
 var B: PackedVector4Array = []
 var W := 86.0
 var fem := false
@@ -25,6 +25,7 @@ var yaw := 0.0
 var ca := 0.0 # где глаза проводника: угол от корпуса
 var born := false
 static var GRID := {}
+static var wide := false # экран лежит: руки протягивают выше, чтобы их не закрыло окно речи
 var shadow: MeshInstance3D
 var tn := 0.0 # переступает на месте, пока поворачивается
 var sp := 0.0
@@ -151,30 +152,30 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	if go > 0.3 and base != "clasp" and base != "cross": for s in 2: T[s].z -= ft[s].z * (0.25 if base == "bag" and s == 1 else 0.8); T[s].y -= absf(ft[s].z) * 0.12
 	elif not still and not sit and base in ["stand", "bag"]: T[0] += Vector3(sin(t * 0.8 + sd) * 3, 0, sin(t * 0.6 + sd) * 7)
 	if talk and st == "": # говорит — помогает рукой
-		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; if sin(t * 0.55 + sd * 1.3) > -0.25: T[0] = Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30); hand[0] = "he"
+		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; if sin(t * 0.55 + sd * 1.3) > -0.25: T[0] = Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30); hand[0] = "ho"
 	match st:
 		"reach": T[0] = Vector3(6 + sin(t * 9.0) * 7, 170 + sin(t * 7.0) * 8, 46); k = 9.0; if wr[0].distance_to(T[0]) < 60.0: hand[0] = "" # кисть за пазухой
 		"stow": T[0] = Vector3(6, 172, 46); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 62.0 else ""
-		"give": T[0] = Vector3(-82, 156, 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
-		"ask": T[0] = Vector3(-82, 176, 280).rotated(Vector3.UP, ca); hand[0] = "he"; k = 8.0
-		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["he", "he"]
+		"give": T[0] = Vector3(-92, 142 if wide else 176, 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
+		"ask": T[0] = Vector3(-86, 104 if wide else 146, 280).rotated(Vector3.UP, ca); hand[0] = "ho"; k = 8.0
+		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["ho", "ho"]
 		"sip": T[0] = Vector3(-16, 92 if fmod(t + sd, 7.0) < 2.2 else 262, 108); hand[0] = "hc"; k = 3.5
 		"keep": T[0] = Vector3(-16, 262, 108); hand[0] = "hc"; k = 3.5
-		"show": T = [Vector3(-46, 172, 190).rotated(Vector3.UP, ca), Vector3(46, 172, 190).rotated(Vector3.UP, ca)]; hand = ["he", "he"]
+		"show": T = [Vector3(-46, 196, 190).rotated(Vector3.UP, ca), Vector3(46, 196, 190).rotated(Vector3.UP, ca)]; hand = ["hb", "hb"]
 		"shield": T[0] = Vector3(-8, 14, 118); hand[0] = "he"; k = 11.0
-		"claw": T = [Vector3(-40, 150 + sin(t * 2.1) * 10, 262).rotated(Vector3.UP, ca), Vector3(44, 176 + sin(t * 1.7) * 10, 236).rotated(Vector3.UP, ca)]; hand = ["he", "he"]; k = 4.0
+		"claw": T = [Vector3(-40, 150 + sin(t * 2.1) * 10, 262).rotated(Vector3.UP, ca), Vector3(44, 176 + sin(t * 1.7) * 10, 236).rotated(Vector3.UP, ca)]; hand = ["hk", "hk"]; k = 4.0
 		"bag": T[1] = Vector3(w * 0.5, 262, 190)
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; if wr[s] == Vector3.ZERO: wr[s] = T[s]
 		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), 92 + 30, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var J := mid(S, E, L.ua * K, L.fa * K, Vector3(m * 0.75, -0.75, -0.45))
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)
-		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20} if s == 0 else {"hr": 13, "he": 15}; var kind: String = hand[s]
+		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20, "hk": 21, "hb": 23, "ho": 25} if s == 0 else {"hr": 13, "he": 15, "hk": 22, "hb": 24, "ho": 26}; var kind: String = hand[s]
 		for q: String in hi: if q != kind: hide_b(hi[q])
 		if kind == "hr": bone(12 + s, J[1], J[1] + (J[1] - J[0]), ref, m)
 		elif kind != "": # ладонь стоит, чуть откинута; пальцы вверх
-			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "he" and st in ["ask", "none", ""]: y = Vector3(m * 0.25, -0.2, 0.95).normalized() # ладонью вверх, к тебе
-			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized(); if y.z > 0.5: z = (Vector3(0, 1, 0) - y * y.y).normalized()
-			if kind != "he": put(hi[kind], J[1], y.cross(z), y, z)
+			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "ho": y = Vector3(m * 0.06, 0.97, 0.22).normalized() # ладонью вверх, к тебе
+			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized()
+			if not kind in ["he", "hk", "hb", "ho"]: put(hi[kind], J[1], y.cross(z), y, z)
 			else: put(hi[kind], J[1], y.cross(z) * m, y, z)
 	if base == "bag" and not sit and st not in ["claw", "show", "none"]: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); var ba := lerpf(0.4, 1.35, go); put(17, c, Vector3(cos(ba), 0, sin(ba)), Vector3.UP, Vector3(-sin(ba), 0, cos(ba))) # в ходьбе портфель вдоль ноги
 	else: hide_b(17)
@@ -190,4 +191,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	bm.set_shader_parameter("bones", B); bm.set_shader_parameter("kilt", 0.0 if se > 0.18 else kilt)
 
 ## где сейчас бумаги в протянутой руке (мир)
-func palm() -> Vector3: return to_global(Vector3(B[14 * 3].w + B[16 * 3].w + B[18 * 3].w + B[19 * 3].w + B[20 * 3].w, B[14 * 3 + 1].w + B[16 * 3 + 1].w + B[18 * 3 + 1].w + B[19 * 3 + 1].w + B[20 * 3 + 1].w, B[14 * 3 + 2].w + B[16 * 3 + 2].w + B[18 * 3 + 2].w + B[19 * 3 + 2].w + B[20 * 3 + 2].w) + Vector3(0, 26 * K, 0))
+func palm() -> Vector3:
+	var v := Vector3.ZERO; for i: int in [14, 16, 18, 19, 20]: v += Vector3(B[i * 3].w, B[i * 3 + 1].w, B[i * 3 + 2].w)
+	var o := Vector3(B[25 * 3].w, B[25 * 3 + 1].w, B[25 * 3 + 2].w); if o != Vector3.ZERO: return to_global(o + Vector3(-4, -38, 8) * K) # раскрытая ладонь: пальцы вниз, к тебе
+	return to_global(v + Vector3(19, 35, 0) * K)

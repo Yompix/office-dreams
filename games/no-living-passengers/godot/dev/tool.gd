@@ -16,6 +16,7 @@ func _ready() -> void:
 		"check": load("res://dev/check.gd").new().run(self)
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
+		"hands": var hn: Node = load("res://dev/hands.gd").new(); add_child(hn); hn.run(self)
 func fr(n := 4) -> void: for i in n: await get_tree().process_frame
 func snap(n: String, wait := 14) -> void:
 	await fr(wait); if DisplayServer.get_name() == "headless": return

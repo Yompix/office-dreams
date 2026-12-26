@@ -10,7 +10,7 @@ uniform sampler2D krel : filter_linear, repeat_disable;
 uniform vec4 kr0 = vec4(0.0);
 uniform vec4 kr1 = vec4(0.0);
 uniform bool rig = false; // тело: у каждой части своя кость (3 строки: оси + сдвиг); голова — без костей
-uniform vec4 bones[63];
+uniform vec4 bones[81];
 uniform float amb = 0.1;
 uniform float fog = 0.04;
 uniform float gain = 1.0;
@@ -25,7 +25,8 @@ void vertex() {
 	kr = back < 0.5 || b > 3 ? vec4(0.0) : b == 0 ? kr0 : kr1;
 	float h = (kr.z > 0.0 ? textureLod(krel, kr.xy + UV * kr.zw, 0.0).b : textureLod(rel, rect.xy + UV * rect.zw, 0.0).b) * UV2.y * step(0.01, CUSTOM0.g); ins = CUSTOM0.r; vec3 v = VERTEX;
 	// в профиль человек не тоньше живого: грудь и затылок глубже, пятка короче носка
-	v.z += back > 0.5 ? -h * (!rig ? 1.12 : b < 4 ? 1.25 : (b == 21 || b == 27) ? mix(0.95, 0.5, smoothstep(-0.29, -0.37, VERTEX.y)) : 0.95) : rig && b < 4 ? h * 1.1 : h;
+	if (rig && b >= 36 && b != 51) v.z += back > 0.5 ? h - 0.017 * smoothstep(0.0, 0.4, CUSTOM0.g) : h; // кисть: у рельефа настоящая глубина, тыл идёт следом за лицом
+	else v.z += back > 0.5 ? -h * (!rig ? 1.12 : b < 4 ? 1.25 : (b == 21 || b == 27) ? mix(0.95, 0.5, smoothstep(-0.29, -0.37, VERTEX.y)) : 0.95) : rig && b < 4 ? h * 1.1 : h;
 	if (rig && b == 0) v.z += kilt * mix(0.25, back > 0.5 ? -0.15 : 0.8, smoothstep(0.0, 0.75, CUSTOM0.g)) * smoothstep(-0.72, -1.12, VERTEX.y);
 	ax = vec3(1.0, 0.0, 0.0); ay = vec3(0.0, 1.0, 0.0); az = vec3(0.0, 0.0, 1.0);
 	if (rig) { vec4 x = bones[b], y = bones[b + 1], z = bones[b + 2]; ax = x.xyz; ay = y.xyz; az = z.xyz; v = ax * v.x + ay * v.y + az * v.z + vec3(x.w, y.w, z.w); }

@@ -167,7 +167,7 @@ func sync(st: Dictionary, dt: float) -> void:
 
 ## fov — по короткой стороне экрана; ox, oy — куда на экране (–1..1) поставить точку на расстоянии d
 func aim(c: Dictionary) -> void:
-	var land := size.x > size.y; cam.keep_aspect = Camera3D.KEEP_HEIGHT if land else Camera3D.KEEP_WIDTH; cam.fov = rad_to_deg(c.fov); var t := tan(c.fov / 2.0); var asp := float(size.x) / size.y
+	var land := size.x > size.y; Fig.wide = land; cam.keep_aspect = Camera3D.KEEP_HEIGHT if land else Camera3D.KEEP_WIDTH; cam.fov = rad_to_deg(c.fov); var t := tan(c.fov / 2.0); var asp := float(size.x) / size.y
 	tan_v = t if land else t / asp; tan_h = t * asp if land else t
 	cam.position = Vector3(c.x, c.y, c.z); cam.rotation = Vector3(c.pitch, c.yaw + PI, c.get("roll", 0.0)); var d: float = c.get("d", 1.0); cam.h_offset = -c.get("ox", 0.0) * d * tan_h; cam.v_offset = -c.get("oy", 0.0) * d * tan_v
 
