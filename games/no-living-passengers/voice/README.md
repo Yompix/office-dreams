@@ -4,6 +4,6 @@
 
 1. Фразы: `godot --headless --path godot -- --tool=lines --out=ПАПКА`.
 2. Образцы: `python3 voice/design.py ru ПАПКА ОБРАЗЦЫ` (и `en`). Описания — `voices.json`. Готовые образцы лежат в `samples/` (новый wav перегнать в flac и положить туда вместе с txt).
-3. Сервер: `tts-server --model …base-Q8_0.gguf --codec …tokenizer-12hz-F32.gguf --port 8080`.
+3. Сервер (собирать с `-DGGML_LLAMAFILE=ON`, это почти вдвое быстрее; русский и английский можно вести на двух портах сразу, `PORT=8081`): `tts-server --model …base-Q8_0.gguf --codec …tokenizer-12hz-F32.gguf --port 8080`.
 4. Озвучка: `python3 voice/say.py ru ПАПКА voice/samples gleb,radio`. Пишет `godot/voices/<язык>/*.ogg` и `godot/voices/<язык>.json`, продолжает с места остановки. Каждую фразу слушает распознавалка, плохие переписываются до трёх раз.
 5. `godot --headless --path godot --import`, затем обычная сборка. Нет записи — персонаж говорит слогами, как раньше. Поменялся текст фразы — запись надо сделать заново.
