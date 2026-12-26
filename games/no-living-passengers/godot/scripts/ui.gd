@@ -128,7 +128,7 @@ func btn(t: String, cls: String, cb: Callable, small := "", off := false) -> But
 	if "go" in cls and not off: for q in ["font_color", "font_hover_color", "font_focus_color"]: b.add_theme_color_override(q, INK)
 	if "no" in cls: for q in ["normal", "hover"]: b.add_theme_stylebox_override(q, sb(Color("#6b1a10"), RED, 3))
 	if "dim" in cls: b.modulate = Color(1, 1, 1, 0.55)
-	b.pressed.connect(func(): Snd.fx("click"); if cb.is_valid(): cb.call()); return b
+	b.pressed.connect(func(): Snd.fx("click"); D.lg("  НАЖАЛ", b.text, 1.5); if cb.is_valid(): cb.call()); return b
 
 func clr() -> void:
 	for c in desk.get_children(): desk.remove_child(c); c.queue_free()
@@ -151,7 +151,7 @@ func line_b(label: String, val: String, cb: Callable) -> Button:
 	b.resized.connect(func():  # длинное имя не обрезать, а уменьшить
 		var fs := int(16 * big); while fs > 10 and maxf(F2.get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, F2.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) > b.size.x - 7: fs -= 1
 		if fs != b.get_theme_font_size("font_size"): b.add_theme_font_size_override("font_size", fs))
-	b.pressed.connect(func(): b.add_theme_color_override("font_color", Color("#8c2415")); cb.call()); return b
+	b.pressed.connect(func(): D.lg("  СПРОСИЛ", b.text, 1.5); b.add_theme_color_override("font_color", Color("#8c2415")); cb.call()); return b
 func paper(kind: String, title: String, ns: Array) -> Paper:
 	var p := Paper.new(kind, 9); p.size_flags_horizontal = SIZE_EXPAND_FILL; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); p.add_child(v); var h := _lab(21, Color("#8c2415"), true); h.text = title; v.add_child(h); for n in ns: v.add_child(n)
 	return p
@@ -169,17 +169,17 @@ func card(title: String, body: String, opts: Array, cls := "") -> Variant:
 	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
 	modal_c.add_child(p); modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.modulate.a = 0; var ca := modal.color.a; modal.color.a = 0; var tw := create_tween().set_parallel(); tw.tween_property(modal, "color:a", ca, 0.25); tw.tween_property(p, "modulate:a", 1.0, 0.16); await get_tree().process_frame
 	if is_instance_valid(p) and p.is_inside_tree(): p.pivot_offset = p.size / 2; p.scale = Vector2(1.07, 1.07); p.rotation = 0.035; tw = p.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(p, "scale", Vector2.ONE, 0.32); tw.tween_property(p, "rotation", 0.0, 0.32)
-	return await wt.val()
+	D.lg("КАРТОЧКА", title + " | " + body + " | кнопки: " + ", ".join(opts.map(func(o: Dictionary) -> String: return o.t)), 1.0 + body.length() / 18.0); var got: Variant = await wt.val(); D.lg("  ВЫБРАЛ", str(got), 1.0); return got
 
 ## закрытый лист соскальзывает вниз, пока игра уже идёт дальше
 func _leave(p: Control) -> void:
 	var at := p.global_position; modal_c.remove_child(p); p.process_mode = PROCESS_MODE_DISABLED; add_child(p); move_child(p, modal.get_index()); p.global_position = at; for c: Control in p.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
 	p.mouse_filter = MOUSE_FILTER_IGNORE; var t := create_tween().set_parallel(); t.tween_property(p, "position:y", at.y + 160, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(p, "modulate:a", 0.0, 0.22); t.tween_property(p, "rotation", -0.05, 0.24); t.chain().tween_callback(p.queue_free)
 func slip(t: String, x: String) -> void:
-	slip_t.text = t; slip_x.text = x; slip_p.visible = true; if slip_tw: slip_tw.kill()
+	D.lg("записка", t + " | " + x, 1.0); slip_t.text = t; slip_x.text = x; slip_p.visible = true; if slip_tw: slip_tw.kill()
 	slip_tw = null; layout(); var to := slip_p.position; slip_p.position.x = -slip_p.size.x - 20; slip_p.rotation = -0.02; slip_tw = create_tween(); slip_tw.tween_property(slip_p, "position:x", to.x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); slip_tw.tween_interval(3.6); slip_tw.tween_property(slip_p, "position:x", -slip_p.size.x - 20, 0.2); slip_tw.tween_callback(func(): slip_p.visible = false)
 func chip(t: String, odd: bool) -> void:
-	var l := _lab(17, INK if not odd else CREAM, true); l.text = t; l.add_theme_stylebox_override("normal", sb(CREAM if not odd else RED, INK, 2, 5)); chips.add_child(l)
+	D.lg("  отметка", t); var l := _lab(17, INK if not odd else CREAM, true); l.text = t; l.add_theme_stylebox_override("normal", sb(CREAM if not odd else RED, INK, 2, 5)); chips.add_child(l)
 func chips_clr() -> void:
 	for c in chips.get_children(): c.queue_free()
 
@@ -203,7 +203,7 @@ func fade(on: bool) -> void:
 	Snd.fx("slide", 0.0, -8.0); var t := create_tween(); t.tween_method(set_shut, shut, 1.0 if on else 0.0, 0.42 if on else 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await t.finished
 
 func say_show(n: String, t: String) -> void:
-	say_n.text = n; say_n.visible = n != ""; say_t.text = t; say_t.visible_characters = 0; say_m.modulate.a = 0.0; say_p.visible = true; layout()
+	D.lg("говорит " + n if n != "" else "мысль", t, 0.8 + t.length() / 14.0); say_n.text = n; say_n.visible = n != ""; say_t.text = t; say_t.visible_characters = 0; say_m.modulate.a = 0.0; say_p.visible = true; layout()
 
 func _draw_walk() -> void:
 	if bar.visible: walk.draw_rect(Rect2(0, 0, size.x - (dw() if land and desk_p.visible else 0.0), info.position.y + info.size.y + 6 if info.visible else safe.position.y + 56), Color(INK, 0.62))

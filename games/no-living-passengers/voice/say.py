@@ -1,0 +1,33 @@
+# say.py ru|en папка_фраз папка_образцов [голос,голос]: озвучить все фразы. Сначала запустить tts-server (см. voice/README.md). Готовое не переписывает, можно прервать и продолжить.
+import json, sys, os, base64, io, re, subprocess, urllib.request, threading, difflib, wave
+import numpy as np
+H = os.path.dirname(os.path.abspath(__file__)); lang, L, O = sys.argv[1:4]; only = sys.argv[4].split(',') if len(sys.argv) > 4 else None; P = os.environ.get('PORT', '8080')
+V = json.load(open(H + '/voices.json')); OUT = f'{H}/../godot/voices/{lang}'; J = f'{H}/../godot/data/voices_{lang}.json'; os.makedirs(OUT, exist_ok=True); rec = json.load(open(J)) if os.path.exists(J) else {}
+NUM = {'ru': [('613-го', 'шестьсот тринадцатого'), ('613-й', 'шестьсот тринадцатый'), ('613', 'шестьсот тринадцать'), ('№ ', 'номер ')], 'en': [('613', 'six thirteen')]}[lang]
+from faster_whisper import WhisperModel
+W = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
+op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def post(p, d): return op.open(urllib.request.Request(f'http://127.0.0.1:{P}/v1/audio/{p}', json.dumps(d).encode(), {'Content-Type': 'application/json'}), timeout=600).read()
+def norm(t): return re.sub(r'[^\w ]+', ' ', t.lower().replace('ё', 'е')).split()
+def close(a, b): return difflib.SequenceMatcher(None, ' '.join(norm(a)), ' '.join(norm(b)), autojunk=False).ratio()
+def pcm(b): w = wave.open(io.BytesIO(b)); return np.frombuffer(w.readframes(w.getnframes()), '<i2').astype(np.float32) / 32768 # 24 кГц моно
+def trim(a): # убрать тишину по краям, оставить 60 мс
+    e = np.sqrt(np.convolve(a * a, np.ones(480) / 480, 'same')); i = np.where(e > max(.006, e.max() * .03))[0]; return a[max(0, i[0] - 1440):i[-1] + 2400] if len(i) else a
+known = set(); bad = []
+for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
+    if v not in V or (only and v not in only) or k in rec and os.path.exists(f'{OUT}/{k}.ogg'): continue
+    if not os.path.exists(f'{O}/{v}_{lang}.wav'): continue
+    if v not in known: post('voices', {'name': v, 'ref_text': open(f'{O}/{v}_{lang}.txt').read(), 'wav_b64': base64.b64encode(open(f'{O}/{v}_{lang}.wav', 'rb').read()).decode()}); known.add(v)
+    s = t
+    for a, b in NUM: s = s.replace(a, b)
+    best = None
+    for seed in (7, 21, 77): # до трёх попыток: распознавалка должна услышать тот же текст, темп должен быть человеческий
+        a = trim(pcm(post('speech', {'input': s, 'voice': v, 'language': 'Russian' if lang == 'ru' else 'English', 'response_format': 'wav', 'seed': seed, 'max_new_tokens': int(60 + len(s) * 2.2)})))
+        got = ' '.join(x.text for x in W.transcribe(np.interp(np.arange(0, len(a), 1.5), np.arange(len(a)), a).astype(np.float32), language=lang, beam_size=1)[0]); q = close(s, got); cps = len(s) / (len(a) / 24000)
+        if cps < 6 and len(s) > 25: q -= .15
+        if best is None or q > best[0]: best = (q, a, got, seed, cps)
+        if q > .88: break
+    q, a, got, seed, cps = best; f = 'highpass=f=350,lowpass=f=2900,acompressor=threshold=-24dB:ratio=8:makeup=6,volume=6dB,alimiter=limit=0.8,' if V[v].get('fx') == 'radio' else ''
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', '-', '-af', f + 'loudnorm=I=-18:TP=-2:LRA=9', '-ar', '24000', '-c:a', 'libvorbis', '-q:a', '2', f'{OUT}/{k}.ogg'], input=a.tobytes(), check=True)
+    n = 960; e = [float(np.sqrt(np.mean(a[i:i + n] ** 2))) for i in range(0, len(a), n)]; m = max(e) or 1; rec[k] = [round(len(a) / 24000, 2), ''.join('0' if x < m * .07 else str(min(9, 1 + int(x / m * 8.9))) for x in e)]
+    json.dump(rec, open(J + '.t', 'w')); os.replace(J + '.t', J); print(f'{v} {q:.2f} {cps:.0f}зн/с s{seed} | {t}' + ('' if q > .88 else f'  <<< СЛЫШНО: {got}'), flush=True)

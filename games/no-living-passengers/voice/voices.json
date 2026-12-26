@@ -1,0 +1,80 @@
+{
+ "_": "Голоса для озвучки: ключ = p.voice.id в folk.gd. Каждый голос придумывается по описанию, живых людей не копируем. pitch/odd в игре на записи не действуют.",
+ "radio": {
+  "g": "m",
+  "d": "Middle-aged male train master heard over an old cabin radio. Low, dry, exhausted, steady; short pauses, no emotion, slightly hoarse.",
+  "fx": "radio"
+ },
+ "gleb": {
+  "g": "m",
+  "d": "Old stoker, about 65. Deep gravelly smoker's voice, gruff but kind, natural conversational pace, quiet."
+ },
+ "zoya": {
+  "g": "f",
+  "d": "Very old village grandmother, about 70. Soft, warm, slightly trembling voice, unhurried, tender."
+ },
+ "tolik": {
+  "g": "m",
+  "d": "Fifteen-year-old boy whose voice is breaking. Light, fast, nervous, trying to sound brave, shivering from cold."
+ },
+ "singer": {
+  "g": "f",
+  "d": "Cabaret singer, about 34. Low velvety alto, theatrical, tired elegance, a hint of irony."
+ },
+ "nina": {
+  "g": "f",
+  "d": "Hospital nurse, about 27. Clear, calm, practical voice, very tired, speaks evenly and a little fast."
+ },
+ "widow": {
+  "g": "f",
+  "d": "Widow, about 39. Soft whispery flat voice, too calm, unsettling tenderness, steady pace."
+ },
+ "prof": {
+  "g": "m",
+  "d": "Elderly professor, about 62. Thin, lively, precise tenor, excited by his own ideas, dry humour."
+ },
+ "clerk": {
+  "g": "m",
+  "d": "Government accountant, about 46. Nasal, fussy, offended, clipped official diction."
+ },
+ "boatman": {
+  "g": "m",
+  "d": "Ferryman, about 70. Very low hollow bass, calm like deep water, unhurried but natural pace."
+ },
+ "miner": {
+  "g": "m",
+  "d": "Mine foreman, about 43. Rough strong baritone, dust in the throat, blunt, short sentences."
+ },
+ "major": {
+  "g": "m",
+  "d": "Railway inspector, about 48. Cold authoritative baritone, crisp and restrained, dangerous politeness."
+ },
+ "vera": {
+  "g": "f",
+  "d": "Woman, about 30, who has been searching for someone for seven years. Low, sincere, close to tears but controlled, warm."
+ },
+ "m1": {
+  "g": "m",
+  "d": "Ordinary man, about 30. Medium voice, freezing, breath catching, polite and anxious."
+ },
+ "m2": {
+  "g": "m",
+  "d": "Ordinary man, about 55. Low, worn out, resigned, speaks slowly."
+ },
+ "m3": {
+  "g": "m",
+  "d": "Ordinary young man, about 22. Higher, quick, restless, trying to joke."
+ },
+ "f1": {
+  "g": "f",
+  "d": "Ordinary woman, about 28. Light, soft, frightened, almost whispering."
+ },
+ "f2": {
+  "g": "f",
+  "d": "Ordinary woman, about 50. Low, tired, motherly, slightly hoarse."
+ },
+ "f3": {
+  "g": "f",
+  "d": "Ordinary woman, about 38. Firm, dry, impatient, hiding fear."
+ }
+}

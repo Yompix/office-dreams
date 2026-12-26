@@ -4,6 +4,10 @@ var S: Dictionary
 static var lang := "ru"; static var TR := {}; var again := false  # again — сцену перезапустили ради языка, заставка не нужна
 ## перевод надписи; ключ — русский текст, таблица в art/ui_en.json
 static func t(s: String) -> String: return TR.get(s, s)
+## журнал прохождения для помощника-игрока: --log=1. Время считается как у живого человека: чтение и ходьба
+static var lgon := false; static var lgt := 0.0
+static func lg(k: String, s: String, cost := 0.0) -> void:
+	if lgon: print("[%d:%02d] %s: %s" % [int(lgt) / 60, int(lgt) % 60, k, s.replace("\n", " / ")]); lgt += cost
 var W: Dictionary
 var PEOPLE: Dictionary
 var PARTS: Dictionary
@@ -16,6 +20,7 @@ func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	lgon = args.has("log")
 	W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json")
 	var c = load_k("cfg")
 	if c is Dictionary: cfg.merge(c, true)
