@@ -10,6 +10,7 @@ func _ready() -> void:
 		"turn": load("res://dev/turn.gd").new().run(self)
 		"demo": load("res://dev/demo.gd").new().run(self)
 		"pc": load("res://dev/pc.gd").new().run(self)
+		"trailer": load("res://dev/trailer.gd").new().run(self)
 		"check": load("res://dev/check.gd").new().run(self)
 func fr(n := 4) -> void: for i in n: await get_tree().process_frame
 func snap(n: String, wait := 14) -> void:
