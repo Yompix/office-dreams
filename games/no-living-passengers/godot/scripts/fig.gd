@@ -24,7 +24,7 @@ var yaw := 0.0
 var born := false
 static var GRID := {}
 var shadow: MeshInstance3D
-var steps: MeshInstance3D
+var trail := -1 # номер последнего шага: след остаётся в снегу, рисует его World
 var puff: MultiMeshInstance3D
 var look := ""
 var hf := -1
@@ -61,7 +61,7 @@ func setup(id: String, k: float) -> void:
 	body = shell(id, "b", "body", self); bm = body.material_override
 	neck = Node3D.new(); add_child(neck)
 	head = shell(id, "h", "head", neck); hm = head.material_override; head.position = Vector3(0, 43 * K, 0.03)
-	shadow = flat("shadow", 0.62, 0.27); steps = flat("steps", 1.8, 0.3)
+	shadow = flat("shadow", 0.62, 0.27)
 	puff = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = quad(1, 1); mm.instance_count = 7
 	for i in 7: mm.set_instance_transform(i, Transform3D.IDENTITY)
 	puff.multimesh = mm; puff.custom_aabb = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE); var pm := ShaderMaterial.new(); pm.shader = PUFF; puff.material_override = pm; puff.position = Vector3(0, -44 * K, 0.0); neck.add_child(puff)
@@ -96,8 +96,7 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	if body.cast_shadow != sh: body.cast_shadow = sh; head.cast_shadow = sh
 	for m: ShaderMaterial in [bm, hm]: m.set_shader_parameter("amb", amb + a.get("lit", 0.0)); m.set_shader_parameter("fog", fog); m.set_shader_parameter("gain", gain); m.set_shader_parameter("jit", jit * (0.0 if not near else 0.0035 if m == hm else 0.0012))
 	shadow.visible = not sit; shadow.position = Vector3(a.x, 0.012, a.z)
-	steps.visible = a.get("tracks", false); steps.position = Vector3(a.x + 1.2, 0.014, a.z + 0.05)
-	for m: MeshInstance3D in [shadow, steps]: m.material_override.set_shader_parameter("amb", amb); m.material_override.set_shader_parameter("fog", fog); m.material_override.set_shader_parameter("gain", gain)
+	for m: MeshInstance3D in [shadow]: m.material_override.set_shader_parameter("amb", amb); m.material_override.set_shader_parameter("fog", fog); m.material_override.set_shader_parameter("gain", gain)
 	puff.visible = a.get("puff", false); (puff.material_override as ShaderMaterial).set_shader_parameter("ph", sd * 0.77)
 
 # ---------- суставы ----------

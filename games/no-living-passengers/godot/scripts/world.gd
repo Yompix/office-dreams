@@ -16,6 +16,11 @@ var win: MeshInstance3D
 var winm: ShaderMaterial
 var snow: MultiMeshInstance3D
 var figs := {}
+var prints: MultiMeshInstance3D # следы на снегу: каждый лежит там, где ступили, и через полминуты его заносит
+var pr := []
+var pr_i := 0
+var my_step := -1
+const PN := 220
 var props := {}
 var stove: OmniLight3D
 var near_l: OmniLight3D
@@ -35,6 +40,7 @@ func _ready() -> void:
 	snow = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 320
 	for i in 320: mm.set_instance_transform(i, Transform3D.IDENTITY)
 	snow.multimesh = mm; snow.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400)); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/snow.gdshader"); snow.material_override = sm; add_child(snow)
+	prints = MultiMeshInstance3D.new(); var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.mesh = Fig.quad(0.115, 0.29); pm.instance_count = PN; prints.multimesh = pm; prints.material_override = Fig.mat(tex("print")); prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; prints.custom_aabb = AABB(Vector3(-20, -1, -5), Vector3(70, 3, 30)); add_child(prints); _no_prints()
 	var cl := CanvasLayer.new(); add_child(cl); held = TextureRect.new(); held.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; held.stretch_mode = TextureRect.STRETCH_SCALE; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/held.gdshader"); held.material = hm; held.visible = false; cl.add_child(held); mine = held.duplicate(); cl.add_child(mine)
 
 func tex(n: String) -> Texture2D: return load("res://tex/%s.png" % n)
@@ -50,7 +56,7 @@ func load_room(id: String) -> void:
 		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.75, 1.35); stove.omni_range = 2.6; root.add_child(stove)
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
-	snow.visible = bool(R.out)
+	snow.visible = bool(R.out); prints.visible = snow.visible; _no_prints()
 
 func _mesh(v: PackedFloat32Array, t: String) -> void:
 	var n := v.size() / 8; var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); P.resize(n); N.resize(n); U.resize(n); C.resize(n)
@@ -63,6 +69,31 @@ func _mesh(v: PackedFloat32Array, t: String) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; var sm := Fig.mat(tex(t)); mi.material_override = sm; mats.append(sm); root.add_child(mi); sm.set_meta("lamp", t == "lamp"); if t == "fuse": fusem = sm; palm = false
 	if room == "splash" and t == "side7":
 		train = mi; for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; mi.add_child(o)
+
+# ---------- следы ----------
+func _no_prints() -> void: pr.clear(); pr.resize(PN); pr_i = 0; my_step = -1; for i in PN: prints.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+func _print(x: float, z: float, ya: float, key: String, hold := false) -> void: pr[pr_i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0}; pr_i = (pr_i + 1) % PN
+## живой оставляет след там, где стопа коснулась снега; кто пришёл раньше тебя, стоит в конце своей цепочки
+func _trail(a: Dictionary, f: Fig) -> void:
+	var n := int(floor(float(a.get("dist", 0.0)) / 0.46 + 0.001)); var kx := cos(f.rotation.y); var kz := -sin(f.rotation.y)
+	if f.trail < 0:
+		f.trail = n; var bend := 0.05 + 0.03 * (int(a.get("sd", 1)) % 4)
+		for i in 7: var d := i * 0.44; _print(a.x + d, a.z + (0.085 if i % 2 else -0.085) + bend * d * d * 0.5, -PI / 2 - bend * d, a.key, true)
+	elif n > f.trail and a.get("moving", false):
+		for q in pr: if q != null and q.key == a.key and q.t == INF: q.t = time
+		f.trail = n; var s := -1.0 if n % 2 == 0 else 1.0; var fa: float = a.get("face", f.rotation.y); _print(a.x + sin(fa) * 0.23 + kx * 0.075 * s, a.z + cos(fa) * 0.23 + kz * 0.075 * s, fa, a.key)
+func _prints(st: Dictionary, amb: float, gain: float) -> void:
+	var me: Array = st.get("me", [])
+	if me.size() > 0:
+		var n := int(me[3] / 0.72)
+		if my_step >= 0 and n > my_step: var s := -1.0 if n % 2 else 1.0; _print(me[0] + cos(me[2]) * 0.1 * s, me[1] - sin(me[2]) * 0.1 * s, me[2], "me")
+		my_step = n
+	for i in PN:
+		var q: Variant = pr[i]; if q == null: continue
+		var k := clampf(1.0 - (time - q.t - 24.0) / 12.0, 0.0, 1.0) if q.t != INF else 1.0; if k == q.k: continue
+		q.k = k; prints.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q.ya + PI) * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(k, k, k)), Vector3(q.x, 0.012 + i * 0.00002, q.z)))
+		if k <= 0.0: pr[i] = null
+	var m: ShaderMaterial = prints.material_override; m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain)
 
 func _windows() -> void:
 	var m := ArrayMesh.new(); var P := PackedVector3Array()
@@ -102,7 +133,8 @@ func sync(st: Dictionary, dt: float) -> void:
 	for a: Dictionary in st.get("actors", []):
 		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
 		if f == null: f = Fig.new(); root.add_child(f); f.setup(a.look, a.get("size", 1.0)); figs[k] = f
-		f.sync(a, cp, time, amb + (0.2 if out else 0.03), R.fog, gain * (1.3 if out else 0.84), float(D.cfg.jit))
+		f.sync(a, cp, time, amb + (0.2 if out else 0.03), R.fog, gain * (1.3 if out else 0.84), float(D.cfg.jit)); if out and a.get("tracks", false): _trail(a, f)
+	if out: _prints(st, amb, gain)
 	for k in figs.keys(): if not seen.has(k): figs[k].queue_free(); figs.erase(k)
 	seen.clear()
 	for it: Dictionary in st.get("items", []):

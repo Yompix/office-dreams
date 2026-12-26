@@ -13,6 +13,7 @@ func _ready() -> void:
 		"trailer": load("res://dev/trailer.gd").new().run(self)
 		"check": load("res://dev/check.gd").new().run(self)
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
+		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
 func fr(n := 4) -> void: for i in n: await get_tree().process_frame
 func snap(n: String, wait := 14) -> void:
 	await fr(wait); await RenderingServer.frame_post_draw; get_tree().root.get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("снимок ", n)
@@ -62,6 +63,11 @@ func shots() -> void:
 		G.night = 4; G.found = {"lever": 1}; game.run += 1; game.station(); var t := 0
 		while t < 900 and not (game.ui.modal.visible): await fr(3); t += 3; if not game.line.is_empty(): game.tap_say()
 		await snap("eco_n5", 10); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(null); await fr(20); print("стоянка ", game.sec, " на перроне ", game.act.size()); game.X = 6.4; game.Z = 1.6; game.yaw = 0.95; await snap("eco_five", 30)
+	if on.call("steps"): # следы остаются на месте, человек уходит
+		var wk: Dictionary = mk.call("miner", 4.6, 2.4, {"puff": true, "tracks": true}); var stn: Dictionary = mk.call("zoya", 6.6, 3.0, {"puff": true, "tracks": true}); var od: Dictionary = mk.call("m03", 8.2, 2.4, {"still": true})
+		cam("perron0", 1.2, 3.9, 1.95, [wk, stn, od], {}, 2.1, -0.32); await snap("st0", 20); wk.way = [Vector2(4.4, 1.5), Vector2(1.9, 1.3)]
+		var go := func() -> void: while wk.way.size() > 0: game.step(wk, 1.1, 1.0 / 30.0); await get_tree().process_frame
+		go.call(); for u in 4: await snap("st%d" % (u + 1), 24)
 	if on.call("scare"): # три испуга подряд, по три кадра
 		for i in 3:
 			game.scare("widow"); for j in 3: await snap("scare%d%d" % [i, j], 9 if j else 5)

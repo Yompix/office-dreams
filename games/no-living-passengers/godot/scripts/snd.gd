@@ -11,7 +11,7 @@ var mi := 0
 var bank: PackedByteArray
 var ix: Dictionary
 var cache := {}
-var duck_k := 1.0
+var duck_k := 1.0; var talk_k := 1.0; var live := false
 var tw: Tween
 
 func _ready() -> void:
@@ -31,7 +31,7 @@ func apply() -> void:
 	var v := func(n: int) -> float: return linear_to_db(pow(n / 5.0, 1.6) + 0.0001)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Fx"), v.call(D.cfg.snd) + 1.0)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voice"), v.call(D.cfg.voi) - 1.0)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), v.call(D.cfg.mus) + linear_to_db(duck_k) - 3.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), v.call(D.cfg.mus) + linear_to_db(duck_k * talk_k) - 3.0)
 
 func fx(n: String, delay := 0.0, vol := 0.0, pitch := 1.0) -> void:
 	if delay > 0.0: await get_tree().create_timer(delay).timeout
@@ -54,6 +54,11 @@ func music(n: String) -> void:
 	if n == "": return
 	var s: AudioStreamOggVorbis = load("res://snd/%s.ogg" % n); s.loop = true
 	b.stream = s; b.volume_db = -40.0; b.play(); create_tween().tween_property(b, "volume_db", 0.0, 2.0)
+
+## пока звучит записанный голос, музыка чуть тише
+func _process(dt: float) -> void:
+	var to := 0.55 if live and vo[0].playing else 1.0
+	if absf(talk_k - to) > 0.005: talk_k = move_toward(talk_k, to, dt * 2.0); apply()
 
 func duck(k: float) -> void:
 	if tw: tw.kill()
@@ -96,12 +101,12 @@ func speak(text: String, v: Dictionary) -> Dictionary:
 	var r := {} if mute else recorded(text, v)
 	if not r.is_empty(): # рот и буквы идут по живой записи: где тишина, рот закрыт
 		var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m; var x := int(e[0] * 25.0); if x < r.env.length() and r.env[x] == "0": e[2] = "m0"
-		vo[0].stream = r.w; vo[0].pitch_scale = 1.0; vo[0].volume_db = 2.0; vo[0].play()
+		live = true; vo[0].stream = r.w; vo[0].pitch_scale = 1.0; vo[0].volume_db = 2.0; vo[0].play()
 		if v.get("odd", false): vo[1].stream = r.w; vo[1].pitch_scale = 0.985; vo[1].volume_db = -9.0; vo[1].play()
 		return {"ev": ev, "dur": r.dur}
 	if not mute and buf.size() > 0:
 		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = buf
-		vo[0].stream = w; vo[0].pitch_scale = ps; vo[0].volume_db = 0.0; vo[0].play()
+		live = false; vo[0].stream = w; vo[0].pitch_scale = ps; vo[0].volume_db = 0.0; vo[0].play()
 		if v.get("odd", false): vo[1].stream = w; vo[1].pitch_scale = ps * 1.018; vo[1].volume_db = -3.0; vo[1].play()  # у попутчика голос чуть двоится
 	return {"ev": ev, "dur": t}
 

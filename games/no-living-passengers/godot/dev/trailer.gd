@@ -1,6 +1,6 @@
 extends Node
 ## Трейлер: сцены по отдельности, каждая ровно своей длины. --tool=trailer --seg=имя [--joy=1]; собирает art/trailer.py
-const LEN := {"hook": 3.3, "splash": 5.4, "perron": 6.0, "docs": 6.0, "checks": 5.8, "stamps": 2.9, "black": 2.6, "car": 6.0, "hunt": 7.0, "frozen": 3.0, "knock": 3.0, "scare": 1.4, "title": 8.0, "thumb": 1.5, "menu": 13.5}
+const LEN := {"hook": 3.3, "splash": 5.4, "perron": 6.0, "docs": 6.0, "checks": 5.8, "stamps": 2.9, "black": 2.6, "car": 6.0, "hunt": 7.0, "frozen": 3.0, "knock": 3.0, "scare": 1.4, "title": 8.0, "thumb": 1.5, "menu": 13.5, "voices": 27.0}
 var g: Node; var land := true; var top := CanvasLayer.new(); var veil := ColorRect.new(); var fr_n := 0
 func w(s: float) -> void: await get_tree().create_timer(s).timeout
 func man(id: String, x: float, z: float, o := {}) -> Dictionary: return g.man({"look": id, "sd": 3 + id.hash() % 5, "id": id, "g": "f" if id[0] in ["f", "v", "z", "w", "n"] else "m", "name": ""}, x, z, o)
@@ -14,7 +14,7 @@ func cap(t: String, dur: float, at := 0.8, red := "") -> void:
 	p.position = Vector2((s.x - p.size.x) / 2, s.y * at - p.size.y / 2); p.pivot_offset = p.size / 2; p.rotation = -0.012; var x := p.position.x; p.position.x = -p.size.x - 30; Snd.fx("paper", 0, -4)
 	var tw := p.create_tween(); tw.tween_property(p, "position:x", x, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(p, "position:x", x + 10, maxf(0.05, dur - 0.38)); tw.tween_property(p, "position:x", s.x + 40, 0.16).set_ease(Tween.EASE_IN); tw.tween_callback(p.queue_free)
 func run(tool: Node) -> void:
-	g = tool.game; tool.add_child(self); var seg: String = D.args.get("seg", "splash"); seed(int(D.args.get("seed", "11"))); D.cfg.mus = 0; D.cfg.snd = 5; D.cfg.voi = 5; D.cfg.big = 0; D.cfg.scare = 1; Snd.apply()
+	g = tool.game; tool.add_child(self); var seg: String = D.args.get("seg", "splash"); seed(int(D.args.get("seed", "11"))); D.cfg.mus = 0 if seg != "voices" else 4; D.cfg.snd = 5; D.cfg.voi = 5 if seg != "voices" else 4; D.cfg.big = 0; D.cfg.scare = 1; Snd.apply()
 	top.layer = 50; add_child(top); veil.color = Color.BLACK; veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); top.add_child(veil); g.ui.clr(); g.ui.bar.visible = false; g.ui.info.visible = false; land = g.ui.size.x > g.ui.size.y
 	g.G = g.FRESH.duplicate(true); g.run += 1; g.menu.close(); g.G.used = {}; g.G.stat = {"left": [], "killed": [], "clean": true}; g.G.heat = 1.5; g.G.box = {}; g.G.cab = []; for i in 4: g.G.cab.append({"p": [], "lock": false})
 	call(seg); for i in 12: await get_tree().process_frame  # первые кадры — разогрев, монтаж их срежет
@@ -80,3 +80,11 @@ func menu() -> void: # проверка меню на глаз: разделы �
 	for i in 3: m.list_f.hot = i; await w(0.35)
 	for q in ["set", "main", "ends", "main", "about", "main", "sure"]: m.open(q); await w(0.95)
 	g.G = g.FRESH.duplicate(true); g.go(false)
+
+## проверка живых голосов: обычная громкость музыки, четыре человека подряд, снимки рта
+func voices() -> void:
+	Snd.music(str(D.args.get("mus", "night"))); var W := D.S.cast as Dictionary; var a: Dictionary = g.man(Folk.story("gleb", 0), 3.6, 0.9); var sg: Dictionary = g.man(Folk.story("singer", 0), 3.6, 0.9); var mj: Dictionary = g.man(Folk.story("major", 0), 3.6, 0.9)
+	for x in [[a, "gleb", W.gleb.intro[0]], [sg, "singer", W.singer.hello], [mj, "major", W.major.hello]]:
+		var p: Dictionary = x[0].p;  g.set_shot({"room": "w7", "wide": true, "actors": [x[0]], "st": {"doors": {0: 1.0}}, "cam": func(_t): return c(2.75, 1.6, 0.85, 1.5, -0.03, 0.75)}); g.cut = true; var t: String = x[2] if x[2] is String else x[2][0]
+		print("голос ", x[1], " запись ", not Snd.recorded(t, Folk.voice(p)).is_empty(), " в ", Engine.get_process_frames(), " | ", t); g.say(p, t); await w(6.5)
+	g.say(D.t("Радио"), D.S.nights[0].radio[0]); await w(7)
