@@ -5,13 +5,14 @@ var cam: Camera3D
 var root: Node3D
 var beam: SpotLight3D
 var held: TextureRect
-var train: MeshInstance3D # заставка: поезд за табличкой
+var train: Node3D # заставка: поезд за табличкой
 var mine: TextureRect # рука проводника: берёт и отдаёт бумаги, чай
 var room := ""
 var R: Dictionary
 var lamps: Array = []; var fusem: ShaderMaterial; var palm := false
 var mats: Array[ShaderMaterial] = []
 var doors: Array = []
+var cabs: Array[Node3D] = []
 var win: MeshInstance3D
 var winm: ShaderMaterial
 var snow: MultiMeshInstance3D
@@ -49,8 +50,8 @@ func tex(n: String) -> Texture2D: return load("res://tex/%s.png" % n)
 func load_room(id: String) -> void:
 	if id == room: return
 	room = id; R = D.W.rooms[id]; for c in root.get_children(): c.queue_free()
-	lamps.clear(); mats.clear(); doors.clear(); figs.clear(); props.clear(); win = null; stove = null
-	for t in R.s: _mesh(PackedFloat32Array(R.s[t]), t)
+	lamps.clear(); mats.clear(); doors.clear(); cabs.clear(); figs.clear(); props.clear(); win = null; stove = null
+	train = null; for t: String in R.s: _mesh(R.s[t], t)
 	for l in R.lights:
 		var o := OmniLight3D.new(); o.position = Vector3(l[0], l[1], l[2]); o.omni_range = l[3] * 1.35; o.omni_attenuation = 0.35; root.add_child(o); lamps.append(o)
 	if id == "w7":
@@ -61,17 +62,18 @@ func load_room(id: String) -> void:
 	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out)
 	if R.out and id != pr_room: pr_room = id; no_prints() # заглянули в вагон и вернулись: следы на месте
 
-func _mesh(v: PackedFloat32Array, t: String) -> void:
-	var n := v.size() / 8; var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); P.resize(n); N.resize(n); U.resize(n); C.resize(n)
-	for tri in range(0, n, 3):
-		var o := [tri, tri + 1, tri + 2]; var p := []; for i in 3: var q: int = o[i] * 8; p.append(Vector3(v[q], v[q + 1], v[q + 2]))
-		var nn := Vector3(v[tri * 8 + 5], v[tri * 8 + 6], v[tri * 8 + 7]); var fl := nn.length_squared() < 0.1; var g: Vector3 = (p[1] - p[0]).cross(p[2] - p[0])
-		if not fl and g.dot(nn) > 0.0: o = [tri, tri + 2, tri + 1]; p = [p[0], p[2], p[1]]
-		for i in 3: var q: int = o[i] * 8; P[tri + i] = p[i]; N[tri + i] = Vector3.UP if fl else nn; U[tri + i] = Vector2(v[q + 3], v[q + 4]); C[tri + i] = Color(1.0 if fl else 0.0, 0, 0)
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; var sm := Fig.mat(tex(t)); mi.material_override = sm; mats.append(sm); root.add_child(mi); sm.set_meta("lamp", t == "lamp"); if t == "fuse": fusem = sm; palm = false
-	if room == "splash" and t == "side7":
-		train = mi; for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; mi.add_child(o)
+## сетка комнаты (Solid распаковывает); «~train» — всё, что едет вместе с поездом на заставке, «~c0…3» — нутро купе
+func _mesh(ref: Array, t: String) -> void:
+	var mi := Solid.piece(t, ref, mats)
+	if t.contains("~c"):   # нутро купе: за закрытой дверью его не видно, и рисовать незачем
+		var i := int(t.get_slice("~c", 1)); while cabs.size() <= i: var n := Node3D.new(); root.add_child(n); cabs.append(n)
+		cabs[i].add_child(mi)
+	elif t.contains("~"):
+		if train == null or not is_instance_valid(train):
+			train = Node3D.new(); root.add_child(train); for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; train.add_child(o)
+		train.add_child(mi)
+	else: root.add_child(mi)
+	if t == "fuse": fusem = mi.material_override; palm = false
 
 # ---------- следы ----------
 var pr_room := ""
@@ -108,20 +110,15 @@ func _prints(st: Dictionary, amb: float, gain: float) -> void:
 func _windows() -> void:
 	var m := ArrayMesh.new(); var P := PackedVector3Array()
 	for w in R.win:
-		var x: float = w[0]; var z: float = w[1] + w[2] * 0.035; var y: float = w[3]; var A := Vector3(x - 0.55, y + 0.06, z); var B := Vector3(x + 0.55, y + 1.0, z)
+		var x: float = w[0]; var z: float = w[4]; var y: float = w[3]; var A := Vector3(x - 0.55, y + 0.06, z); var B := Vector3(x + 0.55, y + 1.0, z)
 		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = load("res://shaders/window.gdshader"); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
 
+## дверь купе: настоящая створка с обвязкой, стеклом и номером; замок навешивается со стороны коридора
 func _door(d: Dictionary) -> Dictionary:
-	var n := Node3D.new(); n.position = Vector3(d.x, 1.01, d.z); root.add_child(n)
-	for s in [-1, 1]:
-		var m := MeshInstance3D.new(); m.mesh = _panel(0.84, 2.02); var sm := Fig.mat(tex(d.t)); m.material_override = sm; mats.append(sm); m.position.z = s * 0.006; m.rotation.y = 0.0 if s > 0 else PI; n.add_child(m)
-	var b := MeshInstance3D.new(); b.mesh = Fig.quad(0.24, 0.2); b.material_override = Fig.mat(tex("box")); mats.append(b.material_override); b.position = Vector3(0, 0.02, -0.03); n.add_child(b)
+	var n := Solid.prop(d.t, mats); n.position = Vector3(d.x, 0, d.z); root.add_child(n)
+	var b := Solid.prop("lock", mats); b.position = Vector3(-0.4, 1.0, -0.066); b.rotation.y = PI; n.add_child(b)
 	return {"n": n, "x": d.x, "box": b}
-
-func _panel(w: float, h: float) -> ArrayMesh:  # как QuadMesh, но помечен «не плоский»: свет падает по нормали
-	var q := Fig.quad(w, h).get_mesh_arrays(); var c := PackedColorArray(); for i in q[Mesh.ARRAY_VERTEX].size(): c.append(Color(0, 0, 0))
-	q[Mesh.ARRAY_COLOR] = c; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); return m
 
 ## st: room, actors, items, doors, locked, power, beam, hold, step, amb, gain, heat, out_speed
 func sync(st: Dictionary, dt: float) -> void:
@@ -134,12 +131,12 @@ func sync(st: Dictionary, dt: float) -> void:
 	if room == "w7" and fusem and palm != bool(st.get("palm", false)): palm = not palm; fusem.set_shader_parameter("tex", tex("fuse2" if palm else "fuse"))
 	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
-	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (0.12 if pw < 0.12 and m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
+	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (clampf(pw * 1.6, 0.12, 1.0) if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
 	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0))
 	near_l.light_energy = 0.85 * float(st.get("near", 1.0)) if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
 	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 9.0) * (1.0 if randf() > 0.015 else 0.4)
 	beam.rotation.x = 0.02 + sin(time * 1.3) * 0.008; beam.rotation.y = 0.03 + sin(time * 0.9) * 0.01
-	for i in doors.size(): var k: float = st.get("doors", {}).get(i, 0.0); doors[i].n.position.x = doors[i].x + k * 0.8; doors[i].box.visible = bool(st.get("locked", [0, 0, 0, 0])[i])
+	for i in doors.size(): var k: float = st.get("doors", {}).get(i, 0.0); doors[i].n.position.x = doors[i].x + k * 0.8; doors[i].box.visible = bool(st.get("locked", [0, 0, 0, 0])[i]); if i < cabs.size(): cabs[i].visible = k > 0.004 or cam.global_position.z > 1.45
 	var seen := {}; var cp := cam.global_position
 	for a: Dictionary in st.get("actors", []):
 		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
@@ -149,9 +146,11 @@ func sync(st: Dictionary, dt: float) -> void:
 	for k in figs.keys(): if not seen.has(k): figs[k].queue_free(); figs.erase(k)
 	seen.clear()
 	for it: Dictionary in st.get("items", []):
-		var k := "%s_%.1f_%.1f" % [it.t, it.x, it.z]; seen[k] = 1; var m: MeshInstance3D = props.get(k); var wh: Array = D.W.tex[it.t]
-		if m == null: m = MeshInstance3D.new(); m.mesh = Fig.quad(wh[0], wh[1]); m.material_override = Fig.mat(tex(it.t)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m); props[k] = m
-		m.position = Vector3(it.x, it.y + 0.03 + wh[1] / 2.0 + sin(time * 2.0 + it.x) * 0.02, it.z); m.rotation.y = atan2(cp.x - it.x, cp.z - it.z); m.material_override.set_shader_parameter("amb", 1.6 if it.t == "mark" else 0.9)
+		var k := "%s_%.1f_%.1f" % [it.t, it.x, it.z]; seen[k] = 1; var m: Node3D = props.get(k)
+		if m == null: var ms: Array[ShaderMaterial] = []; m = Solid.prop(it.t, ms); for q in ms: q.set_shader_parameter("amb", 1.3 if it.t == "mark" else 0.6)
+		if m.get_parent() == null: root.add_child(m); props[k] = m; m.rotation.y = 0.0 if it.t == "mark" else PI + sin(it.x * 7.0 + it.z * 3.0) * 0.55   # вещь лежит, как упала, и не вертится за игроком
+		if it.t == "mark": m.position = Vector3(it.x, it.y + 0.13 + sin(time * 2.0 + it.x) * 0.02, it.z); m.rotation.y = time * 0.9
+		else: m.position = Vector3(it.x, 0.004 if it.y < 0.2 else it.y - 0.02, it.z)   # y в game.gd — чуть выше опоры: пол 0,05, стол 0,8
 	for k in props.keys(): if not seen.has(k): props[k].queue_free(); props.erase(k)
 	var mn: Dictionary = st.get("mine", {}); mine.visible = false
 	if not mn.is_empty() and figs.has(mn.key):

@@ -7,8 +7,9 @@ uniform float amb = 0.1;
 uniform float fog = 0.04;
 uniform float gain = 1.0;
 uniform float jit = 0.0;
-varying float fl;
-void vertex() { fl = COLOR.r; }
+varying float fl; // 1 — ровный свет (плоские листы)
+varying float gl; // 1 — светится сама: окна, плафоны, огонь
+void vertex() { fl = COLOR.r; gl = COLOR.r > 0.5 && COLOR.b < 0.5 ? 1.0 : 0.0; }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void fragment() {
 	vec2 uv = UV;
@@ -17,10 +18,10 @@ void fragment() {
 	if (s.a < 0.5) discard;
 	float t = s.r * 1.275 * gain * exp(-max(0.0, length(VERTEX) - 2.0) * fog) * 0.5;
 	ALBEDO = vec3(t, 0.0, 0.0);
-	EMISSION = vec3(t * amb, s.g, s.b);
+	EMISSION = vec3(t * max(amb, gl * 1.7), s.g, s.b);
 	ROUGHNESS = 1.0;
 }
 void light() {
 	float nd = fl > 0.5 ? 0.85 : 0.3 + 0.7 * max(0.0, dot(NORMAL, LIGHT));
-	DIFFUSE_LIGHT += vec3(ATTENUATION * LIGHT_COLOR.r * nd * 0.75, 0.0, 0.0);
+	DIFFUSE_LIGHT += vec3(ATTENUATION * LIGHT_COLOR.r * nd * 0.75 * (1.0 - gl), 0.0, 0.0);
 }
