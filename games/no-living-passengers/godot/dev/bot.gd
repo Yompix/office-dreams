@@ -1,6 +1,6 @@
 extends Node
 ## Играет сам: --how=wise|kind|cruel|random. Печатает ход, концовку и всё, что не дошло до конца.
-var g: Node; var how := "wise"; var n := 0; var quiet := 0; var said := {}; var hits := {}; var last := ""; var rooms := {}; var t0 := 0; var want := ""
+var hang := 0; var slip_h := 0; var g: Node; var how := "wise"; var n := 0; var quiet := 0; var said := {}; var hits := {}; var last := ""; var rooms := {}; var t0 := 0; var want := ""
 func play(tool: Node) -> void:
 	g = tool.game; how = D.args.get("how", "wise"); tool.add_child(self); D.save_k("save", null); seed(int(D.args.get("seed", "1"))); t0 = Time.get_ticks_msec(); await get_tree().process_frame; g.play_new()
 func fin(t: String) -> void:
@@ -12,6 +12,9 @@ func _process(_d: float) -> void:
 		tr_t = Time.get_ticks_msec(); print("след: ночь %s %s x%.1f z%.1f T%.2f идут часы %s busy %s on %s охота %s уголь %s жар %.2f бат %.1f стук %s | %s" % [g.G.get("night"), g.room, g.X, g.Z, g.T, g.clock_on, g.busy, g.on, g.hunting, g.G.get("coal"), g.G.get("heat", 0.0), g.G.get("batt", 0.0), g.knock_d.keys(), str(hits).right(160)], " | кнопки: ", g.ui.desk.find_children("*", "Button", true, false).map(func(b): return b.text + (" (нельзя)" if b.disabled else "")), " стол ", g.ui.desk_p.visible, " ", g.ui.shut, " речь ", not g.line.is_empty(), " деньги ", g.G.get("money"), " лавка ", hits.get("лавка"))
 	if D.lang == "en" and Engine.get_process_frames() % 7 == 0: cyr(g.ui)
 	var ui: UI = g.ui; quiet += 1; if quiet > 900: fin("ЗАСТРЯЛ: комната %s busy %s on %s линия %s панель %s модал %s" % [g.room, g.busy, g.on, not g.line.is_empty(), ui.desk_p.visible, ui.modal.visible]); return
+	hang = hang + 1 if ui.say_p.visible and g.can() and (g.line.is_empty() or g.line.done) else 0; slip_h = slip_h + 1 if ui.slip_p.visible else 0
+	if hang == 60: print("ЗАВИСЛО ОКНО РЕЧИ: %s | %s" % [g.room, ui.say_t.text]); hit("зависло окно")
+	if slip_h == 80: print("ЗАВИСЛА ЗАПИСКА: ", ui.slip_t.text)
 	if ui.modal.visible:
 		var o: Array = ui.modal.get_meta("o"); var t: String = _title(); quiet = 0; hit("карточка"); var ok := o.filter(func(x): return not x.get("d", false)); var c: Dictionary = ok[0]
 		if g.end_k != "" and o[-1].t == D.t("В главное меню"): fin("КОНЕЦ " + g.end_k); return

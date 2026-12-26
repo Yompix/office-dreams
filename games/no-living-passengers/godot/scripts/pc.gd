@@ -165,8 +165,8 @@ func _draw() -> void:
 		return
 	var B := btns()
 	if not pad:
-		var n := 0; var fs := 13; var clip: Rect2 = ui.modal_s.get_global_rect() if ui.modal.visible else ui.desk_s.get_global_rect()
-		for b in B: if plain(b) and n < 9: n += 1; var q: Vector2 = b.global_position + Vector2(7, 16); if clip.has_point(q): draw_string(ui.F2, q, str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(b.get_theme_color("font_color"), 0.6))
+		var n := 0; var fs := 12; var clip: Rect2 = ui.modal_s.get_global_rect() if ui.modal.visible else ui.desk_s.get_global_rect()
+		for b in B: if plain(b) and n < 9: n += 1; var q: Vector2 = b.global_position + Vector2(5, 13); if clip.has_point(q): draw_string(ui.F2, q, str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(b.get_theme_color("font_color"), 0.6))
 	if sel >= 0 and sel < B.size(): draw_rect(B[sel].get_global_rect().grow(3), UI.RED, false, 3.0)
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and g and is_inside_tree() and not quiet() and not g.splash_on and ui.bar.visible: g.pause()

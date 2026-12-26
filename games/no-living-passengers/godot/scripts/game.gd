@@ -75,6 +75,7 @@ func overlay(dt: float) -> void:
 		ui.full.scale = Vector2(z, z); ui.full.rotation = sin(scare_t * 40) * 0.02 * jit + (PI if kind == 2 else 0.0); ui.full.position = ui.size / 2 - ui.full.pivot_offset - Vector2(0, ui.size.y * (0.9 * maxf(0.0, 1.0 - k * 4.0) + (0.0 if land else 0.12)) if kind == 2 else 0.0)
 		if scare_t > 1.05: scaring = false; scare_t = -1.0; ui.show_full("", 0)
 	if ui.info.visible and (busy or not on): ui.info.visible = false
+	ui.hud.visible = not menu.visible
 	if zoom.is_valid(): zoom.call()
 	elif ui.close.visible: ui.show_close(null, 0, 1, 1, "night")
 

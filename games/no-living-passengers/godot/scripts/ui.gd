@@ -35,7 +35,7 @@ func rescale(k: float) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	var fv := FontVariation.new(); fv.base_font = F1; fv.variation_opentype = {"wght": 600}; head = fv
-	big = 1.18 if D.cfg.big else 1.0
+	big = 1.18 if D.cfg.big or D.args.has("big") else 1.0
 	var th := Theme.new(); th.default_font = F2; th.default_font_size = int(17 * big); theme = th
 	th.set_stylebox("panel", "PanelContainer", sb(Color(INK, 0.94), CREAM, 0)); th.set_color("font_color", "Label", CREAM); th.set_constant("line_spacing", "Label", 3)
 	for st in [["normal", BROWN, CREAM], ["hover", BROWN.lightened(0.08), CREAM], ["pressed", CREAM, INK], ["disabled", Color("#1d1814"), Color("#5a4c3c")], ["focus", Color(0, 0, 0, 0), AMBER]]: th.set_stylebox(st[0], "Button", tag(st[1], AMBER if st[0] != "disabled" else Color("#3a2c20"), 2) if st[0] != "focus" else sb(st[1], AMBER, 0)); 
@@ -98,7 +98,7 @@ func layout() -> void:
 	if desk_p.visible:
 		var need := desk.get_combined_minimum_size().y + 30
 		if land: desk_p.size = Vector2(dw(), s.size.y); desk_p.position = Vector2(s.end.x - dw() + dw() * sl, s.position.y); desk_s.custom_minimum_size.y = 0
-		else: var h := minf(need, s.size.y * 0.56); desk_p.size = Vector2(s.size.x, h); desk_p.position = Vector2(s.position.x, s.end.y - h + h * sl)
+		else: var h := minf(need, s.size.y * 0.6); desk_p.size = Vector2(s.size.x, h); desk_p.position = Vector2(s.position.x, s.end.y - h + h * sl)
 	var fw := s.size.x - (dw() if land and desk_p.visible else 0.0)
 	if say_p.visible:
 		var w := minf(fw - 24, 640); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y - pad_h - (58 if info.visible and pad_h == 0 else 0); say_p.position = Vector2(s.position.x + (fw - w) / 2, b - say_p.size.y - 12)
@@ -111,7 +111,7 @@ func layout() -> void:
 	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, 560); card_p.size.x = 0 # экран повернули при открытой карточке
 	pad_h = 258.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 198, 276, 76); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 132, s.end.y - 188, 116, 74); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
-	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 226, s.end.y - 72, 212, 58); lamp_r = Rect2(s.end.x - 154, s.end.y - 138, 140, 52)  # под мышь — меньше
+	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 154, s.end.y - 138, 140, 52)  # под мышь — меньше
 	set_shut(shut); walk.queue_redraw()
 
 func _process(_d: float) -> void:
