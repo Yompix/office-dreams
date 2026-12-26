@@ -22,7 +22,7 @@ func shots() -> void:
 	if on.call("splash"):
 		game.splash()
 		for i in 16: await snap("s%02d" % i, 11)
-	if on.call("menu"): game.title(); await snap("menu", 90); game.menu.open("set"); await snap("set"); game.menu.punch.tool_p = game.menu.punch.spots[7][0]; game.menu.punch.tool_on = 9.0; await snap("punch", 2); game.menu.open("ends"); await snap("ends")
+	if on.call("menu"): game.title(); await snap("menu", 90); game.menu.open("set"); await snap("set"); game.menu.punch.tool_p = game.menu.punch.spots[7][0]; game.menu.punch.tool_on = 9.0; await snap("punch", 2); game.menu.open("ends"); await snap("ends"); game.menu.open("about"); await snap("about")
 	game.G = game.FRESH.duplicate(true); game.run += 1; game.menu.close(); game.G.used = {}; game.G.stat = {"left": [], "killed": [], "clean": true}; game.G.heat = 1.5; game.G.cab = []; for i in 4: game.G.cab.append({"p": [], "lock": false})
 	game.G.box = {}
 	var mk := func(id: String, x: float, z: float, o := {}) -> Dictionary: return game.man({"look": id, "sd": 3, "id": id, "g": "m"}, x, z, o)

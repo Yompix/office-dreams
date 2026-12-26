@@ -20,7 +20,7 @@ func key(k: String) -> String: return {"use": "A", "lamp": "X"}[k] if pad else {
 
 ## кнопки, которые сейчас можно нажать: карточка поверх всего, иначе стол с документами
 func btns() -> Array:
-	if menu.visible: return menu.shelf.find_children("*", "Button", true, false) if menu.mode == "ends" else []
+	if menu.visible: return menu.shelf.find_children("*", "Button", true, false) if menu.mode in ["ends", "about"] else []
 	var root: Control = ui.modal if ui.modal.visible else ui.desk_p if ui.desk_p.visible else null
 	return [] if root == null else root.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled)
 func plain(b: Button) -> bool: return b.alignment == HORIZONTAL_ALIGNMENT_CENTER
@@ -100,7 +100,7 @@ func esc(soft := false) -> void:
 func ok() -> void:
 	if menu.visible:
 		if menu.mode in ["main", "pause"] and row >= 0: menu._pick(row)
-		elif menu.mode == "ends": menu.back()
+		elif menu.mode in ["ends", "about"]: menu.back()
 		return
 	var B := btns()
 	if ui.modal.visible and B.size() == 1: B[0].pressed.emit()
@@ -110,7 +110,7 @@ func move(v: Vector2i) -> void:
 	if walking(): return
 	if menu.visible:
 		if menu.mode in ["main", "pause"]: row = posmod((row if row >= 0 or v.y < 0 else -1) + v.y, menu.list_f.rows.size()); Snd.fx("tick")
-		elif menu.mode == "ends": menu.shelf.scroll_vertical += v.y * 90
+		elif menu.mode in ["ends", "about"]: menu.shelf.scroll_vertical += v.y * 90
 		elif menu.mode == "set": sets(v)
 		return
 	var B := btns(); if B.is_empty(): return

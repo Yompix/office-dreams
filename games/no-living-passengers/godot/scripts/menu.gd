@@ -8,25 +8,26 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; fnt = game.ui.head; mono = game.ui.F2; dim = ColorRect.new(); dim.color = Color(0.03, 0.03, 0.04, 0.5); dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(dim)
 	title_f = Flap.new(); list_f = Flap.new(); for f: Flap in [title_f, list_f]: f.fnt = fnt; add_child(f)
 	list_f.picked.connect(_pick); foot = Label.new(); foot.add_theme_font_override("font", mono); foot.add_theme_font_size_override("font_size", 15); foot.add_theme_color_override("font_color", UI.CREAM); foot.add_theme_constant_override("outline_size", 7); foot.add_theme_color_override("font_outline_color", UI.INK); foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; foot.mouse_filter = MOUSE_FILTER_IGNORE; add_child(foot)
-	punch = Punch.new(); punch.fnt = fnt; punch.mono = mono; add_child(punch); punch.done.connect(func(): open(from)); punch.changed.connect(_changed); shelf = ScrollContainer.new(); shelf.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(shelf); visible = false
+	punch = Punch.new(); punch.fnt = fnt; punch.mono = mono; add_child(punch); punch.done.connect(func(): open(from)); punch.changed.connect(_changed); shelf = ScrollContainer.new(); shelf.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; shelf.theme = game.ui.theme; add_child(shelf); visible = false
 func _changed(k: String) -> void:
 	if k == "win": Pc.window()
 	if k == "ori": game.apply_ori(); game.fit()
 	if k == "big": game.ui.big = 1.18 if D.cfg.big else 1.0; game.ui.theme.default_font_size = int(17 * game.ui.big)
 func open(m: String) -> void:
 	mode = m; lock = false; visible = true; var brd := m in ["main", "pause"]; if brd: from = m
-	list_f.visible = brd; title_f.visible = brd; foot.visible = brd; punch.visible = m == "set"; shelf.visible = m == "ends"; dim.color.a = 0.72 if m in ["pause", "ends", "set"] else 0.12; if m == "ends": _ends()
+	list_f.visible = brd; title_f.visible = brd; foot.visible = brd; punch.visible = m == "set"; shelf.visible = m in ["ends", "about"]; dim.color.a = 0.72 if m in ["pause", "ends", "set", "about"] else 0.12; if m == "ends": _ends()
+	if m == "about": _about()
 	fit()
 func close() -> void: visible = false; mode = ""
 func back() -> void:
-	if mode in ["set", "ends"]: open(from)
+	if mode in ["set", "ends", "about"]: open(from)
 	elif mode == "pause": close()
 	elif mode == "main": get_tree().quit()
 func rows() -> Array:
 	var R := []; var sv: Variant = D.load_k("save"); var e: Variant = D.load_k("ends"); var n: int = e.size() if e is Dictionary else 0
 	if mode == "pause": return [{"t": "Продолжить", "id": "resume"}, {"t": "Журнал", "id": "book"}, {"t": "Настройки", "id": "set"}, {"t": "Выйти в меню", "id": "quit"}]
 	if sv is Dictionary and int(sv.get("night", 9)) < 5: R.append({"t": "Продолжить", "id": "cont"})
-	R.append({"t": "Новая игра", "id": "new"}); R.append({"t": "Настройки", "id": "set"}); R.append({"t": "Концовки %d из 7" % n, "id": "ends"}); if not OS.has_feature("mobile"): R.append({"t": "Выход", "id": "exit"})
+	R.append({"t": "Новая игра", "id": "new"}); R.append({"t": "Настройки", "id": "set"}); R.append({"t": "Концовки %d из 7" % n, "id": "ends"}); R.append({"t": "Об игре", "id": "about"}); if not OS.has_feature("mobile"): R.append({"t": "Выход", "id": "exit"})
 	return R
 func fit() -> void:
 	if list_f == null or not visible: return
@@ -40,7 +41,7 @@ func fit() -> void:
 		foot.text = "Лучше играть в наушниках. В игре есть скримеры." if mode == "main" else "Игра сохраняется в начале каждой ночи."; foot.size = Vector2(s.size.x - 30, 30); foot.position = Vector2(s.position.x + 15, s.end.y - 44)
 		if not foot.has_meta("bg"): var fb := StyleBoxFlat.new(); fb.bg_color = Color(0.03, 0.04, 0.05, 0.72); fb.set_content_margin_all(4); foot.add_theme_stylebox_override("normal", fb); foot.set_meta("bg", 1)
 	elif mode == "set": punch.fit(s)
-	elif mode == "ends": shelf.position = s.position; shelf.size = s.size
+	elif mode in ["ends", "about"]: shelf.position = s.position; shelf.size = s.size
 func _process(dt: float) -> void:
 	if not visible or mode != "main" or lock: return
 	glt -= dt
@@ -49,7 +50,7 @@ func _pick(i: int) -> void:
 	if lock: return
 	var id: String = list_f.rows[i].id; Snd.fx("click"); lock = true; for y in list_f.rows.size(): if y != i: list_f.swap(y, "")
 	await get_tree().create_timer(0.42).timeout
-	if id in ["set", "ends"]: open(id)
+	if id in ["set", "ends", "about"]: open(id)
 	elif id == "resume": close()
 	elif id == "exit": get_tree().quit()
 	elif id == "quit": close(); game.title()
@@ -57,6 +58,17 @@ func _pick(i: int) -> void:
 		close(); await game.book(); if not game.G.is_empty() and game.ui.bar.visible: open("pause")
 	elif id == "new": game.play_new()
 	elif id == "cont": game.play_cont()
+func _about() -> void:
+	for c in shelf.get_children(): c.queue_free()
+	shelf.scroll_vertical = 0; var ui: UI = game.ui; var m := MarginContainer.new(); m.size_flags_horizontal = SIZE_EXPAND_FILL; for q in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + q, 18)
+	shelf.add_child(m); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); m.add_child(v)
+	var big := func(t: String, c: Color, sz: int) -> void: var l := ui._lab(sz, c, true); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+	var txt := func(t: String, sz: int) -> void: var l := ui._lab(sz, UI.CREAM); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+	big.call("NO LIVING PASSENGERS", UI.RED, 36); txt.call("Версия %s. Yompix Games, 2026." % ProjectSettings.get_setting("application/config/version"), 17)
+	txt.call("История, рисунки, музыка и звуки сделаны для этой игры. Страна, люди и события выдуманы.", 17); big.call("ДВИЖОК И ШРИФТЫ", UI.AMBER, 24)
+	txt.call("Godot Engine: лицензия MIT, текст ниже. Шрифты Handjet (в нём изменён ноль) и PT Mono: лицензия SIL Open Font License 1.1.", 16)
+	v.add_child(ui.btn("Назад", "go", func(): open(from)))
+	big.call("GODOT ENGINE", UI.AMBER, 20); txt.call(Engine.get_license_text(), 12); big.call("FONTS", UI.AMBER, 20); txt.call(FileAccess.get_file_as_string("res://data/OFL.txt"), 12)
 func _ends() -> void:
 	for c in shelf.get_children(): c.queue_free()
 	var m := MarginContainer.new(); m.size_flags_horizontal = SIZE_EXPAND_FILL; for q in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + q, 18)
