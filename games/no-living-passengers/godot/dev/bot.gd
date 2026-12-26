@@ -13,8 +13,7 @@ func _process(_d: float) -> void:
 	if ui.modal.visible:
 		var o: Array = ui.modal.get_meta("o"); var t: String = _title(); quiet = 0; hit("карточка"); var ok := o.filter(func(x): return not x.get("d", false)); var c: Dictionary = ok[0]
 		if g.end_k != "" and o[-1].t == D.t("В главное меню"): fin("КОНЕЦ " + g.end_k); return
-		if t == D.t("КИОСК"): var sp := ok.filter(func(x): return x.get("v", "") in ["fine", "tele"]); c = sp[0] if sp.size() else ok.filter(func(x): return x.get("v", "") in (["coal", "batt", "locks"] if g.G.coal < 4 else [])).pick_random() if g.G.money > 20 and g.G.coal < 4 and ok.any(func(x): return x.get("v", "") in ["coal", "batt", "locks"]) else o[-1]
-		elif t == D.t("ОТПРАВИТЬ ПОЕЗД?"): c = o[1] if randf() < 0.9 else o[0]
+		if t == D.t("ОТПРАВИТЬ ПОЕЗД?"): c = o[1] if randf() < 0.9 else o[0]
 		elif t == D.t("БИЛЕТА НЕТ"): c = ok[0]
 		elif t == D.t("ОТКРЫТЬ?"): c = o[1] if (how == "wise" and not g_r) or how == "kind" or how == "random" and randf() < 0.5 else o[0]
 		elif t == D.t("ВЫСАДИТЬ НА ХОДУ?"): c = o[0]
@@ -35,6 +34,11 @@ func _desk() -> void:
 	var by := func(t: String) -> Button:
 		for b in L: if b.text.begins_with(t): return b
 		return null
+	if by.call(D.t("Чай с сахаром")): # лавка
+		hit("лавка")
+		var by_ok := func(t: String) -> bool: return by.call(t) != null
+		var w: String = "Поговорить" if by_ok.call(D.t("Поговорить")) else "Снять выговор — 25" if by_ok.call(D.t("Снять выговор — 25")) and g.G.money >= 25 else "Телеграмма — 20" if by_ok.call(D.t("Телеграмма — 20")) and g.G.money >= 20 else ["Уголь", "Батарейка", "Навесной замок", "Чай с сахаром"].pick_random() if g.G.money > 20 and g.G.coal < 4 or randf() < 0.1 else "Отойти"
+		press(by.call(D.t(w))); return
 	if not g.sv.is_empty() and not g.sv.over and by.call(D.t("Впустить")):
 		if g.sv.busy: return
 		var p: Dictionary = g.sv.p
@@ -57,7 +61,11 @@ func _walk() -> void:
 	var s: Dictionary = {}
 	if g.room == "perron":
 		var ps := S.filter(func(q): return str(q.id).begins_with("p") and q.get("mark", false)); if ps.size(): s = ps[0]
-		else: s = S.filter(func(q): return q.id == "door")[0]; if randf() < 0.4: s = S.pick_random()
+		else:
+			s = S.filter(func(q): return q.id == "door")[0]
+			for k in ["det", "shop"]: # на каждой станции раз заходит в лавку и смотрит находку
+				var once := "%s%d" % [k, g.G.night]; if not said.has(once) and S.any(func(q): return q.id == k): said[once] = 1; s = S.filter(func(q): return q.id == k)[0]; break
+			if randf() < 0.3: s = S.pick_random()
 	else:
 		if want != "": var w := S.filter(func(q): return q.id == want); if w.size(): s = w[0]; want = ""
 		if s.is_empty(): var m := S.filter(func(q): return q.get("mark", false)); s = m.pick_random() if m.size() and randf() < 0.7 else S.pick_random()

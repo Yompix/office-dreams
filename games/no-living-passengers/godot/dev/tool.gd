@@ -36,6 +36,10 @@ func shots() -> void:
 	if on.call("w8"): cam("w8", 11.0, 1.5, -1.57, [mk.call("prof", 8.4, 2.5, {"pose": "sit", "shut": true})], {"beam": 1.0, "hold": "lamp"}); await snap("w8", 24)
 	if on.call("loco"): cam("loco", 0.8, 1.5, 1.5); await snap("loco")
 	if on.call("tea"): cam("w7", 1.5, 0.75, 1.5, [mk.call("tolik", 3.6, 0.9)], {"hold": "tea"}); await snap("tea")
+	for n in 5: if on.call("w%d_" % n) or on.call("walls"): # станция по кругу: вид от двери, вдоль, к ларьку, назад, крупно ларёк и деталь
+		var rr: Dictionary = D.W.rooms["perron%d" % n]; var sp: Dictionary = rr.spots; var cr: Array = rr.crowd; var pp := []; var who := ["m03", "f05", "major", "boatman", "m07", "f02"]; for i in 6: pp.append(mk.call(who[i], cr[i][0], cr[i][1], {"tracks": true, "puff": true}))
+		cam("perron%d" % n, 1.9, 1.0, 0.95, pp); await snap("w%d_a" % n, 12); cam("perron%d" % n, 9.6, 1.2, 0.35, pp); await snap("w%d_b" % n, 12); cam("perron%d" % n, 12.8, 2.0, 0.95, pp); await snap("w%d_c" % n, 12); cam("perron%d" % n, 22.5, 3.2, -1.25, pp); await snap("w%d_d" % n, 12)
+		var sh: Array = sp.get("seller", [19.6, 6.0, 0]); cam("perron%d" % n, sh[0] - 0.2, sh[1] - 1.9, 0.1, [mk.call("zoya", sh[0], sh[1], {"face": PI})] if sp.has("seller") else []); await snap("w%d_e" % n, 14); cam("perron%d" % n, sp.det[0] - 0.9, minf(sp.det[1] - 1.6, 4.9), 0.5, []); await snap("w%d_f" % n, 12)
 	for n in 5: if on.call("p%d" % n): cam("perron%d" % n, 1.8, 1.0, 1.0, [mk.call("m03", 4.1, 2.3, {"puff": true}), mk.call("f05", 5.75, 3.0, {"tracks": true, "puff": true}), mk.call("major", 7.4, 2.3), mk.call("boatman", 9.0, 3.0)]); await snap("p%d" % n)
 	if on.call("hunt"): # охотник в коридоре: без света, в луче, вплотную; чай из рук в руки
 		var hu: Dictionary = mk.call("m03", 6.5, 0.72, {"odd": 1.0, "act": "claw"})
@@ -58,11 +62,33 @@ func shots() -> void:
 		p.st = "wait"; var a: Dictionary = game.man(p, 4.1, 2.3, {"room": "perron", "puff": true}); a.home = Vector2(4.1, 2.3); game.act = [a]; game.X = 3.2; game.Z = 1.6; game.on = true; game.busy = true; game.sec = 100; game.top("Тальвальд", true); game.meet(a)
 		while not game.ui.desk_p.visible: await fr()
 		await snap("eco_desk", 70); var was: String = p.flaw; game._new_ticket(game.sv); await snap("eco_new", 30); print("билет: было ", was, ", стало «", p.flaw, "», денег ", G.money, " (ждём 68), доброта ", G.mercy, ", документ ", p.docs.ticket, " паспорт ", p.docs["pass"].name)
-		game._fin(game.sv, "later"); await fr(80); game.shop(); await snap("eco_shop", 30); for v in ["fine", "tele", "locks"]: game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(v); await fr(6)
-		print("киоск: выговоров ", G.strikes, " (0), телеграмма ", G.tele, " (1), денег ", G.money, " (11), замков ", G.locks, " (2), запас ", G.stock); await snap("eco_shop2", 6); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(""); game.ui.card("ТЕЛЕГРАММА", D.S.tele.back, [{"t": "Спрятать в карман", "c": "go"}], "paper"); await snap("eco_tele", 20); game.ui.modal.visible = false
+		game._fin(game.sv, "later"); await fr(40)
 		G.night = 4; G.found = {"lever": 1}; game.run += 1; game.station(); var t := 0
 		while t < 900 and not (game.ui.modal.visible): await fr(3); t += 3; if not game.line.is_empty(): game.tap_say()
 		await snap("eco_n5", 10); game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(null); await fr(20); print("стоянка ", game.sec, " на перроне ", game.act.size()); game.X = 6.4; game.Z = 1.6; game.yaw = 0.95; await snap("eco_five", 30)
+	for n in 4: if on.call("sell%d" % n): # лавка целиком: настоящая станция, подойти, купить, снять выговор, поговорить
+		var G: Dictionary = game.G; seed(5); G.night = n; G.money = 90; G.strikes = 1; G.poster = n; G.coal = 2; game.run += 1; game.station(); var t := 0
+		while t < 900 and not game.ui.modal.visible: await fr(3); t += 3; if not game.line.is_empty(): game.tap_say()
+		game.ui.modal.visible = false; game.ui.modal.get_meta("w").done(null); await fr(20)
+		if n == 3: G.tele = 2
+		await fr(10); game.X = 14.0; game.Z = 2.6; game.yaw = 0.8; await snap("sell%d_a" % n, 30); var d: Dictionary = game.spots_c.filter(func(q): return q.id == "det")[0]; var at: Vector2 = game.stand(d); game.X = at.x; game.Z = at.y; game.use(d); await snap("sell%d_b" % n, 50); game.tap_say(); game.tap_say(); await fr(12)
+		var s: Dictionary = game.spots_c.filter(func(q): return q.id == "shop")[0]; at = game.stand(s); game.X = at.x; game.Z = at.y; await fr(6); game.use(s); await snap("sell%d_c" % n, 40)
+		var nx := func() -> void:
+			for q in 60:
+				await fr(3)
+				if not game.line.is_empty() and game.line.wait: game.tap_say()
+				elif game.ui.desk_p.visible: break
+		var pr := func(k: String) -> bool:
+			for q: Button in game.ui.desk.find_children("*", "Button", true, false): if q.text.begins_with(k): q.pressed.emit(); return true
+			print("нет кнопки ", k); return false
+		await nx.call(); await snap("sell%d_d" % n, 20); var m0: int = G.money; pr.call("Батарейка"); await fr(20)
+		for q in 40:
+			await fr(3)
+			if not game.line.is_empty() and game.line.wait: game.tap_say()
+			elif game.mine.has("k"): break
+		await snap("sell%d_e" % n, 8); await snap("sell%d_f" % n, 14); await nx.call(); print("лавка ", n, ": батарейка стоила ", m0 - G.money, ", заряд ", G.batt); m0 = G.money; pr.call("Снять"); await snap("sell%d_g" % n, 16); await nx.call(); print("  выговор: ", G.strikes, ", ушло ", m0 - G.money)
+		if n in [1, 2]: pr.call("Телеграмма"); await fr(30); await nx.call(); print("  телеграмма: ", G.tele, ", денег ", G.money)
+		G.money = 0; pr.call("Уголь"); await snap("sell%d_h" % n, 20); pr.call("Поговорить"); await snap("sell%d_i" % n, 60); await nx.call(); pr.call("Отойти"); await fr(30); print("  часы ", game.clock_on, " сек ", snappedf(game.sec, 0.1), " занят ", game.busy)
 	if on.call("steps"): # следы остаются на месте, человек уходит
 		var wk: Dictionary = mk.call("miner", 4.6, 2.4, {"puff": true, "tracks": true}); var stn: Dictionary = mk.call("zoya", 6.6, 3.0, {"puff": true, "tracks": true}); var od: Dictionary = mk.call("m03", 8.2, 2.4, {"still": true})
 		cam("perron0", 1.2, 3.9, 1.95, [wk, stn, od], {}, 2.1, -0.32); await snap("st0", 20); wk.way = [Vector2(4.4, 1.5), Vector2(1.9, 1.3)]

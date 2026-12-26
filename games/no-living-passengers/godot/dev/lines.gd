@@ -17,6 +17,7 @@ func run(tool: Node) -> void:
 		for k: String in S.cast: deep({"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(k, k), S.cast[k])
 		deep("vera", S.final.mirror)
 		for k: String in S.leftBy: add(k.trim_suffix("R"), S.leftBy[k])
+		for c: Dictionary in S.sellers: for k in ["hi", "first", "buy", "poor", "out", "bye", "fine", "tele", "seen", "talk"]: if c.has(k): deep(c.key, c[k])
 		var story := L.size()
 		for i in 3: for g: String in ["m", "f"]:
 			var id := "%s%d" % [g, i + 1]; var f := func(t: String) -> void: add(id, Folk.fem(t, g))

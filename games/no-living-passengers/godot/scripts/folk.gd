@@ -1,6 +1,6 @@
 class_name Folk extends RefCounted
 ## Пассажиры: документы, странности, ответы. Всё о людях, без картинки.
-const PAL := ["night", "cold", "night", "cold", "blood"]
+const PAL := ["night", "coal", "pine", "storm", "blood"]
 const ALL := ["breath", "eyes", "teeth", "hands"]
 const GOOD := ["bread", "cloth", "book", "photo", "shoes", "tool"]
 const ODD := ["tickets", "earth", "buttons", "empty", "hats"]

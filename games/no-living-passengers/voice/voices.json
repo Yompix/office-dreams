@@ -77,5 +77,21 @@
  "f3": {
   "g": "f",
   "d": "Ordinary woman, about 38. Firm, dry, impatient, hiding fear."
+ },
+ "viggo": {
+  "g": "m",
+  "d": "Man, about 58, former newsboy turned newsagent. Cracked, high, worn-out street-crier's voice, quick and curious, dry humour, slightly breathless."
+ },
+ "gudrun": {
+  "g": "f",
+  "d": "Woman, about 52, mine canteen cook. Big loud chesty contralto, blunt and bossy, used to shouting over steam, warmth hidden under gruffness."
+ },
+ "selma": {
+  "g": "f",
+  "d": "Young woman, about 20, speaking with an old shopkeeper's phrases. Clear, soft, polite, almost no breath sounds, very even pace, tiny pauses in slightly wrong places. Not whispering, not menacing."
+ },
+ "axel": {
+  "g": "m",
+  "d": "Man, about 29, truck driver who has not slept for three days. Light, hoarse tenor, fast, overly cheerful, teeth chattering, voice jumps up at the ends."
  }
 }

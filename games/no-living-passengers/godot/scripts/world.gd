@@ -37,7 +37,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.near = 0.05; cam.far = 60.0; add_child(cam); cam.make_current()
 	beam = SpotLight3D.new(); beam.spot_range = 15.0; beam.spot_angle = 30.0; beam.spot_angle_attenuation = 0.7; beam.spot_attenuation = 0.55; beam.shadow_enabled = true; beam.shadow_bias = 0.06; beam.position = Vector3(0.22, -0.22, 0.05); cam.add_child(beam); near_l = OmniLight3D.new(); near_l.omni_range = 5.0; near_l.omni_attenuation = 0.6; near_l.position = Vector3(-0.4, 0.1, 0.0); cam.add_child(near_l)
 	root = Node3D.new(); add_child(root)
-	snow = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 320
+	snow = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 760
 	for i in 320: mm.set_instance_transform(i, Transform3D.IDENTITY)
 	snow.multimesh = mm; snow.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400)); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/snow.gdshader"); snow.material_override = sm; add_child(snow)
 	prints = MultiMeshInstance3D.new(); var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.mesh = Fig.quad(0.115, 0.29); pm.instance_count = PN; prints.multimesh = pm; prints.material_override = Fig.mat(tex("print")); prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; prints.custom_aabb = AABB(Vector3(-20, -1, -5), Vector3(70, 3, 30)); add_child(prints); _no_prints()
@@ -56,7 +56,8 @@ func load_room(id: String) -> void:
 		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.75, 1.35); stove.omni_range = 2.6; root.add_child(stove)
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
-	snow.visible = bool(R.out); prints.visible = snow.visible; _no_prints()
+	var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
+	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out); _no_prints()
 
 func _mesh(v: PackedFloat32Array, t: String) -> void:
 	var n := v.size() / 8; var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); P.resize(n); N.resize(n); U.resize(n); C.resize(n)
@@ -119,6 +120,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	for i in lamps.size():
 		var o: OmniLight3D = lamps[i]; var fl := 1.0 + 0.05 * sin(time * 9.0 + o.position.x * 3.0)
 		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
+		if out and i == int(R.get("fire", -1)): fl = 1.25 + 0.3 * sin(time * 11.0) * sin(time * 7.3) + 0.12 * randf()
 		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
 	if room == "w7" and fusem and palm != bool(st.get("palm", false)): palm = not palm; fusem.set_shader_parameter("tex", tex("fuse2" if palm else "fuse"))
 	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
