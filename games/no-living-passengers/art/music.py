@@ -2,7 +2,7 @@
 """Музыка игры: темы и аранжировки свои, играют записи настоящих инструментов (VSCO 2 Community Edition, CC0 1.0).
    git clone --depth 1 https://github.com/sgossner/VSCO-2-CE  → VSCO=папка python3 -I art/music.py [тема …] → godot/snd/*.ogg
    Всё считается по кругу, поэтому петля без шва. Тема одна на всю игру: мотив Норы «ля – до – си♭ – ля – фа» (его же играет пианино в ресторане)."""
-import numpy as np, subprocess, os, sys, re, glob
+import numpy as np, subprocess, os, sys, re, glob, pickle
 from concurrent.futures import ProcessPoolExecutor
 SR = 44100; HERE = os.path.dirname(os.path.abspath(__file__)); V = os.environ.get('VSCO', 'VSCO-2-CE'); OUT = os.environ.get('OUT', HERE + '/../godot/snd')
 I = {  # имя: (папка, тихий слой, громкий слой, самая низкая и высокая нота инструмента)
@@ -27,28 +27,29 @@ def pitch(x, pc, lo, hi):  # в именах файлов октава у каж
 BANK = {}
 def bank(n):
     if n in BANK: return BANK[n]
-    d, q, l, lo, hi = I[n]; B = {}
+    d, q, l, lo, hi = I[n]; B = {}; cf = f'{V}/.{n}.pkl'
+    if os.path.exists(cf): BANK[n] = pickle.load(open(cf, 'rb')); return BANK[n]
     for p in sorted(glob.glob(f'{V}/{d}.wav')):
         b = os.path.basename(p); lay = 1 if l in b else 0 if q in b else -1
         if q == l and lay == 1: lay = 0
-        g = re.search(r'_([A-G])(#?)-?\d', b)
+        g = re.search(r'_([A-G])(#?)(-?\d)', b)
         if lay < 0 or not g: continue
-        x = wav(p); m = pitch(x, (NN[g[1]] + bool(g[2])) % 12, lo, hi); B.setdefault(lay, []).append((m, x / (np.sqrt((x[:SR // 2] ** 2).mean()) + 1e-9) * .1))
+        x = wav(p); w = NN[g[1]] + bool(g[2]) + 12 * int(g[3]); m = pitch(x, w % 12, lo, hi); B.setdefault(lay, []).append((m, w, x / (np.sqrt((x[:SR // 2] ** 2).mean()) + 1e-9) * .1))
     if not B: sys.exit(f'нет записей: {n} ({V}/{d})')
+    o = 12 * round(float(np.median([m - w for L in B.values() for m, w, _ in L])) / 12); B = {k: [(w + o + ((m - w + 6) % 12 - 6), x) for m, w, x in L] for k, L in B.items()} # октава по большинству, центы — на слух
     if 1 not in B: B[1] = B[0]
     if 0 not in B: B[0] = B[1]
-    # октава: соседние записи должны идти подряд; одиночная ошибка слуха на октаву исправляется по медиане
-    BANK[n] = B; return B
+    pickle.dump(B, open(cf, 'wb')); BANK[n] = B; return B
 HITS = {}
 def hit(pat, r):
     if pat not in HITS:
-        L = sorted(glob.glob(f'{V}/VSCO 1 Percussion/{pat}') + glob.glob(f'{V}/Percussion/{pat}')); HITS[pat] = [wav(p) for p in L]; HITS[pat] = [x / (np.abs(x).max() + 1e-9) * .5 for x in HITS[pat]]
+        L = sorted(glob.glob(f'{V}/VSCO 1 Percussion/**/{os.path.basename(pat)}', recursive=True)); HITS[pat] = [wav(p) for p in L]; HITS[pat] = [x / (np.abs(x).max() + 1e-9) * .5 for x in HITS[pat]]
         if not L: sys.exit('нет ударных: ' + pat)
     return HITS[pat][r.integers(len(HITS[pat]))]
 class Tape:
     """круг длиной beats долей; темп чуть дышит (rub), каждая нота чуть мимо сетки, как у живых людей"""
     def __init__(s, beats, bpm, seed, rub=.012, cyc=4):
-        s.b = 60 / bpm; s.beats = beats; s.n = int(beats * s.b * SR); s.dry = np.zeros((2, s.n)); s.wet = np.zeros((2, s.n)); s.r = np.random.default_rng(seed); s.rub = rub; s.cyc = cyc; s.last = {}
+        s.b = 60 / bpm; s.beats = beats; s.n = int(beats * s.b * SR); s.dry = np.zeros((2, s.n)); s.wet = np.zeros((2, s.n)); s.r = np.random.default_rng(seed); s.rub = rub; s.cyc = cyc; s.last = {}; s.lev = {}
     def at(s, q): return (q + s.rub * s.beats / s.cyc * np.sin(2 * np.pi * q / s.beats * s.cyc) / np.pi) * s.b
     def put(s, x, t, g=1, pan=0, wet=.3):
         i = (int(round(t * SR)) + np.arange(len(x))) % s.n; l, r = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
@@ -67,6 +68,7 @@ class Tape:
             else: n = int(np.searchsorted(p, ln)); p = p[:n]; u = u[:n]
         i = p.astype(int); f = p - i; y = x[i] * (1 - f) + x[i + 1] * f; y = y * np.minimum(1, u / att + .02) * np.clip((n / SR - u) / rel, 0, 1) ** 1.3
         s.put(y, t0, g * (.25 + .95 * v), pan, wet)
+        k = '%s%+d' % (ins, round(g * 100)); e = s.lev.setdefault(k, [0, 0]); e[0] += float((y ** 2).sum()) * (g * (.25 + .95 * v)) ** 2; e[1] += len(y)
     def hit(s, pat, q, g=.5, pan=0, wet=.3, late=0, cut=0, rate=1):
         x = hit(pat, s.r); 
         if rate != 1: i = np.arange(0, len(x) - 2, rate); x = np.interp(i, np.arange(len(x)), x)
@@ -88,7 +90,7 @@ class Tape:
         return o
     def out(s, name, sec=1.9, damp=3600, wet=.9, lo=34, hi=9500, rms=.105):
         x = s.dry + wet * s.room(sec, damp); x = np.stack([s.filt(c, lo, hi) for c in x]); x *= rms / np.sqrt((x ** 2).mean()); x = np.tanh(x * 1.1) / 1.1; pk = np.abs(x).max(); x *= min(1, .93 / pk); os.makedirs(OUT, exist_ok=True); p = f'{OUT}/{name}.ogg'
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '2.2', p], input=x.T.astype('f4').tobytes(), check=True); return f'{name}: {s.n / SR:.1f} с, пик {pk:.2f}, {os.path.getsize(p) // 1024} КБ'
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libvorbis', '-q:a', '2.2', p], input=x.T.astype('f4').tobytes(), check=True); return f'{name}: {s.n / SR:.1f} с, пик {pk:.2f}, {os.path.getsize(p) // 1024} КБ | ' + ' '.join('%s %.0f' % (k, 10 * np.log10(e / n + 1e-12)) for k, (e, n) in s.lev.items())
 def ch(s, ins, ns, q, d, v, g, pan=0, wet=.3, roll=.006, **k):
     for i, n in enumerate(ns): s.note(ins, n, q, d, v * (1 - .04 * i), g, pan, wet, late=i * roll + s.r.random() * .004, **k)
 # ---------- тема Норы: 16 тактов по три доли, ре минор
@@ -101,7 +103,7 @@ def menu():  # вальс вокзального оркестрика: конт�
         for i, (b, c) in enumerate(H3):
             q = rep * 48 + i * 3; T.note('bass', b if b > 39 else b, q, 1.6, .62 if i % 4 == 0 else .5, .95, -.08, .16)
             if rep == 1 and i % 2: T.note('bass', b + (7 if i % 4 == 1 else 5), q + 2, .8, .4, .6, -.08, .16)
-            for k in (1, 2): ch(T, "piano", c, q + k, .55, .42 - .06 * (k == 2), .33, -.34, .26, late0(r))
+            for k in (1, 2): ch(T, "piano", c, q + k, .55, .42 - .06 * (k == 2), .52, -.34, .26, late0(r))
             if rep > 0 and i % 4 == 3: T.hit('varMetal/triangle/triangle*_hit_p*.wav', q + 2, .035, .5, .6)
             if rep == 2: T.hit('drums/snare/snare1_pp*_*.wav', q + 1, .045, .22, .3, cut=.2); T.hit('drums/snare/snare1_pp*_*.wav', q + 2, .035, .22, .3, cut=.2)
             if rep == 2: T.hit('drums/bass/bdrum_muted_pp*.wav', q, .22, 0, .2)
@@ -123,7 +125,7 @@ def st0():  # Винтерхольм: поезд дёргает, контраб�
             for k in (1, 3): T.hit('drums/snare/snare1_pp*_*.wav', q + k, .11, .2, .22, cut=.16)
             for k in range(4): T.hit("varWood/Camo's Shaker/shake*.wav", q + k + .5 + sw, .1, .4, .2, cut=.12)
         T.hit('drums/bass/bdrum_muted_p*.wav', q, .3, 0, .15); T.hit('drums/bass/bdrum_muted_pp*.wav', q + .5 + sw, .22, 0, .15)
-        for k in ((1.5 + sw, 3) if bar % 2 else (1, 2.5 + sw)): ch(T, 'piano', c, q + k, .3, .5, .34, -.36, .22)
+        for k in ((1.5 + sw, 3) if bar % 2 else (1, 2.5 + sw)): ch(T, 'piano', c, q + k, .3, .5, .48, -.36, .22)
         if sec == 3 and bar % 2 == 0: ch(T, 'pianof', [c[0] - 12, c[2] - 12], q, 1.4, .4, .3, -.36, .3)
     R = [(0, 69, .4), (.67, 72, .3), (1, 70, .4), (2, 69, .4), (2.67, 65, .3), (3, 62, .7)]
     for o, u in ((0, 0), (4, 0), (8, 1), (12, 0), (16, 1), (20, 0), (24, 1)): T.mel('clars', [(q, m + (0 if u == 0 else (-2 if m > 69 else 0)), d) for q, m, d in R], o, 0, .55, .62, .18, .28)
@@ -214,7 +216,7 @@ def sea():  # тема Норы наконец в мажоре и доходит
     for bar in range(24):
         q = bar * 4; b, c = H[bar % 8]
         if bar == 23: b, c = 41, [57, 60, 65, 69]
-        for k in range(8): T.note('piano', c[(0, 1, 2, 3, 2, 1, 3, 2)[k]] + (12 if k in (3, 6) and bar % 2 else 0), q + k * .5, 1.6, .38 + .1 * (k == 0), .5, -.22, .34, rel=.35)
+        for k in range(8): T.note('piano', c[(0, 1, 2, 3, 2, 1, 3, 2)[k]] + (12 if k in (3, 6) and bar % 2 else 0), q + k * .5, 1.6, .38 + .1 * (k == 0), .72, -.22, .34, rel=.35)
         T.note('bass' if 8 <= bar < 16 else 'basso', b, q, 3.8, .42, .7 if 8 <= bar < 16 else .5, 0, .25, att=.03)
         if bar >= 16: T.note('cello', c[0] - 0, q, 3.9, .35, .3, -.35, .45, att=.12); T.note('cello', c[2], q, 3.9, .32, .26, .4, .45, att=.12)
         if bar % 4 == 0: 

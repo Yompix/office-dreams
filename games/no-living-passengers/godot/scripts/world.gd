@@ -123,6 +123,7 @@ func _door(d: Dictionary) -> Dictionary:
 ## st: room, actors, items, doors, locked, power, beam, hold, step, amb, gain, heat, out_speed
 func sync(st: Dictionary, dt: float) -> void:
 	load_room(st.room); time += dt; var pw: float = st.get("power", 1.0); var amb: float = (R.amb + st.get("amb", 0.0)) * (0.4 + 0.6 * pw); var out := bool(R.out); var fixed := out or room == "loco"; var gain: float = st.get("gain", 1.0)
+	var see: float = 0.24 * pw * pw if not out and R.amb > 0.055 else 0.0 # при свете люди в вагоне не сливаются с тёмной стеной; мигнуло — снова тени
 	for i in lamps.size():
 		var o: OmniLight3D = lamps[i]; var fl := 1.0 + 0.05 * sin(time * 9.0 + o.position.x * 3.0)
 		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
@@ -132,7 +133,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
 	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (clampf(pw * 1.6, 0.12, 1.0) if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
-	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0))
+	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0)); winm.set_shader_parameter("view", int(st.get("view", 0)))
 	near_l.light_energy = 0.85 * float(st.get("near", 1.0)) if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
 	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 9.0) * (1.0 if randf() > 0.015 else 0.4)
 	beam.rotation.x = 0.02 + sin(time * 1.3) * 0.008; beam.rotation.y = 0.03 + sin(time * 0.9) * 0.01
@@ -141,7 +142,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	for a: Dictionary in st.get("actors", []):
 		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
 		if f == null: f = Fig.new(); root.add_child(f); f.setup(a.look, a.get("size", 1.0)); figs[k] = f
-		f.sync(a, cp, time, amb + (0.2 if out else 0.03), R.fog, gain * (1.3 if out else 0.84), float(D.cfg.jit)); if out and a.get("tracks", false): _trail(a, f)
+		f.sync(a, cp, time, amb + (0.2 if out else 0.03 + see), R.fog * (1.0 - see), gain * (1.3 if out else 0.84 + see * 1.6), float(D.cfg.jit)); if out and a.get("tracks", false): _trail(a, f)
 	if out: _prints(st, amb, gain)
 	for k in figs.keys(): if not seen.has(k): figs[k].queue_free(); figs.erase(k)
 	seen.clear()

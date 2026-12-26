@@ -33,6 +33,8 @@ func shots() -> void:
 	var mk := func(id: String, x: float, z: float, o := {}) -> Dictionary: return game.man({"look": id, "sd": 3, "id": id, "g": "m"}, x, z, o)
 	if on.call("w7"): cam("w7", 1.5, 0.75, 1.5, [mk.call("gleb", 3.6, 0.9)], {"doors": {0: 1.0}}); await snap("w7", 24)
 	if on.call("cab"): cam("w7", 6.0, 1.5, 0.0, [mk.call("zoya", 5.44, 2.75, {"pose": "sit"}), mk.call("miner", 6.56, 2.75, {"pose": "sit"})], {"doors": {0: 1.0}}); await snap("cab")
+	if on.call("dawn"): cam("w7", 4.0, 0.75, 1.5, [], {"view": 1, "amb": 0.2}); await snap("dawn", 24); cam("w7", 4.6, 0.9, 2.5, [], {"view": 1, "amb": 0.2}); await snap("dawn2", 24)
+	if on.call("sea"): cam("w7", 6.0, 0.9, 0.0, [mk.call("vera7", 5.44, 2.75, {"pose": "sit"}), mk.call("me", 6.56, 2.75, {"pose": "sit"})], {"doors": {0: 1.0}, "view": 2, "amb": 0.2, "speed": 0.35}); await snap("sea", 24)
 	if on.call("w6"): cam("w6", 0.8, 1.0, 1.5, [mk.call("singer", 4.2, 1.2)]); await snap("w6")
 	if on.call("w5"): cam("w5", 1.0, 1.5, 1.57, [mk.call("widow", 5.0, 1.5, {"odd": 0.8})], {"beam": 1.0, "hold": "lamp", "power": 0.2}); await snap("w5", 24)
 	if on.call("w8"): cam("w8", 11.0, 1.5, -1.57, [mk.call("prof", 8.4, 2.5, {"pose": "sit", "shut": true})], {"beam": 1.0, "hold": "lamp"}); await snap("w8", 24)

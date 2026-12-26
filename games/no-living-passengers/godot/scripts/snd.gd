@@ -46,14 +46,15 @@ func fx(n: String, delay := 0.0, vol := 0.0, pitch := 1.0) -> void:
 
 func note(n: int, delay := 0.0) -> void: fx("note", delay, 2.0, pow(2.0, (n - 69) / 12.0))
 
+var at := {} # где остановилась каждая тема: ночь после охоты продолжается, а не начинается заново
 func music(n: String) -> void:
 	if cur == n: return
+	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]; var quick := n == "hunt"
+	if a.playing: at[cur] = a.get_playback_position(); var t := create_tween(); t.tween_property(a, "volume_db", -50.0, 0.5 if quick else 1.6); t.tween_callback(a.stop)
 	cur = n
-	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]
-	if a.playing: var t := create_tween(); t.tween_property(a, "volume_db", -50.0, 1.6); t.tween_callback(a.stop)
 	if n == "": return
 	var s: AudioStreamOggVorbis = load("res://snd/%s.ogg" % n); s.loop = true
-	b.stream = s; b.volume_db = -40.0; b.play(); create_tween().tween_property(b, "volume_db", 0.0, 2.0)
+	b.stream = s; b.volume_db = -40.0; b.play(at.get(n, 0.0) if n == "night" else 0.0); create_tween().tween_property(b, "volume_db", 2.0, 0.3 if quick else 2.0)
 
 ## пока звучит записанный голос, музыка чуть тише
 func _process(dt: float) -> void:

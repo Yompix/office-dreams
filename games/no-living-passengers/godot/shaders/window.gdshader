@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 uniform float speed = 1.0;
+uniform int view = 0; // 0 — ночь, 1 — рассвет над лесом, 2 — море
 varying vec3 w;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -13,5 +14,19 @@ void fragment() {
 	if (q.y > hl && q.y < hl + tr && fract(q.x * 0.09) < 0.8) c = 0.2;
 	if (mod(q.x, 190.0) < 3.0 && q.y < 165.0) c = 0.0;
 	vec2 sn = floor(vec2(w.x * 42.0 + tm * 150.0, w.y * 90.0 + tm * 26.0)); if (h(sn) > 0.988) c = 0.9;
-	ALBEDO = vec3(c * 0.5, 0.5, 0.0);
+	float red = 0.0;
+	if (view > 0) { // светило и горизонт далеко: считаем от глаз, а не от стекла
+		vec3 g = vec3(floor(w.x * 90.0) / 90.0, floor(w.y * 90.0) / 90.0, w.z) - CAMERA_POSITION_WORLD; float el = g.y / length(g.xz), az = atan(g.x, abs(g.z)); float at = view == 2 ? 0.07 : 0.12; vec2 sun = vec2(az + at, el - (view == 2 ? 0.035 : 0.1));
+		float band = step(0.45, fract(el * 34.0 + ns(vec2(az * 9.0 + tm * 0.02, el * 26.0)) * 2.2)); c = mix(0.8, 0.42, smoothstep(0.0, 0.3, el)) - band * 0.16 * smoothstep(0.03, 0.2, el);
+		if (length(sun) < 0.06) { red = 1.0; c = 0.9; }
+		if (view == 1) {
+			if (q.y < hl + tr * 0.9 && !(q.y > hl && fract(q.x * 0.09) >= 0.8)) { c = q.y < hl - 6.0 ? 0.85 - 0.3 * step(0.6, ns(q * 0.06)) : 0.12; red = 0.0; }
+			if (mod(q.x, 190.0) < 3.0 && q.y < 165.0) { c = 0.0; red = 0.0; }
+		} else {
+			if (el < 0.0) { red = 0.0; float d = 0.12 / (0.02 - el); float wv = ns(vec2(az * d * 16.0 + TIME * 0.5, d * 9.0 - TIME * 0.35)); c = 0.2 + 0.24 * step(0.6, wv); float gl = abs(az + at); if (gl < 0.05 - el * 0.25 && wv > 0.45) { c = 0.9; red = step(0.72, wv); } }
+			if (el < -0.42 + ns(vec2(az * 5.0, 3.0)) * 0.12) c = 0.92; // снежный берег
+			vec2 b = vec2(mod(az + TIME * 0.02, 0.9) - 0.45, el - 0.2 - sin(TIME * 0.6) * 0.012); if (abs(b.x) < 0.035 && abs(b.y - abs(sin(b.x * 60.0 + 1.57 * step(0.0, b.x))) * 0.008) < 0.0035) { c = 0.0; red = 0.0; }
+		}
+	}
+	ALBEDO = view > 0 ? vec3(c * 1.25, clamp(ns(vec2(q.x * 0.11, q.y * 0.9 + ns(q * 0.07) * 5.0)) * 1.3 - 0.15, 0.0, 1.0), red) : vec3(c * 0.5, 0.5, 0.0);
 }

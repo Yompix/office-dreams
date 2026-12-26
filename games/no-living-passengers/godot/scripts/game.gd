@@ -371,7 +371,7 @@ func station() -> void:
 		var c: Dictionary = S.sellers[N]; act.append(man({"key": c.key, "look": c.key, "name": c.name, "g": c.g, "id": "sell", "sd": 31 + N, "rider": N == 2, "kind": true, "st": "sell", "seen": true, "bye": 0}, sp.seller[0], sp.seller[1], {"room": "perron", "y": sp.seller[2], "face": PI, "puff": N != 2, "tracks": false}))
 	for a in act: a.home = Vector2(a.x, a.z)
 	room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона.") if N == 4 else S.tasks.p; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
-	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("station"); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
+	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("st%d" % mini(N, 4)); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
 	if my != run: return
 	for t in S.nights[N].radio:
 		await say(D.t("Радио"), t, true)
@@ -799,17 +799,17 @@ func _fuse() -> void: # щелчок, поворот в темноте, вспы
 	if my != run: return
 	await say("", S.dark3on, true); lit = false; walk_view()
 func hunt() -> void:
-	G.hunts += 1; Snd.duck(0.3); Snd.fx("flick"); hunting = true; glitch = 0.05; var n := 0; var N2: bool = G.night > 1
+	G.hunts += 1; Snd.fx("flick"); hunting = true; glitch = 0.05; var n := 0; var N2: bool = G.night > 1
 	for x in riders():
 		var a := act_of(x.p); if a.is_empty(): continue
 		if x.c.lock: for v in x.c.p: if not v.rider and not v.out: kills.append([x.p, v, x.i]); break
 		if x.c.lock: continue
 		a.hunt = true; a.act = "claw"; a.odd = 1.0; a.still = false; a.going = false; a.eat = 0.0; a.wait = 4.5; a.vic = {}; a.me = N2 and n == 0 and randf() < 0.4; a.flee = false; x.p.out = true; send(a, 6 + x.i * 2, 0.72); n += 1
-	if n: ui.slip(D.t("СВЕТ МИГНУЛ") if room == "w7" else D.t("ШУМ В СЕДЬМОМ"), (D.t("Кто-то вышел в коридор. Свети!") if G.hunts < 3 else "") if room == "w7" else D.t("Беги назад!")); buzz(250); Snd.fx("wind"); Snd.fx("heart", 0.8); Snd.fx("heart", 1.8); Snd.fx("heart", 2.7)
-	else: ui.slip(D.t("СВЕТ МИГНУЛ"), D.t("Все на местах.") if G.hunts < 3 else ""); hunting = false; Snd.duck(1)
+	if n: Snd.music("hunt"); ui.slip(D.t("СВЕТ МИГНУЛ") if room == "w7" else D.t("ШУМ В СЕДЬМОМ"), (D.t("Кто-то вышел в коридор. Свети!") if G.hunts < 3 else "") if room == "w7" else D.t("Беги назад!")); buzz(250); Snd.fx("wind"); Snd.fx("heart", 0.8); Snd.fx("heart", 1.8); Snd.fx("heart", 2.7)
+	else: ui.slip(D.t("СВЕТ МИГНУЛ"), D.t("Все на местах.") if G.hunts < 3 else ""); hunting = false
 func hunt_over(a: Dictionary) -> void:
 	a.act = ""; a.hunt = false; a.lit = 0.0; a.stun = 0.0; a.odd = 0.0; a.flee = false; a.still = true; sit_down(a); a.p.next = 2.0
-	if not act.any(func(x): return x.get("hunt", false)): hunting = false; Snd.duck(1)
+	if not act.any(func(x): return x.get("hunt", false)): hunting = false; Snd.music("night")
 func stalk(a: Dictionary, dt: float) -> void:
 	if a.get("stun", 0.0) > 0.0: # луч пригвоздил: стоит, закрывается рукой, и только потом бежит
 		a.stun -= dt; a.moving = false; return
@@ -1063,7 +1063,7 @@ func morning() -> void:
 	var my := run; await ui.fade(true); var fr := {}; if G.heat <= 0 and humans().size(): var h: Dictionary = Folk.pick(humans()); fr = h.p; drop(fr); G.died += 1
 	var hs := humans(); var rs := alive().filter(func(x): return x.p.rider); var pay := hs.size() * 9; G.saved += hs.size(); G.money += pay; var cut_s := false; if G.stat.clean and G.strikes: G.strikes -= 1; cut_s = true
 	for x in rs: if x.p.kind: G.mercy += 1
-	Snd.music("station"); hunting = false; Snd.duck(1); set_shot({"room": "w7", "wide": true, "cam": func(t): return {"x": 3 + minf(5, t * 0.15), "y": 1.6, "z": 0.75, "yaw": 1.5, "pitch": 0.0, "fov": 1.1}}); top(D.t("Утро")); await ui.fade(false)
+	Snd.music("menu"); hunting = false; Snd.duck(1); set_shot({"room": "w7", "wide": true, "st": {"view": 1, "amb": 0.2}, "cam": func(t): return {"x": 3 + minf(5, t * 0.15), "y": 1.6, "z": 0.75, "yaw": 1.5, "pitch": 0.0, "fov": 1.1}}); top(D.t("Утро")); await ui.fade(false)
 	if my != run: return
 	var li := []; for x in hs: li.append(D.t("• %s: на месте, %s.") % [x.p.name, D.t("жива") if x.p.g == "f" else D.t("жив")])
 	for p in G.stat.killed: li.append(D.t("• %s: пустое место.") % p.name)
@@ -1093,10 +1093,10 @@ func finale() -> void:
 	if my == run: ending("sea" if good else "keeper")
 func ending(k: String) -> void:
 	lit = false; dim = false; ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
-	Snd.music("sea" if k in ["sea", "keeper"] else "night"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
+	Snd.music("sea" if k in ["sea", "keeper"] else "st4"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
 	var me := {"look": "me", "sd": 3, "id": "me"}; var pr := func(n: int, as_: Array, x: float, z: float, ya: float): set_shot({"room": "perron%d" % n, "wide": true, "actors": as_, "cam": func(t): return {"x": x - minf(1.2, t * 0.06), "y": 1.65, "z": z, "yaw": ya, "pitch": -0.03, "fov": 1.0}})
 	match k:
-		"sea": var s := World.seat(0); set_shot({"room": "w7", "wide": true, "actors": [man({"look": "vera7", "sd": 5, "id": "v", "g": "f"}, s[0].x, s[0].y, {"pose": "sit"}), man(me, s[1].x, s[1].y, {"pose": "sit"})], "st": {"doors": {0: 1.0}, "amb": 0.15}, "cam": func(t): return {"x": 6.0, "y": 1.5, "z": 1.2 - minf(0.5, t * 0.03), "yaw": 0.0, "pitch": -0.08, "fov": 1.15}})
+		"sea": var s := World.seat(0); set_shot({"room": "w7", "wide": true, "actors": [man({"look": "vera7", "sd": 5, "id": "v", "g": "f"}, s[0].x, s[0].y, {"pose": "sit"}), man(me, s[1].x, s[1].y, {"pose": "sit"})], "st": {"doors": {0: 1.0}, "amb": 0.2, "view": 2, "speed": 0.35}, "cam": func(t): return {"x": 6.0, "y": 1.5, "z": 1.2 - minf(0.5, t * 0.03), "yaw": 0.0, "pitch": -0.08, "fov": 1.15}})
 		"keeper": pr.call(4, [man(me, 4.4, 2.2)], 2.6, 1.6, 1.2)
 		"fake": var s := World.seat(0); set_shot({"room": "w7", "wide": true, "actors": [man({"look": "vera1", "sd": 5, "id": "f", "g": "f"}, s[0].x, s[0].y, {"pose": "sit", "odd": 0.5, "still": true}), man(me, s[1].x, s[1].y, {"pose": "sit"})], "st": {"doors": {0: 1.0}, "power": 0.6}, "cam": func(t): return {"x": 6.0, "y": 1.5, "z": 1.2 - minf(0.5, t * 0.03), "yaw": 0.0, "pitch": -0.08, "fov": 1.15}})
 		"loop": pr.call(0, [], 3.0, 2.4, 1.35)
@@ -1152,7 +1152,7 @@ func title() -> void:
 	run += 1; G = {}; on = false; busy = false; talk_p = {}; hunting = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.modal.visible = false; ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.info.visible = false; ui.stamp_l.visible = false; ui.set_shut(1); ui.fade(false); zoom = Callable(); Snd.duck(1); var L := []; var q := [["zoya", 4.4, 2.5], ["miner", 6.0, 3.0], ["singer", 7.6, 2.5], ["prof", 9.4, 3.2], ["gleb", 11.0, 2.6]]
 	for i in 5: L.append({"key": "t%d" % i, "look": q[i][0], "sd": i + 2, "x": q[i][1], "z": q[i][2], "pose": "stand", "puff": i != 2, "still": i == 2, "tracks": i != 2, "size": 1.0, "p": {}})
 	var sv: Variant = D.load_k("save"); var at: int = clampi(int(sv.get("night", 0)), 0, 4) if sv is Dictionary else 0 # в меню — та станция, до которой доехали
-	set_shot({"room": "perron%d" % at, "wide": true, "actors": L, "cam": func(t): var mc: Dictionary = menu.cam; var wide := ui.size.x > ui.size.y; return {"x": 1.9 + sin(t * 0.09) * 0.35 + mc.x, "y": 1.55, "z": 1.9, "yaw": (1.55 if wide else 1.36) + sin(t * 0.13) * 0.04 + mc.yaw, "pitch": 0.06 + mc.pitch, "fov": 0.98 + mc.fov}}); Snd.music("station"); menu.open("main")
+	set_shot({"room": "perron%d" % at, "wide": true, "actors": L, "cam": func(t): var mc: Dictionary = menu.cam; var wide := ui.size.x > ui.size.y; return {"x": 1.9 + sin(t * 0.09) * 0.35 + mc.x, "y": 1.55, "z": 1.9, "yaw": (1.55 if wide else 1.36) + sin(t * 0.13) * 0.04 + mc.yaw, "pitch": 0.06 + mc.pitch, "fov": 0.98 + mc.fov}}); Snd.music("menu"); menu.open("main")
 func play_new() -> void: G = FRESH.duplicate(true); run += 1; save(); go(true)
 func play_cont(from := "save") -> void: var o: Variant = D.load_k(from); if o is Dictionary: G = revive(o); run += 1; save(); go(false)
 func go(intro: bool) -> void:

@@ -1,7 +1,7 @@
 extends Node
 ## --tool=lines --out=папка: список всех фраз для озвучки: lines_ru.json и lines_en.json = [[голос, текст, ключ файла, попутчик]]
 const ANY := ["hello", "helloR", "talk", "talkR", "aboutH", "aboutR", "teaH", "teaR", "outH", "outR", "veraH", "veraR", "roadH", "roadR", "yearH", "yearR", "nightH", "nightR", "leftH", "leftR", "leftTy", "twinS"]
-const NOT := ["name", "g", "born", "until", "from", "to", "look", "ticketName", "full", "flaw", "paper", "bag", "signs", "excuse", "bagSay"]
+const NOT := ["name", "g", "born", "until", "from", "to", "look", "ticketName", "full", "flaw", "paper", "bag", "signs", "excuse", "bagSay", "photo"]
 var L := []; var seen := {}
 func add(id: String, t: String) -> void:
 	if t.length() < 2 or "{" in t: return

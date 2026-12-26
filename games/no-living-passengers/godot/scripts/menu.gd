@@ -100,6 +100,7 @@ func _about() -> void:
 	big.call("NO LIVING PASSENGERS", UI.RED, 36); txt.call(D.t("Версия %s. Yompix Games, 2026.") % ProjectSettings.get_setting("application/config/version"), 17)
 	txt.call(D.t("История, рисунки, музыка и звуки сделаны для этой игры. Страна, люди и события выдуманы."), 17); big.call(D.t("ДВИЖОК И ШРИФТЫ"), UI.AMBER, 24)
 	txt.call(D.t("Godot Engine: лицензия MIT, текст ниже. Шрифты Handjet (в нём изменён ноль) и PT Mono: лицензия SIL Open Font License 1.1."), 16)
+	txt.call(D.t("Музыка написана для этой игры. В ней звучат записи настоящих инструментов из библиотеки VSCO 2 Community Edition (Versilian Studios, CC0 1.0)."), 16)
 	v.add_child(ui.btn(D.t("Назад"), "go", func(): open(from)))
 	big.call("GODOT ENGINE", UI.AMBER, 20); txt.call(para.call(Engine.get_license_text()), 13); big.call("FONTS", UI.AMBER, 20); txt.call(para.call(FileAccess.get_file_as_string("res://data/OFL.txt")), 13)
 func _ends() -> void:
