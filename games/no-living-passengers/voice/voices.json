@@ -19,11 +19,11 @@
  },
  "singer": {
   "g": "f",
-  "d": "Cabaret singer, about 34. Low velvety alto, theatrical, tired elegance, a hint of irony."
+  "d": "Woman, cabaret singer, about 34. Clearly female, warm smoky mezzo voice, elegant and tired, a hint of irony. No laughing."
  },
  "nina": {
   "g": "f",
-  "d": "Hospital nurse, about 27. Clear, calm, practical voice, very tired, speaks evenly and a little fast."
+  "d": "Woman, hospital nurse, about 27. Medium-low female voice, calm, practical, very tired, speaks evenly."
  },
  "widow": {
   "g": "f",
@@ -35,7 +35,7 @@
  },
  "clerk": {
   "g": "m",
-  "d": "Government accountant, about 46. Nasal, fussy, offended, clipped official diction."
+  "d": "Adult man, government accountant, about 46. Low-to-mid male voice, slightly nasal, dry, fussy and offended, clipped official diction. Not comic."
  },
  "boatman": {
   "g": "m",
@@ -43,7 +43,7 @@
  },
  "miner": {
   "g": "m",
-  "d": "Mine foreman, about 43. Rough strong baritone, dust in the throat, blunt, short sentences."
+  "d": "Adult man, mine foreman, about 43. Deep rough baritone, dust in the throat, blunt, short sentences."
  },
  "major": {
   "g": "m",
@@ -51,7 +51,8 @@
  },
  "vera": {
   "g": "f",
-  "d": "Woman, about 30, who has been searching for someone for seven years. Low, sincere, close to tears but controlled, warm."
+  "d": "Woman, about 32. Low quiet female voice, sincere, close to tears but controlled, warm, speaks softly, never shouts.",
+  "from": 10
  },
  "m1": {
   "g": "m",
@@ -63,7 +64,7 @@
  },
  "m3": {
   "g": "m",
-  "d": "Ordinary young man, about 22. Higher, quick, restless, trying to joke."
+  "d": "Adult young man, about 24. Mid male voice, quick, restless, trying to sound cheerful in the cold."
  },
  "f1": {
   "g": "f",

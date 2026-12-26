@@ -16,8 +16,8 @@ def trim(a): # убрать тишину по краям, оставить 60 м
 known = set(); bad = []
 for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
     if v not in V or (only and v not in only) or k in rec and os.path.exists(f'{OUT}/{k}.ogg'): continue
-    if not os.path.exists(f'{O}/{v}_{lang}.wav'): continue
-    if v not in known: post('voices', {'name': v, 'ref_text': open(f'{O}/{v}_{lang}.txt').read(), 'wav_b64': base64.b64encode(open(f'{O}/{v}_{lang}.wav', 'rb').read()).decode()}); known.add(v)
+    if not os.path.exists(f'{O}/{v}_{lang}.flac'): continue
+    if v not in known: post('voices', {'name': v, 'ref_text': open(f'{O}/{v}_{lang}.txt').read(), 'wav_b64': base64.b64encode(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{O}/{v}_{lang}.flac', '-f', 'wav', '-bitexact', '-'], capture_output=True, check=True).stdout).decode()}); known.add(v)
     s = t
     for a, b in NUM: s = s.replace(a, b)
     best = None
