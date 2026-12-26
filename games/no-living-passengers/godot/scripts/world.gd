@@ -1,0 +1,130 @@
+class_name World extends SubViewport
+## Объёмный мир: комнаты из data/world.json, лампы и фонарь — настоящий свет Godot, люди — плоские (fig.gd). Гравюрой всё делает post.gdshader поверх.
+const H2 := 2.45
+var cam: Camera3D
+var root: Node3D
+var beam: SpotLight3D
+var held: TextureRect
+var mine: TextureRect # рука проводника: берёт и отдаёт бумаги, чай
+var room := ""
+var R: Dictionary
+var lamps: Array = []
+var mats: Array[ShaderMaterial] = []
+var doors: Array = []
+var win: MeshInstance3D
+var winm: ShaderMaterial
+var snow: MultiMeshInstance3D
+var figs := {}
+var props := {}
+var stove: OmniLight3D
+var near_l: OmniLight3D
+var time := 0.0
+var speed := 1.0
+var tan_h := 1.0
+var tan_v := 1.0
+var beam_k := 0.0
+
+func _ready() -> void:
+	own_world_3d = true; render_target_update_mode = SubViewport.UPDATE_ALWAYS; msaa_3d = Viewport.MSAA_DISABLED; canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST; handle_input_locally = false; gui_disable_input = true
+	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	cam = Camera3D.new(); cam.near = 0.05; cam.far = 60.0; add_child(cam); cam.make_current()
+	beam = SpotLight3D.new(); beam.spot_range = 15.0; beam.spot_angle = 30.0; beam.spot_angle_attenuation = 0.7; beam.spot_attenuation = 0.55; beam.shadow_enabled = true; beam.shadow_bias = 0.06; beam.position = Vector3(0.22, -0.22, 0.05); cam.add_child(beam); near_l = OmniLight3D.new(); near_l.omni_range = 5.0; near_l.omni_attenuation = 0.6; near_l.position = Vector3(-0.4, 0.1, 0.0); cam.add_child(near_l)
+	root = Node3D.new(); add_child(root)
+	snow = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 320
+	for i in 320: mm.set_instance_transform(i, Transform3D.IDENTITY)
+	snow.multimesh = mm; snow.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400)); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/snow.gdshader"); snow.material_override = sm; add_child(snow)
+	var cl := CanvasLayer.new(); add_child(cl); held = TextureRect.new(); held.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; held.stretch_mode = TextureRect.STRETCH_SCALE; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/held.gdshader"); held.material = hm; held.visible = false; cl.add_child(held); mine = held.duplicate(); cl.add_child(mine)
+
+func tex(n: String) -> Texture2D: return load("res://tex/%s.png" % n)
+
+func load_room(id: String) -> void:
+	if id == room: return
+	room = id; R = D.W.rooms[id]; for c in root.get_children(): c.queue_free()
+	lamps.clear(); mats.clear(); doors.clear(); figs.clear(); props.clear(); win = null; stove = null
+	for t in R.s: _mesh(PackedFloat32Array(R.s[t]), t)
+	for l in R.lights:
+		var o := OmniLight3D.new(); o.position = Vector3(l[0], l[1], l[2]); o.omni_range = l[3] * 1.35; o.omni_attenuation = 0.35; root.add_child(o); lamps.append(o)
+	if id == "w7":
+		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.75, 1.35); stove.omni_range = 2.6; root.add_child(stove)
+		for d in R.doors: doors.append(_door(d))
+	if R.win.size() > 0: _windows()
+	snow.visible = bool(R.out)
+
+func _mesh(v: PackedFloat32Array, t: String) -> void:
+	var n := v.size() / 8; var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); P.resize(n); N.resize(n); U.resize(n); C.resize(n)
+	for tri in range(0, n, 3):
+		var o := [tri, tri + 1, tri + 2]; var p := []; for i in 3: var q: int = o[i] * 8; p.append(Vector3(v[q], v[q + 1], v[q + 2]))
+		var nn := Vector3(v[tri * 8 + 5], v[tri * 8 + 6], v[tri * 8 + 7]); var fl := nn.length_squared() < 0.1; var g: Vector3 = (p[1] - p[0]).cross(p[2] - p[0])
+		if not fl and g.dot(nn) > 0.0: o = [tri, tri + 2, tri + 1]; p = [p[0], p[2], p[1]]
+		for i in 3: var q: int = o[i] * 8; P[tri + i] = p[i]; N[tri + i] = Vector3.UP if fl else nn; U[tri + i] = Vector2(v[q + 3], v[q + 4]); C[tri + i] = Color(1.0 if fl else 0.0, 0, 0)
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; var sm := Fig.mat(tex(t)); mi.material_override = sm; mats.append(sm); root.add_child(mi)
+
+func _windows() -> void:
+	var m := ArrayMesh.new(); var P := PackedVector3Array()
+	for w in R.win:
+		var x: float = w[0]; var z: float = w[1] + w[2] * 0.035; var y: float = w[3]; var A := Vector3(x - 0.55, y + 0.06, z); var B := Vector3(x + 0.55, y + 1.0, z)
+		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = load("res://shaders/window.gdshader"); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
+
+func _door(d: Dictionary) -> Dictionary:
+	var n := Node3D.new(); n.position = Vector3(d.x, 1.01, d.z); root.add_child(n)
+	for s in [-1, 1]:
+		var m := MeshInstance3D.new(); m.mesh = _panel(0.84, 2.02); var sm := Fig.mat(tex(d.t)); m.material_override = sm; mats.append(sm); m.position.z = s * 0.006; m.rotation.y = 0.0 if s > 0 else PI; n.add_child(m)
+	var b := MeshInstance3D.new(); b.mesh = Fig.quad(0.24, 0.2); b.material_override = Fig.mat(tex("box")); mats.append(b.material_override); b.position = Vector3(0, 0.02, -0.03); n.add_child(b)
+	return {"n": n, "x": d.x, "box": b}
+
+func _panel(w: float, h: float) -> ArrayMesh:  # как QuadMesh, но помечен «не плоский»: свет падает по нормали
+	var q := Fig.quad(w, h).get_mesh_arrays(); var c := PackedColorArray(); for i in q[Mesh.ARRAY_VERTEX].size(): c.append(Color(0, 0, 0))
+	q[Mesh.ARRAY_COLOR] = c; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q); return m
+
+## st: room, actors, items, doors, locked, power, beam, hold, step, amb, gain, heat, out_speed
+func sync(st: Dictionary, dt: float) -> void:
+	load_room(st.room); time += dt; var pw: float = st.get("power", 1.0); var amb: float = (R.amb + st.get("amb", 0.0)) * (0.4 + 0.6 * pw); var out := bool(R.out); var fixed := out or room == "loco"; var gain: float = st.get("gain", 1.0)
+	for i in lamps.size():
+		var o: OmniLight3D = lamps[i]; var fl := 1.0 + 0.05 * sin(time * 9.0 + o.position.x * 3.0)
+		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
+		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
+	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
+	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain)
+	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0))
+	near_l.light_energy = 0.85 if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
+	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 5.0) * (1.0 if randf() > 0.015 else 0.4)
+	beam.rotation.x = 0.02 + sin(time * 1.3) * 0.008; beam.rotation.y = 0.03 + sin(time * 0.9) * 0.01
+	for i in doors.size(): var k: float = st.get("doors", {}).get(i, 0.0); doors[i].n.position.x = doors[i].x + k * 0.8; doors[i].box.visible = bool(st.get("locked", [0, 0, 0, 0])[i])
+	var seen := {}; var cp := cam.global_position
+	for a: Dictionary in st.get("actors", []):
+		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
+		if f == null: f = Fig.new(); root.add_child(f); f.setup(a.look, a.get("size", 1.0)); figs[k] = f
+		f.sync(a, cp, time, amb + (0.2 if out else 0.03), R.fog, gain * (1.3 if out else 0.84), float(D.cfg.jit))
+	for k in figs.keys(): if not seen.has(k): figs[k].queue_free(); figs.erase(k)
+	seen.clear()
+	for it: Dictionary in st.get("items", []):
+		var k := "%s_%.1f_%.1f" % [it.t, it.x, it.z]; seen[k] = 1; var m: MeshInstance3D = props.get(k); var wh: Array = D.W.tex[it.t]
+		if m == null: m = MeshInstance3D.new(); m.mesh = Fig.quad(wh[0], wh[1]); m.material_override = Fig.mat(tex(it.t)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m); props[k] = m
+		m.position = Vector3(it.x, it.y + 0.03 + wh[1] / 2.0 + sin(time * 2.0 + it.x) * 0.02, it.z); m.rotation.y = atan2(cp.x - it.x, cp.z - it.z); m.material_override.set_shader_parameter("amb", 1.6 if it.t == "mark" else 0.9)
+	for k in props.keys(): if not seen.has(k): props[k].queue_free(); props.erase(k)
+	var mn: Dictionary = st.get("mine", {}); mine.visible = false
+	if not mn.is_empty() and figs.has(mn.key):
+		var q := project((figs[mn.key] as Fig).palm() if mn.live else mn.at); if mn.live: mn.at = (figs[mn.key] as Fig).palm()
+		if q.z > 0: # кончики пальцев приходят точно к чужой руке
+			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
+			mine.size = Vector2(460, 600) * u; mine.position = hit - Vector2(120, 150) * u + off
+	var h: String = st.get("hold", ""); held.visible = h != ""
+	if h != "":
+		var lm := h != "tea"; held.texture = tex("hlamp" if lm else "htea"); var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex["hlamp" if lm else "htea"]; var b := sin(float(st.get("step", 0.0)) * 3.2) * 0.012 * s.y; var land := s.x > s.y
+		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (0.5 if land else 0.3 if lm else 0.36) + b, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.5 if land else 1.62) if lm else 1.2) + absf(b)); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
+
+## fov — по короткой стороне экрана; ox, oy — куда на экране (−1..1) поставить точку на расстоянии d
+func aim(c: Dictionary) -> void:
+	var land := size.x > size.y; cam.keep_aspect = Camera3D.KEEP_HEIGHT if land else Camera3D.KEEP_WIDTH; cam.fov = rad_to_deg(c.fov); var t := tan(c.fov / 2.0); var asp := float(size.x) / size.y
+	tan_v = t if land else t / asp; tan_h = t * asp if land else t
+	cam.position = Vector3(c.x, c.y, c.z); cam.rotation = Vector3(c.pitch, c.yaw + PI, c.get("roll", 0.0)); var d: float = c.get("d", 1.0); cam.h_offset = -c.get("ox", 0.0) * d * tan_h; cam.v_offset = -c.get("oy", 0.0) * d * tan_v
+
+func project(p: Vector3) -> Vector3:  # доли экрана и расстояние; z < 0 — за спиной
+	var q := cam.global_transform.affine_inverse() * p
+	if q.z > -0.08: return Vector3(0, 0, -1)
+	var s := cam.unproject_position(p); return Vector3(s.x / size.x, s.y / size.y, -q.z)
+
+static func seat(i: int) -> Array: return [Vector2(5 + i * 2 + 0.44, 2.75), Vector2(5 + i * 2 + 1.56, 2.75)]

@@ -1,0 +1,7 @@
+.godot/
+build/
+*.import
+# рисунки печёт art/bake.js из кода (build.sh делает это сам)
+people/
+tex/
+still/

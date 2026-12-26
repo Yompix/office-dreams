@@ -1,0 +1,49 @@
+extends Node
+## Только для разработки, в сборку не входит. --tool=shots снимает экраны, --tool=bot играет сама, --tool=check проверяет фигуры и руки.
+var game: Node
+var out := "/tmp/tm"
+func _ready() -> void:
+	out = D.args.get("out", out); DirAccess.make_dir_recursive_absolute(out)
+	match D.args.tool:
+		"shots": shots()
+		"bot": load("res://dev/bot.gd").new().play(self)
+		"turn": load("res://dev/turn.gd").new().run(self)
+		"demo": load("res://dev/demo.gd").new().run(self)
+		"check": load("res://dev/check.gd").new().run(self)
+func fr(n := 4) -> void: for i in n: await get_tree().process_frame
+func snap(n: String, wait := 14) -> void:
+	await fr(wait); await RenderingServer.frame_post_draw; get_tree().root.get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("снимок ", n)
+func cam(r: String, x: float, z: float, ya: float, actors := [], st := {}, y := 1.6, pi := 0.0) -> void: game.set_shot({"room": r, "wide": true, "actors": actors, "st": st, "cam": game.still(x, y, z, ya, pi, 1.0)})
+func shots() -> void:
+	var W: PackedStringArray = str(D.args.get("only", "")).split(","); var on := func(k: String) -> bool: return W[0] == "" or k in W
+	var L: Script = load("res://scripts/folk.gd")
+	await fr(3)
+	if on.call("menu"): game.title(); await snap("menu", 90); game.menu.open("set"); await snap("set"); game.menu.punch.tool_p = game.menu.punch.spots[7][0]; game.menu.punch.tool_on = 9.0; await snap("punch", 2); game.menu.open("ends"); await snap("ends")
+	game.G = game.FRESH.duplicate(true); game.run += 1; game.menu.close(); game.G.used = {}; game.G.stat = {"left": [], "killed": [], "clean": true}; game.G.heat = 1.5; game.G.cab = []; for i in 4: game.G.cab.append({"p": [], "lock": false})
+	game.G.box = {}
+	var mk := func(id: String, x: float, z: float, o := {}) -> Dictionary: return game.man({"look": id, "sd": 3, "id": id, "g": "m"}, x, z, o)
+	if on.call("w7"): cam("w7", 1.5, 0.75, 1.5, [mk.call("gleb", 3.6, 0.9)], {"doors": {0: 1.0}}); await snap("w7", 24)
+	if on.call("cab"): cam("w7", 6.0, 1.5, 0.0, [mk.call("zoya", 5.44, 2.75, {"pose": "sit"}), mk.call("miner", 6.56, 2.75, {"pose": "sit"})], {"doors": {0: 1.0}}); await snap("cab")
+	if on.call("w6"): cam("w6", 0.8, 1.0, 1.5, [mk.call("singer", 4.2, 1.2)]); await snap("w6")
+	if on.call("w5"): cam("w5", 1.0, 1.5, 1.57, [mk.call("widow", 5.0, 1.5, {"odd": 0.8})], {"beam": 1.0, "hold": "lamp", "power": 0.2}); await snap("w5", 24)
+	if on.call("w8"): cam("w8", 11.0, 1.5, -1.57, [mk.call("prof", 8.4, 2.5, {"pose": "sit", "shut": true})], {"beam": 1.0, "hold": "lamp"}); await snap("w8", 24)
+	if on.call("loco"): cam("loco", 0.8, 1.5, 1.5); await snap("loco")
+	if on.call("tea"): cam("w7", 1.5, 0.75, 1.5, [mk.call("tolik", 3.6, 0.9)], {"hold": "tea"}); await snap("tea")
+	for n in 5: if on.call("p%d" % n): cam("perron%d" % n, 1.8, 1.0, 1.0, [mk.call("m03", 4.1, 2.3, {"puff": true}), mk.call("f05", 5.75, 3.0, {"tracks": true, "puff": true}), mk.call("major", 7.4, 2.3), mk.call("boatman", 9.0, 3.0)]); await snap("p%d" % n)
+	if on.call("hunt"): # охотник в коридоре: без света, в луче, вплотную; чай из рук в руки
+		var hu: Dictionary = mk.call("m03", 6.5, 0.72, {"odd": 1.0, "act": "claw"})
+		cam("w7", 3.0, 0.75, 1.57, [hu], {"power": 0.16}); await snap("h0", 20); cam("w7", 3.0, 0.75, 1.57, [hu], {"power": 0.16, "beam": 1.0, "hold": "lamp"}); await snap("h1", 20); hu.x = 4.4; await snap("h2", 20); hu.act = "shield"; await snap("h3", 20)
+		var te: Dictionary = mk.call("zoya", 5.44, 2.75, {"pose": "sit"}); te.act = "sip"; te.sd = 1; cam("w7", 6.1, 1.5, -0.5, [te], {"doors": {0: 1.0}}); await snap("h4", 40)
+		var wk: Dictionary = mk.call("singer", 6.0, 0.75); cam("w7", 2.0, 0.75, 1.57, [wk]); for i in 4: (func(): for q in 8: wk.x -= 0.03; wk.dist = wk.get("dist", 0.0) + 0.03; wk.moving = true; await get_tree().process_frame).call(); await snap("w%d" % i, 8)
+	if on.call("docs"): # из рук в руки: кадры каждые 0,2 с
+		seed(int(D.args.get("seed", "4"))); game.G.night = 3; game.act = []; game.room = "perron"; var p: Dictionary = L.random("H", game.G); p.st = "wait"; var a: Dictionary = game.man(p, 4.1, 2.3, {"room": "perron", "puff": true}); game.act = [a]; game.X = 3.2; game.Z = 1.6; game.on = true; game.busy = true; game.sec = 100; game.top("Переезд 40 км", true); game.meet(a)
+		for i in 14: await fr(12); await snap("d%02d" % i, 1)
+		var bt: Array = game.ui.desk.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Отойти")); if bt.size(): bt[0].pressed.emit()
+		for i in 9: await fr(10); await snap("e%02d" % i, 1)
+	if on.call("serve"):
+		game.G.night = 3; game.act = []; game.room = "perron"; var p: Dictionary = L.random("F", game.G); p.st = "wait"; var a: Dictionary = game.man(p, 4.1, 2.3, {"room": "perron", "puff": true}); game.act = [a]; game.X = 3.2; game.Z = 1.6; game.on = true; game.busy = true; game.sec = 100; game.top("Переезд 40 км", true); game.look_at_p(a); game.serve(p, a); await snap("serve", 60); game.zoom_view(p, "eyes", false); await snap("eyes", 70); game.zoom_view(p, "teeth", true); await snap("teeth"); game.zoom = Callable(); game.hush(); await fr(3)
+		game._fin(game.sv, "later"); game.ui.clr(); game.ui.card("НОЧЬ 1. СЕВЕРНАЯ", "[b]Сегодня 12.01.58[/b]\n\n• " + "\n• ".join(D.S.nights[0].news), [{"t": "Выйти на перрон", "c": "go"}]); await snap("card", 20); game.ui.modal.visible = false; game.walk_view(); game.busy = false; game.on = false
+	if on.call("walk"):
+		game.G.night = 0; game.room = "w7"; game.X = 4.6; game.Z = 0.75; game.yaw = 1.2; var p: Dictionary = L.random("H", game.G); p.seat = 0; p.next = 9.0; p.out = false; p.req = "tea"; game.G.cab[0].p = [p]; var a: Dictionary = game.man(p, 0, 0, {"room": "w7", "cab": 0, "seat": 0}); game.sit_down(a); game.act = [a]; game.walk_view(); game.shot = {}; game.busy = false; game.on = true; game.spots_f = game._night_spots; game.tick_f = Callable(); game.set_task(); game.top("Вагон 7. 23:00"); await snap("walk", 30); game.ui.slip("НАХОДКА", D.S.finds.coal); game.beam = 5.0; await snap("walklamp", 30); game.X = 6.0; game.Z = 1.9; game.yaw = -0.4; await fr(30); game.use(game.spots_c.filter(func(s): return s.id == "p%d" % p.id)[0]); await fr(30); game.tap_say(); game.tap_say(); await snap("talk", 40)
+	if on.call("scare"): game.scare("widow"); await snap("scare", 24)
+	get_tree().quit()

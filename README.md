@@ -8,6 +8,7 @@
 | Папка | Что это | Где у игроков |
 |---|---|---|
 | `games/hush-till-six/` | **Hush Till Six** — хоррор про ночного охранника | yompix.github.io, Railway `/games/nightshift/`, Google Play, itch.io |
+| `games/no-living-passengers/` | **No Living Passengers** — проверка пассажиров ночного поезда (Godot 4.7, живая гравюра). Рисунок — код в `art/`, игра — `godot/`, сборка — `build.sh` | APK владельцу (дек 2026) |
 | `games/what-the-lake-keeps/` | **What the Lake Keeps** — интерактивное кино (Godot 4.7) | itch.io (22 ноя), Steam (декабрь) |
 | `games/minecraft/` | **Minecraft**: мод «Новоград», LifeCraft, плагины RavageTerritory и ReportPlugin | архивы владельцу |
 | `games/pixel-casino/` | **Pixel Casino** — мини-игра для Telegram | — |

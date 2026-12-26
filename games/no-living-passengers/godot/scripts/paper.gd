@@ -1,0 +1,25 @@
+class_name Paper extends PanelContainer
+## Бумага: билет с отрывным краем и дырками, паспорт, карточка. Рисуется сама.
+var kind := "tk"
+var base := Color("#e3d7b4")
+var edge := Color("#0b0e12")
+var punched := []
+func _init(k := "tk", pad := 14) -> void:
+	kind = k; var s := StyleBoxEmpty.new(); s.set_content_margin_all(pad)
+	if k == "tk": s.content_margin_top = pad + 8; s.content_margin_bottom = pad + 6
+	add_theme_stylebox_override("panel", s)
+func _draw() -> void:
+	var w := size.x; var h := size.y; var P := PackedVector2Array(); var r := 5.0; var n := maxi(4, int(w / 16.0)); var st := w / n
+	draw_rect(Rect2(5, 7, w, h), Color(0, 0, 0, 0.55))
+	if kind == "tk":
+		for i in n: P.append_array([Vector2(i * st, 0), Vector2(i * st + st / 2 - r, 0), Vector2(i * st + st / 2, r), Vector2(i * st + st / 2 + r, 0)])
+		P.append(Vector2(w, 0))
+		for i in range(n, 0, -1): P.append_array([Vector2(i * st, h), Vector2(i * st - st / 2 + r, h), Vector2(i * st - st / 2, h - r), Vector2(i * st - st / 2 - r, h)])
+		P.append(Vector2(0, h))
+	elif kind == "note": P = PackedVector2Array([Vector2(0, 3), Vector2(w * 0.3, 0), Vector2(w - 2, 4), Vector2(w, h - 6), Vector2(w - 18, h), Vector2(3, h - 3)])
+	else: P = PackedVector2Array([Vector2(8, 0), Vector2(w - 8, 0), Vector2(w, 8), Vector2(w, h - 8), Vector2(w - 8, h), Vector2(8, h), Vector2(0, h - 8), Vector2(0, 8)])
+	draw_colored_polygon(P, base); P.append(P[0]); draw_polyline(P, edge, 2.0)
+	var dk := base.darkened(0.16)   # волокна и тень сгиба
+	for i in int(h / 9.0): var y := i * 9.0 + 6; var x := fmod(i * 73.7, maxf(1, w - 60)); draw_line(Vector2(x + 8, y), Vector2(x + 8 + fmod(i * 31.3, 46), y), dk, 1.0)
+	if kind == "pp": draw_line(Vector2(w / 2, 4), Vector2(w / 2, h - 4), dk, 2.0)
+	for q in punched: draw_circle(q, 7, edge)

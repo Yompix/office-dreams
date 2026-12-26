@@ -1,0 +1,101 @@
+extends Node
+## Звук: музыка с плавной сменой, эффекты, речь «слогами» — один ход времени ведёт голос, текст и рот.
+const VOW := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "y", "и": "i", "й": "i"}
+const VIS := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "i", "и": "i", "й": "i", "м": "m0", "п": "m0", "б": "m0", "ф": "f", "в": "f", "с": "s", "з": "s", "ц": "s", "ч": "s", "ш": "s", "щ": "s", "ж": "s", "л": "l", "н": "l", "т": "l", "д": "l", "р": "l", "к": "k", "г": "k", "х": "k"}
+const VARY := {"step": 3, "snow": 3, "flap": 3}
+var pool: Array[AudioStreamPlayer] = []
+var mus: Array[AudioStreamPlayer] = []
+var vo: Array[AudioStreamPlayer] = []
+var cur := ""
+var mi := 0
+var bank: PackedByteArray
+var ix: Dictionary
+var cache := {}
+var duck_k := 1.0
+var tw: Tween
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for b in ["Music", "Fx", "Voice"]:
+		AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	for i in 14: pool.append(_pl("Fx"))
+	for i in 2: mus.append(_pl("Music")); vo.append(_pl("Voice"))
+	bank = FileAccess.get_file_as_bytes("res://data/voice.bin"); ix = D.rj("res://data/voice.json")
+	apply()
+
+func _pl(bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new(); p.bus = bus; add_child(p); return p
+
+func apply() -> void:
+	var v := func(n: int) -> float: return linear_to_db(pow(n / 5.0, 1.6) + 0.0001)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Fx"), v.call(D.cfg.snd) + 1.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Voice"), v.call(D.cfg.voi) - 1.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), v.call(D.cfg.mus) + linear_to_db(duck_k) - 3.0)
+
+func fx(n: String, delay := 0.0, vol := 0.0, pitch := 1.0) -> void:
+	if delay > 0.0: await get_tree().create_timer(delay).timeout
+	var k := n
+	if VARY.has(n):
+		var r := randi() % int(VARY[n]) + 1
+		if r > 1: k = n + str(r)
+	if not cache.has(k): cache[k] = load("res://snd/%s.wav" % k)
+	if cache[k] == null: return
+	for p in pool:
+		if not p.playing: p.stream = cache[k]; p.volume_db = vol; p.pitch_scale = pitch; p.play(); return
+
+func note(n: int, delay := 0.0) -> void: fx("note", delay, 2.0, pow(2.0, (n - 69) / 12.0))
+
+func music(n: String) -> void:
+	if cur == n: return
+	cur = n
+	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]
+	if a.playing: var t := create_tween(); t.tween_property(a, "volume_db", -50.0, 1.6); t.tween_callback(a.stop)
+	if n == "": return
+	var s: AudioStreamOggVorbis = load("res://snd/%s.ogg" % n); s.loop = true
+	b.stream = s; b.volume_db = -40.0; b.play(); create_tween().tween_property(b, "volume_db", 0.0, 2.0)
+
+func duck(k: float) -> void:
+	if tw: tw.kill()
+	tw = create_tween(); tw.tween_method(func(x): duck_k = x; apply(), duck_k, k, 0.4)
+
+## Возвращает {ev: [[время, буква, рот]…], dur}. Рот и текст идут по тому же времени, что и голос.
+func speak(text: String, v: Dictionary) -> Dictionary:
+	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false)
+	for i in n:
+		var c := L[i]; var id := ""; var vis: String = VIS.get(c, ""); var gap := 0.0
+		if VOW.has(c):
+			k += 1; var p := float(i) / n; var pi := 2 if k % 3 else 3
+			if p > 0.7 and not quest: pi -= 1
+			if p > 0.85 and quest: pi = 4
+			if p > 0.92 and not quest: pi = 0
+			id = g + VOW[c] + str(pi)
+		elif c in "сзц": id = "xs"
+		elif c in "шщчж": id = "xh"
+		elif c in "кгх": id = "xk"
+		elif c in "тп": id = "xt"
+		elif c in "ф": id = "xf"
+		elif c in "мнлрвбдй": id = g + "n"
+		elif c in "0123456789": id = g + ("a2" if i % 2 else "i2"); vis = "a" if i % 2 else "i"
+		elif c in ".!?…": gap = 0.24 if i + 1 < n and L[i + 1] in " \n" else 0.06; vis = "m0"
+		elif c in ",:;—": gap = 0.12; vis = "m0"
+		elif c == " ": gap = 0.022
+		else: gap = 0.015
+		ev.append([t, i, vis])
+		if id != "":
+			var q: Array = ix[id]; var a := int(q[0]) * 2; var ln := int(q[1]) * 2
+			if VOW.has(c): ln = int(ln * 0.94) & ~1
+			if not mute: buf.append_array(bank.slice(a, a + ln))
+			t += ln / 44100.0 / ps
+		else:
+			var z := int(gap * 22050.0) * 2; var e := PackedByteArray(); e.resize(z)
+			if not mute: buf.append_array(e)
+			t += z / 44100.0 / ps
+	if not mute and buf.size() > 0:
+		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = buf
+		vo[0].stream = w; vo[0].pitch_scale = ps; vo[0].volume_db = 0.0; vo[0].play()
+		if v.get("odd", false): vo[1].stream = w; vo[1].pitch_scale = ps * 1.018; vo[1].volume_db = -3.0; vo[1].play()  # у попутчика голос чуть двоится
+	return {"ev": ev, "dur": t}
+
+func shut() -> void:
+	for p in vo: p.stop()
