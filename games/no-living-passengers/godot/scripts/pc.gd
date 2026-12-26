@@ -4,8 +4,8 @@ class_name Pc extends Control
 var g: Node; var ui: UI; var menu: Menu
 var sel := -1; var row := -1; var pad := false; var cap := false; var last := ""; var stick := false; var rep := 0.0
 func _ready() -> void:
-	ui = g.ui; menu = g.menu; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
-	if not quiet(): DisplayServer.window_set_min_size(Vector2i(800, 450)); window()
+	process_mode = PROCESS_MODE_ALWAYS; ui = g.ui; menu = g.menu; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
+	if not quiet() and not D.web: DisplayServer.window_set_min_size(Vector2i(800, 450)); window()
 static func quiet() -> bool: return not D.args.get("tool", "pc") in ["pc"] # снимки и ролики: курсор и окно не трогать
 static func window() -> void:
 	if DisplayServer.get_name() == "headless" or quiet(): return
@@ -27,7 +27,8 @@ func plain(b: Button) -> bool: return b.alignment == HORIZONTAL_ALIGNMENT_CENTER
 
 func _process(dt: float) -> void:
 	var want: bool = walking() and get_window().has_focus()
-	if want != cap: cap = want; if not quiet(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cap else Input.MOUSE_MODE_VISIBLE
+	if D.web: web_mouse(want, dt)
+	elif want != cap: cap = want; if not quiet(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cap else Input.MOUSE_MODE_VISIBLE
 	var at := "%s%s%s%d" % [menu.mode, ui.modal.visible, ui.desk_p.visible, ui.desk.get_child_count()]
 	if at != last: last = at; sel = -1; row = 0 if pad and menu.visible else -1
 	var l := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)); var r := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
@@ -43,7 +44,27 @@ func _process(dt: float) -> void:
 		elif rep <= 0: rep = 0.28; move(Vector2i(signi(int(l.x * 2)), 0) if absf(l.x) > absf(l.y) else Vector2i(0, signi(int(l.y * 2))))
 	queue_redraw()
 
+## Браузер прячет курсор только после щелчка, а Esc забирает себе и сам его возвращает.
+var asked := false; var miss := 0; var wait_c := 0.0; var free := false; var full_t := 0.0
+func web_mouse(want: bool, dt: float) -> void:
+	var real := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED; wait_c += dt
+	if D.cfg.win and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
+		full_t += dt; if full_t > 1.5: D.cfg.win = 0; menu.punch.queue_redraw()
+	else: full_t = 0.0
+	if cap and not real: # Esc или другая вкладка
+		cap = false; asked = true
+		if want: g.pause()
+		return
+	if not want:
+		asked = false
+		if real: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif not real and not asked and not free: asked = true; wait_c = 0.0; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	cap = want and real; if cap: miss = 0
+func need_click() -> bool: return D.web and not cap and not free and walking() and wait_c > 0.4
 func _input(e: InputEvent) -> void:
+	if D.web and not g.splash_on and e is InputEventMouseButton and e.pressed and walking() and not cap and not free:
+		if e.button_index == MOUSE_BUTTON_LEFT: miss += 1; wait_c = 0.0; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; free = miss > 3 # браузер не даёт курсор: осмотр с зажатой кнопкой
+		done(); return
 	if g.splash_on:
 		if e is InputEventJoypadButton and e.pressed: pad = true; g.splash_on = false; g.title(); done()
 		return
@@ -51,8 +72,9 @@ func _input(e: InputEvent) -> void:
 		if e.device == InputEvent.DEVICE_ID_EMULATION: return
 		if e.relative.length() > 2: pad = false
 		if cap:
-			var k: float = 0.35 + D.cfg.look * 0.22; var d: Vector2 = e.screen_relative; g.goal = {}; g.yaw = wrapf(g.yaw - d.x * 0.0024 * k, -PI, PI); g.pitch = clampf(g.pitch - d.y * 0.0021 * k, -0.75, 0.6); done()
-		elif menu.visible and menu.mode in ["main", "pause"]:
+			var k: float = 0.35 + D.cfg.look * 0.22; var d: Vector2 = e.screen_relative; if D.web and d.length() > 500: return  # скачок курсора при захвате
+			g.goal = {}; g.yaw = wrapf(g.yaw - d.x * 0.0024 * k, -PI, PI); g.pitch = clampf(g.pitch - d.y * 0.0021 * k, -0.75, 0.6); done()
+		elif menu.visible and menu.mode in Menu.BRD:
 			row = -1
 			for i in menu.list_f.rows.size():
 				if line(i).has_point(e.position): row = i
@@ -99,17 +121,17 @@ func esc(soft := false) -> void:
 	elif not soft and not ui.modal.visible: g.pause()
 func ok() -> void:
 	if menu.visible:
-		if menu.mode in ["main", "pause"] and row >= 0: menu._pick(row)
+		if menu.mode in Menu.BRD and row >= 0: menu._pick(row)
 		elif menu.mode in ["ends", "about"]: menu.back()
 		return
 	var B := btns()
 	if ui.modal.visible and B.size() == 1: B[0].pressed.emit()
-	elif not ui.modal.visible and not g.line.is_empty(): g.tap_say()
+	elif not ui.modal.visible and not g.line.is_empty() and (not g.line.done or g.line.wait): g.tap_say()
 	elif sel >= 0 and sel < B.size(): B[sel].pressed.emit()
 func move(v: Vector2i) -> void:
 	if walking(): return
 	if menu.visible:
-		if menu.mode in ["main", "pause"]: row = posmod((row if row >= 0 or v.y < 0 else -1) + v.y, menu.list_f.rows.size()); Snd.fx("tick")
+		if menu.mode in Menu.BRD: row = posmod((row if row >= 0 or v.y < 0 else -1) + v.y, menu.list_f.rows.size()); Snd.fx("tick")
 		elif menu.mode in ["ends", "about"]: menu.shelf.scroll_vertical += v.y * 90
 		elif menu.mode == "set": sets(v)
 		return
@@ -131,9 +153,11 @@ func sets(v: Vector2i) -> void:
 func line(i: int) -> Rect2: var f: Flap = menu.list_f; var h := f.size.y / maxi(1, f.rows.size()); return Rect2(f.global_position + Vector2(0, h * i), Vector2(f.size.x, h))
 func _draw() -> void:
 	if g.splash_on: return
+	if need_click():
+		var t := "Щёлкни, чтобы осмотреться"; var w := ui.head.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x; var o := size / 2 + Vector2(-w / 2, 60); draw_rect(Rect2(o - Vector2(16, 30), Vector2(w + 32, 44)), Color(UI.INK, 0.9)); draw_string(ui.head, o, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UI.CREAM); return
 	if cap or quiet() and walking(): draw_circle(size / 2, 2.6, UI.INK); draw_circle(size / 2, 1.6, UI.CREAM); return
 	if menu.visible:
-		if menu.mode in ["main", "pause"] and row >= 0 and row < menu.list_f.rows.size() and not menu.lock: var r := line(row); var c := Vector2(r.position.x - 8, r.get_center().y); draw_colored_polygon(PackedVector2Array([c + Vector2(-16, -10), c, c + Vector2(-16, 10)]), UI.RED)
+		if menu.mode in Menu.BRD and row >= 0 and row < menu.list_f.rows.size() and not menu.lock: var r := line(row); var c := Vector2(r.position.x - 8, r.get_center().y); draw_colored_polygon(PackedVector2Array([c + Vector2(-16, -10), c, c + Vector2(-16, 10)]), UI.RED)
 		if menu.mode == "set" and row >= 0:
 			var p: Punch = menu.punch
 			if row >= p.ROWS.size(): draw_rect(Rect2(p.position + p.stub_r.position, p.stub_r.size), UI.RED, false, 3.0)
@@ -146,4 +170,4 @@ func _draw() -> void:
 		for b in B: if plain(b) and n < 9: n += 1; var q: Vector2 = b.global_position + Vector2(7, 16); if clip.has_point(q): draw_string(ui.F2, q, str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(b.get_theme_color("font_color"), 0.6))
 	if sel >= 0 and sel < B.size(): draw_rect(B[sel].get_global_rect().grow(3), UI.RED, false, 3.0)
 func _notification(w: int) -> void:
-	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and g and is_inside_tree() and not quiet() and walking(): g.pause()
+	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and g and is_inside_tree() and not quiet() and not g.splash_on and ui.bar.visible: g.pause()

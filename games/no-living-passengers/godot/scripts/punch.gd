@@ -2,7 +2,7 @@ class_name Punch extends Control
 ## Настройки в виде бланка: щёлкни по кружку, компостер пробьёт дырку.
 signal done
 signal changed(k: String)
-static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]]]
+static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]]]
 const INK := Color("#0b0e12"); const CREAM := Color("#e3d7b4"); const RED := Color("#8c2415")
 var fnt: Font; var mono: Font; var spots := []; var bits := []; var tool_p := Vector2.ZERO; var tool_k := 0.0; var tool_on := 0.0; var stub := 0.0; var W := 500.0; var H := 800.0; var two := false; var stub_r := Rect2(); var num := randi_range(100000, 999999)
 func fit(area: Rect2) -> void:
@@ -54,7 +54,7 @@ func _gui_input(e: InputEvent) -> void:
 func set_v(k: String, v: int) -> void:
 	var b := []; for s in spots: if s[1] == k and s[2] == maxi(v, 0 if not k in ["snd", "mus", "voi", "look"] else 1): b = s
 	if b.is_empty(): return
-	tool_p = b[0]; tool_on = 0.42; await get_tree().create_timer(0.12).timeout; D.cfg[k] = v; D.save_cfg(); Snd.apply(); Snd.fx("punch"); if D.cfg.vib and OS.has_feature("mobile"): Input.vibrate_handheld(35)
+	tool_p = b[0]; tool_on = 0.42; await get_tree().create_timer(0.12).timeout; D.cfg[k] = v; D.save_cfg(); Snd.apply(); Snd.fx("punch"); if D.cfg.vib and D.mob: Input.vibrate_handheld(35)
 	for i in 3: bits.append([b[0], Vector2(randf_range(-90, 90), randf_range(-160, -40)), 0.0])
 	if b[1] == "voi": Snd.speak("Билет?", {"g": "f"})
 	changed.emit(b[1]); queue_redraw()

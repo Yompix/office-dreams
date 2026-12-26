@@ -28,6 +28,11 @@ var pad_h := 0.0  # пульт внизу, когда телефон стоит:
 signal said
 signal menu_pressed
 
+## крупный текст: меняет и то, что уже на экране
+func rescale(k: float) -> void:
+	var q := k / big; big = k; theme.default_font_size = int(17 * big)
+	for c: Control in find_children("*", "Control", true, false): for n in ["font_size", "normal_font_size"]: if c.has_theme_font_size_override(n): c.add_theme_font_size_override(n, roundi(c.get_theme_font_size(n) * q))
+	layout()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	var fv := FontVariation.new(); fv.base_font = F1; fv.variation_opentype = {"wght": 600}; head = fv
@@ -73,7 +78,7 @@ func _shadow(l: Label) -> void: l.add_theme_constant_override("outline_size", 7)
 
 func fit() -> void:
 	land = size.x > size.y * 1.1; safe = Rect2(Vector2.ZERO, size); var ds := DisplayServer.window_get_size()
-	if OS.has_feature("mobile") and ds.x > 0:
+	if D.mob and not D.web and ds.x > 0:
 		var a := DisplayServer.get_display_safe_area(); var k := size.x / ds.x; safe = Rect2(Vector2(a.position) * k, Vector2(a.size) * k).intersection(Rect2(Vector2.ZERO, size))
 	layout()
 
@@ -107,7 +112,7 @@ func layout() -> void:
 	modal_s.position = s.position; modal_s.size = s.size
 	pad_h = 232.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 208, 276, 84); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 132, s.end.y - 188, 116, 74); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
-	if not joy_show and not OS.has_feature("mobile"): act_r = Rect2(s.end.x - 226, s.end.y - 72, 212, 58); lamp_r = Rect2(s.end.x - 124, s.end.y - 134, 110, 54)  # под мышь — меньше
+	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 226, s.end.y - 72, 212, 58); lamp_r = Rect2(s.end.x - 124, s.end.y - 134, 110, 54)  # под мышь — меньше
 	set_shut(shut); walk.queue_redraw()
 
 func _process(_d: float) -> void:

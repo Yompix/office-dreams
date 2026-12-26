@@ -4,7 +4,7 @@ const PAL := ["night", "cold", "night", "cold", "blood"]
 const ALL := ["breath", "eyes", "teeth", "hands"]
 const GOOD := ["bread", "cloth", "book", "photo", "shoes", "tool"]
 const ODD := ["tickets", "earth", "buttons", "empty", "hats"]
-const PLAN := [["H", "zoya", "R", "tolik", "H"], ["H", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
+const PLAN := [["H", "zoya", "R", "F", "tolik"], ["F", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
 const FEM := {"ехал": "ехала", "нашёл": "нашла", "надевал": "надевала", "забыл": "забыла", "считал": "считала", "выбирал": "выбирала", "проверял": "проверяла", "попросил": "попросила", "лежал": "лежала", "доехал": "доехала", "просрочен": "просрочена", "допил": "допила", "обронил": "обронила"}
 static var uid := 1
 
@@ -55,7 +55,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		p.age = age + randi_range(12, 26)
 	if kind == "T": var s: String = pick(signs(N)); var tr: Array = D.S.trap[s]; p.signs[s] = 1; p.bag[randi() % 3] = tr[0]; p.check[s] = D.S.trapF.get(s, tr[1]) if g == "f" else tr[1]
 	docs(p, {}, N)
-	if kind == "F":
+	if kind == "F" or rider and N > 0 and randf() < 0.35:
 		var L := ["name", "date"]; if N > 0: L.append("to")
 		if N > 1: L.append("until")
 		if N > 2: L.append_array(["photo", "photo"])
