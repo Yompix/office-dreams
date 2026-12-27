@@ -23,7 +23,7 @@ func open(m: String) -> void:
 	if m == "ends": _ends()
 	if m == "about": _about()
 	fit()
-func close() -> void: visible = false; mode = ""; get_tree().paused = false
+func close() -> void: visible = false; mode = ""; get_tree().paused = false; Snd.fetch()
 func back() -> void:
 	if mode in ["set", "ends", "about"]: open(from)
 	elif mode == "pause": close()

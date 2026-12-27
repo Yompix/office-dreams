@@ -9,4 +9,7 @@ func run(tool: Node) -> void:
 			else: tot += w.get_length()
 		var L: Array = JSON.parse_string(FileAccess.get_file_as_string("%s/lines_%s.json" % [tool.out, l])); var miss := L.filter(func(a): return not a[0] in ["m1", "m2", "m3", "f1", "f2", "f3"] and Snd.recorded(a[1], {"id": a[0]}).is_empty())
 		print("голоса ", l, ": записей ", n, ", минут ", snappedf(tot / 60.0, 0.1), ", плохих ", bad, ", сюжетных без записи ", miss.size())
+	D.set_lang("ru"); Snd._crowd_list(); var bad := 0; var sz := 0
+	for k: String in Snd.crowd.k: var r := Snd._crowd(k, {"pitch": 1.0}); sz += int(Snd.crowd.k[k][4]); if r.is_empty() or absf((r.w as AudioStream).get_length() - r.dur) > 0.15: bad += 1; print("плохо ", k)
+	print("случайные пассажиры: реплик ", Snd.crowd.k.size(), ", МБ ", sz / 1048576, ", плохих ", bad, ", голоса ", Snd.crowd.v.keys())
 	get_tree().quit()

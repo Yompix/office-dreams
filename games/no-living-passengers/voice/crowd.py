@@ -1,0 +1,14 @@
+# crowd.py папка: реплики случайных пассажиров (папка/ru/*.ogg и папка/ru.json от vox.py) → godot/voices/crowd/<голос>.bin и godot/voices/ru_crowd.json.
+# Голос — один файл: ogg подряд, в списке [длина, рот, голос, откуда, сколько байт]. В браузере эти файлы догружаются отдельно (web/pack.js, snd.gd). Прежние записи остаются, если новой нет, а текст ещё в игре.
+import json, sys, os, hashlib
+H = os.path.dirname(os.path.abspath(__file__)); G = H + '/../godot/voices'; C = G + '/crowd'; J = G + '/ru_crowd.json'; src = sys.argv[1]; lines = json.load(open(sys.argv[2])); os.makedirs(C, exist_ok=True)
+new = json.load(open(src + '/ru.json')); old = json.load(open(J)) if os.path.exists(J) else {'v': {}, 'k': {}}; keep = {v: open(f'{C}/{v}.bin', 'rb').read() for v in old['v']}; out = {'v': {}, 'k': {}}; B = {}; miss = 0
+for v, t, k, *_ in lines:
+    if len(v) != 2 or k in out['k']: continue
+    f = f'{src}/ru/{k}.ogg'
+    if k in new and os.path.exists(f): d = open(f, 'rb').read(); r = new[k]
+    elif k in old['k']: r = old['k'][k]; d = keep[r[2]][r[3]:r[3] + r[4]]
+    else: miss += 1; continue
+    b = B.setdefault(v, bytearray()); out['k'][k] = [r[0], r[1], v, len(b), len(d)]; b += d
+for v, b in B.items(): open(f'{C}/{v}.bin', 'wb').write(b); out['v'][v] = [f"v-{v}-{hashlib.sha1(b).hexdigest()[:8]}.bin", len(b)]
+json.dump(out, open(J, 'w'), separators=(',', ':')); print('реплик', len(out['k']), 'нет', miss, 'МБ', round(sum(map(len, B.values())) / 1e6, 1), {v: len(b) // 1000 for v, b in B.items()})

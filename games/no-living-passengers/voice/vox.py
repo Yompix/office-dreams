@@ -2,7 +2,7 @@
 # Первый запуск придумывает каждому голосу образец по описанию (voices.json) (высоту держит по старому образцу из samples/) и кладёт его в samples2/, дальше все фразы говорит этот же голос. VOX — папка с моделью и программой, T — потоки.
 import json, sys, os, re, subprocess, difflib, tempfile
 import numpy as np
-H = os.path.dirname(os.path.abspath(__file__)); lang, L = sys.argv[1:3]; only = sys.argv[3].split(',') if len(sys.argv) > 3 else None; X = os.environ.get('VOX', '/home/user/tts2'); T = os.environ.get('T', '4'); SR = 32000
+H = os.path.dirname(os.path.abspath(__file__)); lang, L = sys.argv[1:3]; only = sys.argv[3].split(',') if len(sys.argv) > 3 else None; X = os.environ.get('VOX', '/home/user/tts2'); T = os.environ.get('T', '4'); STEPS = os.environ.get('STEPS', '0'); SR = int(os.environ.get('RATE', '32000')); Q = os.environ.get('Q', '2') # случайные пассажиры: RATE=24000 Q=0 STEPS=6, потом voice/crowd.py
 V = json.load(open(H + '/voices.json')); G = os.environ.get('OUT', H + '/../godot/voices'); OUT = f'{G}/{lang}'; J = f'{G}/{lang}.json'; SM = H + '/samples2'; os.makedirs(OUT, exist_ok=True); os.makedirs(SM, exist_ok=True); rec = json.load(open(J)) if os.path.exists(J) else {}; W1 = os.path.join(tempfile.mkdtemp(), 'a.wav')
 NUM = {'ru': [('613-го', 'шестьсот тринадцатого'), ('613-й', 'шестьсот тринадцатый'), ('613', 'шестьсот тринадцать'), ('№ ', 'номер ')], 'en': [('613', 'six thirteen'), ('No. ', 'number ')]}[lang]
 BASE = {'ru': 'Снег идёт уже сорок дней, а поезд всё едет. Говорят, у моря теплее.', 'en': 'It has been snowing for forty days, and the train just keeps going. They say it is warmer by the sea.'}
@@ -30,10 +30,17 @@ def age(a): # насколько голос старческий: дрожь в�
         c = np.fft.irfft(np.abs(np.fft.rfft((x - x.mean()) * np.hanning(800), 2048)) ** 2); c /= c[0] + 1e-9; l = 40 + np.argmax(c[40:267]); q.append(c[l]); r.append(16000 / l if c[l] > .4 else 0)
     r = np.array(r); d = [abs(np.log2(r[i + 1] / r[i])) for i in range(len(r) - 1) if r[i] and r[i + 1] and abs(np.log2(r[i + 1] / r[i])) < .3]
     return float(np.mean(d) * 1200) if d else 0.0, float(np.mean(q)) # дрожь в центах за 10 мс, чистота 0..1
-def gen(d, s, seed, ref=None):
-    if os.path.exists(W1): os.remove(W1)
-    subprocess.run([X + '/lc/src/build/bin/llama-tts', '-t', T, '-m', X + '/vox/VoxCPM2-Q8_0.gguf', '-mm', X + '/vox/mmproj-VoxCPM2-BF16.gguf', '-s', str(seed), *(['--tts-speaker-file', ref] if ref else []), '-n', str(int(40 + len(s) * 1.6)), '-p', f'({d}){s}', '--output', W1], capture_output=True, stdin=subprocess.DEVNULL)
-    return load(W1, 48000) if os.path.exists(W1) else np.zeros(0, np.float32)
+P = None
+def gen(d, s, seed, ref=None): # программа держит модель в памяти и читает фразы строками (правка VOX_LOOP, voice/llama-tts-loop.patch); упала — запускаем заново
+    global P
+    for _ in range(2):
+        if os.path.exists(W1): os.remove(W1)
+        if P is None or P.poll() is not None: P = subprocess.Popen([X + '/lc/src/build/bin/llama-tts', '-t', T, '-m', X + '/vox/VoxCPM2-Q8_0.gguf', '-mm', X + '/vox/mmproj-VoxCPM2-BF16.gguf', '-p', 'x'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env={**os.environ, 'VOX_LOOP': '1'})
+        try:
+            P.stdin.write('\t'.join([str(seed), ref or '', W1, str(int(40 + len(s) * 1.6)), STEPS, f'({d}){s}']) + '\n'); P.stdin.flush(); r = P.stdout.readline()
+            if r.startswith('OK') and os.path.exists(W1): return load(W1, 48000)
+        except BrokenPipeError: pass
+    return np.zeros(0, np.float32)
 def hear(a48): a = np.interp(np.arange(0, len(a48), 3), np.arange(len(a48)), a48).astype(np.float32); return ' '.join(x.text for x in W.transcribe(a, language=lang, beam_size=1)[0]), f0(a)
 known = {}
 def ref(v):
@@ -81,7 +88,7 @@ for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
         if q > .86: break
     if best is None: print(f'НЕ ВЫШЛО {v} | {t}', flush=True); continue
     q, a, got, seed, cps, h = best; f = 'highpass=f=350,lowpass=f=2900,acompressor=threshold=-24dB:ratio=8:makeup=6,volume=6dB,alimiter=limit=0.8,' if V[v].get('fx') == 'radio' else ''
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', '-', '-af', f + 'loudnorm=I=-18:TP=-2:LRA=9', '-ar', str(SR), '-c:a', 'libvorbis', '-q:a', '2', f'{OUT}/{k}.ogg'], input=a.tobytes(), check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', '-', '-af', f + 'loudnorm=I=-18:TP=-2:LRA=9', '-ar', str(SR), '-c:a', 'libvorbis', '-q:a', Q, f'{OUT}/{k}.ogg'], input=a.tobytes(), check=True)
     n = 1920; e = [float(np.sqrt(np.mean(a[i:i + n] ** 2))) for i in range(0, len(a), n)]; m = max(e) or 1; rec[k] = [round(len(a) / 48000, 2), ''.join('0' if x < m * .07 else str(min(9, 1 + int(x / m * 8.9))) for x in e), 2]   # 2 — новая модель
     json.dump(rec, open(J + '.t', 'w')); os.replace(J + '.t', J); print(f'{v} {q:.2f} {cps:.0f}зн/с {h:.0f}/{h0:.0f}Гц s{seed} | {t}' + ('' if q > .86 else f'  <<< СЛЫШНО: {got}'), flush=True)
 print('ГОТОВО', lang)

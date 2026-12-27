@@ -9,5 +9,6 @@ const cut = (b, k) => { const L = [], n = 3 << 20; for (let i = 0; i * n < b.len
 const cfg = JSON.parse(rd('nlp.html').toString().match(/const GODOT_CONFIG = (\{.*?\});\n/)[1]); cfg.executable = id; cfg.fileSizes = { [id + '.pck']: pck.length, [id + '.wasm']: wasm.length };
 const pack = { gz: 1, pck: cut(pck, 'p'), wasm: cut(gz, 'w') };
 put(id + '.js', js); for (const f of ['audio.worklet.js', 'audio.position.worklet.js']) put(`${id}.${f}`, rd('nlp.' + f)); put('icon.png', rd('nlp.icon.png')); for (const f of ['cover.jpg', 'bg.jpg', 'logo.webp']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
+const VC = path.resolve(__dirname, '../godot/voices'), cr = path.join(VC, 'ru_crowd.json'); if (fs.existsSync(cr)) for (const [v, [f]] of Object.entries(JSON.parse(fs.readFileSync(cr)).v)) fs.copyFileSync(path.join(VC, 'crowd', v + '.bin'), path.join(OUT, f)); // голоса случайных пассажиров догружает сама игра (snd.gd fetch)
 put('index.html', shell.replace('$GODOT_URL', id + '.js').replace('$GODOT_CONFIG', () => JSON.stringify(cfg)).replace('/*PACK*/null', () => JSON.stringify(pack)));
 console.log(id, 'скачивать', ((pck.length + gz.length) / 1048576).toFixed(1), 'МБ,', pack.pck.length + pack.wasm.length, 'кусков');

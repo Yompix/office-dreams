@@ -105,10 +105,10 @@ func speak(text: String, v: Dictionary) -> Dictionary:
 			t += z / 44100.0 / ps
 	var r := {} if mute else recorded(text, v)
 	if not r.is_empty(): # рот и буквы идут по живой записи: где тишина, рот закрыт
-		var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m; var x := int(e[0] * 25.0); if x < r.env.length() and r.env[x] == "0": e[2] = "m0"
-		live = true; P[0].stream = r.w; P[0].pitch_scale = 1.0; P[0].volume_db = 2.0; P[0].play()
-		if v.get("odd", false): P[1].stream = r.w; P[1].pitch_scale = 0.985; P[1].volume_db = -9.0; P[1].play()
-		return {"ev": ev, "dur": r.dur}
+		var pp: float = r.pp; var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m; var x := int(e[0] * 25.0); e[0] /= pp; if x < r.env.length() and r.env[x] == "0": e[2] = "m0"
+		live = true; P[0].stream = r.w; P[0].pitch_scale = pp; P[0].volume_db = 2.0; P[0].play()
+		if v.get("odd", false): P[1].stream = r.w; P[1].pitch_scale = pp * 0.985; P[1].volume_db = -9.0; P[1].play()
+		return {"ev": ev, "dur": r.dur / pp}
 	if not mute and buf.size() > 0:
 		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = buf
 		live = false; P[0].stream = w; P[0].pitch_scale = ps; P[0].volume_db = 0.0; P[0].play()
@@ -120,9 +120,39 @@ var rec := {}; var rec_l := ""
 static func vkey(id: String, text: String) -> String: return (id + "|" + text).md5_text().left(12)
 func recorded(text: String, v: Dictionary) -> Dictionary:
 	if rec_l != D.lang: rec_l = D.lang; var p := "res://voices/%s.json" % D.lang; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else {}; rec = j if j is Dictionary else {}
-	var k := vkey(v.get("id", ""), text); if not rec.has(k): return {}
+	var k := vkey(v.get("id", ""), text); if not rec.has(k): return _crowd(k, v)
 	var w: AudioStream = load("res://voices/%s/%s.ogg" % [D.lang, k]); if w == null: return {}
-	return {"w": w, "dur": float(rec[k][0]), "env": str(rec[k][1])}
+	return {"w": w, "dur": float(rec[k][0]), "env": str(rec[k][1]), "pp": 1.0}
+
+## случайные пассажиры: восемь голосов, каждый одним файлом voices/crowd/<голос>.bin (voice/crowd.py). У каждого человека своя высота, чтобы люди с одним голосом различались
+var crowd := {}; var blob := {}; var web: HTTPRequest; var web_v := ""; var web_try := 0
+func _crowd(k: String, v: Dictionary) -> Dictionary:
+	if D.lang != "ru": return {}
+	if crowd.is_empty(): _crowd_list()
+	if not crowd.k.has(k): return {}
+	var c: Array = crowd.k[k]; var b := PackedByteArray()
+	if OS.has_feature("web"):
+		if not blob.has(c[2]): fetch(c[2]); return {}
+		b = (blob[c[2]] as PackedByteArray).slice(int(c[3]), int(c[3]) + int(c[4]))
+	else:
+		var f := FileAccess.open("res://voices/crowd/%s.bin" % c[2], FileAccess.READ); if f == null: return {}
+		f.seek(int(c[3])); b = f.get_buffer(int(c[4]))
+	var w := AudioStreamOggVorbis.load_from_buffer(b); if w == null: return {}
+	return {"w": w, "dur": float(c[0]), "env": str(c[1]), "pp": clampf(0.955 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.09, 0.95, 1.05)}
+func _crowd_list() -> void: var p := "res://voices/ru_crowd.json"; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else null; crowd = j if j is Dictionary else {"v": {}, "k": {}}
+## в браузере голоса догружаются по одному, пока человек уже играет; не вышло — ещё раз, с паузой. Пока голоса нет, пассажир говорит слогами
+func fetch(first := "") -> void:
+	if not OS.has_feature("web") or D.lang != "ru" or web_v != "" or D.cfg.voi == 0: return
+	if crowd.is_empty(): _crowd_list()
+	var n := first if crowd.v.has(first) and not blob.has(first) else ""
+	if n == "": for v in crowd.v: if not blob.has(v): n = v; break
+	if n == "": return
+	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.timeout = 180.0; add_child(web); web.request_completed.connect(_got)
+	web_v = n; if web.request(str(JavaScriptBridge.eval("new URL('%s', location.href).href" % crowd.v[n][0], true))) != OK: _got(1, 0, PackedStringArray(), PackedByteArray())
+func _got(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
+	var n := web_v; if res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == int(crowd.v[n][1]): blob[n] = b; web_try = 0
+	else: web_try += 1; await get_tree().create_timer(minf(60.0, 3.0 * web_try), true, false, true).timeout
+	web_v = ""; fetch()
 
 func shut() -> void:
 	for p in vo: p.stop()
