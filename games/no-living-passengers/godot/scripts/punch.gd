@@ -56,5 +56,5 @@ func set_v(k: String, v: int) -> void:
 	if b.is_empty(): return
 	tool_p = b[0]; tool_on = 0.42; await get_tree().create_timer(0.12).timeout; D.cfg[k] = v; D.save_cfg(); Snd.apply(); Snd.fx("punch"); if D.cfg.vib and D.mob: Input.vibrate_handheld(35)
 	for i in 3: bits.append([b[0], Vector2(randf_range(-90, 90), randf_range(-160, -40)), 0.0])
-	if b[1] == "voi": Snd.speak(D.t("Билет?"), {"g": "f"})
+	if b[1] == "voi": Snd.speak(D.t("Билет?"), {"g": "f", "probe": true})
 	changed.emit(b[1]); queue_redraw()

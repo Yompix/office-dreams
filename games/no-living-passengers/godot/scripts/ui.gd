@@ -44,11 +44,11 @@ func _ready() -> void:
 	close = TextureRect.new(); close.mouse_filter = MOUSE_FILTER_IGNORE; close.texture_filter = TEXTURE_FILTER_NEAREST; close.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; close_m = _flat(1); close.material = close_m; add_child(close); close.visible = false; close_fr.visible = false
 	walk = Control.new(); walk.set_anchors_and_offsets_preset(PRESET_FULL_RECT); walk.mouse_filter = MOUSE_FILTER_IGNORE; walk.draw.connect(_draw_walk); add_child(walk)
 	hud = Hud.new(); hud.ui = self; hud.set_anchors_and_offsets_preset(PRESET_FULL_RECT); hud.mouse_filter = MOUSE_FILTER_IGNORE; add_child(hud); info = Control.new(); info.mouse_filter = MOUSE_FILTER_IGNORE; add_child(info)
-	bar = Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; add_child(bar); bar_menu = btn("", "", func(): menu_pressed.emit()); bar_menu.draw.connect(func(): for i in 3: bar_menu.draw_rect(Rect2(bar_menu.size.x / 2 - 11, bar_menu.size.y / 2 - 9 + i * 8, 22, 3), CREAM)); bar_menu.custom_minimum_size = Vector2(54, 46); bar_menu.size = Vector2(54, 46); bar.add_child(bar_menu)
+	bar = Control.new(); bar.mouse_filter = MOUSE_FILTER_IGNORE; add_child(bar); bar_menu = btn("", "", func(): menu_pressed.emit()); bar_menu.draw.connect(func(): for i in 3: bar_menu.draw_rect(Rect2(bar_menu.size.x / 2 - 11, bar_menu.size.y / 2 - 9 + i * 8, 22, 3), CREAM)); bar_menu.mouse_filter = MOUSE_FILTER_STOP; bar_menu.custom_minimum_size = Vector2(54, 46); bar_menu.size = Vector2(54, 46); bar.add_child(bar_menu)
 	chips = HFlowContainer.new(); chips.mouse_filter = MOUSE_FILTER_IGNORE; add_child(chips)
 	desk_p = PanelContainer.new(); var de := StyleBoxEmpty.new(); de.set_content_margin_all(12); de.content_margin_top = 18; desk_p.add_theme_stylebox_override("panel", de); desk_p.draw.connect(_draw_desk); add_child(desk_p); desk_s = ScrollContainer.new(); desk_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; desk_p.add_child(desk_s); desk = VBoxContainer.new(); desk.size_flags_horizontal = SIZE_EXPAND_FILL; desk.add_theme_constant_override("separation", 8); desk_s.add_child(desk)
 	say_p = PanelContainer.new(); var se := StyleBoxEmpty.new(); se.content_margin_left = 20; se.content_margin_right = 20; se.content_margin_top = 20; se.content_margin_bottom = 14; say_p.add_theme_stylebox_override("panel", se); say_p.draw.connect(_draw_say); add_child(say_p); var v := VBoxContainer.new(); v.mouse_filter = MOUSE_FILTER_IGNORE; v.add_theme_constant_override("separation", 2); say_p.add_child(v)
-	say_n = _lab(22, CREAM, true); say_t = _lab(19, CREAM); say_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; say_t.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING; for x in [say_n, say_t]: v.add_child(x)
+	say_n = _lab(22, CREAM, true); say_t = _lab(19, CREAM); say_t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; say_t.custom_minimum_size.x = 380; say_t.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING; for x in [say_n, say_t]: v.add_child(x)
 	say_n.visible = false
 	say_p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: said.emit()); say_p.visible = false
 	stamp_l = _lab(64, RED, true); stamp_l.visible = false; stamp_l.add_theme_stylebox_override("normal", sb(Color(0, 0, 0, 0), RED, 6, 12)); add_child(stamp_l)
@@ -110,7 +110,7 @@ func layout() -> void:
 		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size
-	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, 560); card_p.size.x = 0 # экран повернули при открытой карточке
+	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0); card_p.size.x = 0 # экран повернули при открытой карточке
 	pad_h = 258.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 198, 276, 76); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 134, s.end.y - 198, 118, 86); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
 	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 184, s.end.y - 142, 170, 60)  # под мышь — меньше
@@ -121,11 +121,17 @@ func _process(_d: float) -> void:
 	if not desk_p.visible: desk_m = true
 	if desk_p.visible or say_p.visible: layout()
 	if slip_p.visible: slip_p.size.y = 0
+	if modal.visible: _card_fit()
 	if say_p.visible: say_k += _d; say_p.queue_redraw()
 
 # ---------- кнопки и бумаги
+func _word_fit(b: Button, base: int) -> void: # самое длинное слово помещается целиком: «Впустит-ь» не бывает
+	var m := int(base * big); var bx := b.get_theme_stylebox("normal"); var bw := b.size.x - bx.get_margin(SIDE_LEFT) - bx.get_margin(SIDE_RIGHT)
+	for q in b.text.split(" "): m = hud.fit(q, head, m, bw)
+	if m != b.get_theme_font_size("font_size"): b.add_theme_font_size_override("font_size", m)
 func btn(t: String, cls: String, cb: Callable, small := "", off := false, ic := "") -> Button:
-	var b := Button.new(); b.text = t; b.disabled = off; b.focus_mode = FOCUS_NONE; b.custom_minimum_size.y = 58; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_vertical = SIZE_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.add_theme_font_override("font", head); b.add_theme_font_size_override("font_size", int((21 if small != "" or ic != "" else 25) * big)); b.add_theme_constant_override("line_spacing", -5); var go := "go" in cls and not off; var no := "no" in cls; b.set_meta("small", small)
+	var b := Button.new(); b.text = t; b.disabled = off; b.focus_mode = FOCUS_NONE; b.custom_minimum_size.y = 58; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_vertical = SIZE_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.add_theme_font_override("font", head); b.add_theme_font_size_override("font_size", int((21 if small != "" or ic != "" else 25) * big)); b.add_theme_constant_override("line_spacing", -5); var go := "go" in cls and not off; var no := "no" in cls; b.set_meta("small", small); b.mouse_filter = MOUSE_FILTER_PASS # PASS: лист и стол листаются пальцем и с кнопки
+	b.resized.connect(_word_fit.bind(b, 21 if small != "" or ic != "" else 25))
 	var bg := {"normal": CREAM if go else Color("#6b1a10") if no else BROWN, "hover": CREAM.lightened(0.3) if go else Color("#84261a") if no else BROWN.lightened(0.08), "pressed": INK if go else CREAM, "disabled": Color("#1d1814")}
 	for q: String in bg: # место под значок слева и мелкую строку снизу
 		var y := tag(bg[q], Color("#3a2c20") if q == "disabled" else RED if no else AMBER, 3 if go or no else 2, 7); if ic != "": y.content_margin_left = 44
@@ -140,7 +146,7 @@ func btn(t: String, cls: String, cb: Callable, small := "", off := false, ic := 
 func _btn_face(b: Button, small: String, ic: String, go: bool) -> void:
 	var c := Color("#6d5c48") if b.disabled else (CREAM if go else INK) if b.button_pressed or b.get_draw_mode() == BaseButton.DRAW_PRESSED else INK if go else CREAM; var x := 44.0 if ic != "" else 7.0
 	if ic != "": var i := Icon.t(ic); if i: b.draw_texture_rect(i, Rect2(8, b.size.y / 2 - 16, 32, 32), false, Color(c, 0.9) if go or b.disabled else AMBER.lightened(0.25) if c == CREAM else c)
-	if small != "": var fs := hud.fit(small, F2, int(14 * big), b.size.x - x - 8 - b.get_meta("pr", 0.0)); b.draw_string(F2, Vector2(x, b.size.y - 9), small, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x - 7 - b.get_meta("pr", 0.0), fs, Color(c, 0.8))
+	if small != "": var fs := hud.fit(small, F2, int(14 * big), b.size.x - x - 8 - b.get_meta("pr", 0.0), 9); b.draw_string(F2, Vector2(x, b.size.y - 9), small, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x - 7 - b.get_meta("pr", 0.0), fs, Color(c, 0.8))
 ## товар на прилавке: рисунок, цена на бирке, сколько осталось — точками
 func good(t: String, ic: String, cost: int, left: int, small: String, dim: bool, cb: Callable) -> Button:
 	var b := btn(t, "dim" if dim else "", cb, small if left != 0 else D.t("распродано"), false, ic); b.custom_minimum_size.y = 76; b.set_meta("pr", 6.0 + 11.0 * left if left > 0 else 0.0)
@@ -186,7 +192,7 @@ func note(t: String) -> Label:
 
 ## строка документа: коснись — спросишь
 func line_b(label: String, val: String, cb: Callable) -> Button:
-	var b := Button.new(); b.focus_mode = FOCUS_NONE; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 44; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.text = label + "\n" + val; b.clip_text = true; b.add_theme_font_size_override("font_size", int(16 * big)); b.add_theme_constant_override("line_spacing", -3)
+	var b := Button.new(); b.mouse_filter = MOUSE_FILTER_PASS; b.focus_mode = FOCUS_NONE; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 44; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.text = label + "\n" + val; b.clip_text = true; b.add_theme_font_size_override("font_size", int(16 * big)); b.add_theme_constant_override("line_spacing", -3)
 	var n := sb(Color(0, 0, 0, 0), Color(INK, 0.35), 0, 3); n.border_width_bottom = 2; b.add_theme_color_override("font_disabled_color", INK); for q in ["normal", "hover", "disabled"]: b.add_theme_stylebox_override(q, n)
 	b.add_theme_stylebox_override("pressed", sb(Color(RED, 0.3), RED, 0, 3)); for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(q, INK)
 	b.resized.connect(func():  # длинное имя не обрезать, а уменьшить
@@ -197,7 +203,17 @@ func paper(kind: String, title: String, ns: Array) -> Paper:
 	var p := Paper.new(kind, 9); p.size_flags_horizontal = SIZE_EXPAND_FILL; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); p.add_child(v); var h := _lab(21, Color("#8c2415"), true); h.text = title; v.add_child(h); for n in ns: v.add_child(n)
 	return p
 
-var card_p: PanelContainer
+var card_p: PanelContainer; var card_s: ScrollContainer; var card_b: Container; var card_w := 560.0; var more: Control
+func card_close() -> void: # «назад» и Esc закрывают журнал
+	for b: Button in modal_c.find_children("*", "Button", true, false): b.pressed.emit(); return
+## длинный текст листается внутри листа, а кнопки всегда видны
+func _card_fit() -> void:
+	if not is_instance_valid(card_s) or not card_s.is_inside_tree(): return
+	var rest := card_p.get_combined_minimum_size().y - card_s.custom_minimum_size.y; var h := minf(card_b.get_combined_minimum_size().y, maxf(120.0, safe.size.y - 16 - rest)); if absf(h - card_s.custom_minimum_size.y) > 1.0: card_s.custom_minimum_size.y = h; card_p.size.y = 0
+	more.queue_redraw()
+func _draw_more() -> void: # внизу листа есть ещё текст
+	if not is_instance_valid(card_s) or card_s.scroll_vertical + card_s.size.y > card_b.size.y - 6: return
+	var c := card_s.global_position - more.global_position + Vector2(card_s.size.x / 2, card_s.size.y - 8 + sin(Time.get_ticks_msec() * 0.005) * 3); more.draw_colored_polygon(PackedVector2Array([c + Vector2(-16, -12), c + Vector2(16, -12), c]), RED)
 func slip_off() -> void:
 	if slip_tw: slip_tw.kill()
 	slip_tw = null; slip_p.visible = false
@@ -206,18 +222,20 @@ func card(title: String, body: String, opts: Array, cls := "", art: Control = nu
 	for c in modal_c.get_children(): modal_c.remove_child(c); c.queue_free()
 	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "pp", 20)
 	if dark: p.add_theme_stylebox_override("panel", sb(Color("#120d0b"), AMBER, 3, 20))
-	var w := minf(safe.size.x - 36, 960 if art and land else 560); card_p = p; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	card_w = 960.0 if art and land else 760.0 if land and body.length() > 300 else 560.0; var w := minf(safe.size.x - 36, card_w); card_p = p; card_s = null; p.mouse_filter = MOUSE_FILTER_PASS; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
 	var h := _lab(34, RED if not dark else AMBER, true); h.text = title; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.add_theme_constant_override("line_spacing", -6); v.add_child(h)
-	var side: Container = v
-	if art and land: side = HBoxContainer.new(); side.add_theme_constant_override("separation", 18); v.add_child(side); art.size_flags_vertical = SIZE_SHRINK_BEGIN; art.size_flags_stretch_ratio = 1.15
+	var side: Container = HBoxContainer.new() if art and land else VBoxContainer.new(); side.add_theme_constant_override("separation", 18 if art and land else 10)
+	if art and land: art.size_flags_vertical = SIZE_SHRINK_BEGIN; art.size_flags_stretch_ratio = 1.15
 	if art: side.add_child(art)
 	if body != "":
 		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); r.size_flags_horizontal = SIZE_EXPAND_FILL; side.add_child(r)
+	if side.get_child_count(): side.size_flags_horizontal = SIZE_EXPAND_FILL; card_b = side; card_s = ScrollContainer.new(); card_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; card_s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE; card_s.add_child(side); v.add_child(card_s); more = Control.new(); more.mouse_filter = MOUSE_FILTER_IGNORE; more.draw.connect(_draw_more); p.add_child(more)
+	else: side.free()
 	var wt := Wait.new(); var gr: Container = v
-	if land and opts.size() > 2: gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
+	if land and (opts.size() > 2 or opts.size() > 1 and body.length() > 300): gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
 	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
-	modal_c.add_child(p); modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.modulate.a = 0; var ca := modal.color.a; modal.color.a = 0; var tw := create_tween().set_parallel(); tw.tween_property(modal, "color:a", ca, 0.25); tw.tween_property(p, "modulate:a", 1.0, 0.16); await get_tree().process_frame
-	if is_instance_valid(p) and p.is_inside_tree(): p.pivot_offset = p.size / 2; p.scale = Vector2(1.07, 1.07); p.rotation = 0.035; tw = p.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(p, "scale", Vector2.ONE, 0.32); tw.tween_property(p, "rotation", 0.0, 0.32)
+	modal_c.add_child(p); modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.modulate.a = 0; var ca := modal.color.a; modal.color.a = 0; var tw := create_tween().set_parallel(); tw.tween_property(modal, "color:a", ca, 0.25); tw.tween_property(p, "modulate:a", 1.0, 0.16); await get_tree().process_frame; _card_fit()
+	if is_instance_valid(p) and p.is_inside_tree(): p.pivot_offset = p.get_combined_minimum_size() / 2; p.scale = Vector2(1.07, 1.07); p.rotation = 0.035; tw = p.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(p, "scale", Vector2.ONE, 0.32); tw.tween_property(p, "rotation", 0.0, 0.32)
 	D.lg("КАРТОЧКА", title + " | " + body + " | кнопки: " + ", ".join(opts.map(func(o: Dictionary) -> String: return o.t)), 1.0 + body.length() / 18.0); var got: Variant = await wt.val(); D.lg("  ВЫБРАЛ", str(got), 1.0); return got
 
 ## закрытый лист соскальзывает вниз, пока игра уже идёт дальше
@@ -225,6 +243,7 @@ func _leave(p: Control) -> void:
 	var at := p.global_position; modal_c.remove_child(p); p.process_mode = PROCESS_MODE_DISABLED; add_child(p); move_child(p, modal.get_index()); p.global_position = at; for c: Control in p.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
 	p.mouse_filter = MOUSE_FILTER_IGNORE; var t := create_tween().set_parallel(); t.tween_property(p, "position:y", at.y + 160, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(p, "modulate:a", 0.0, 0.22); t.tween_property(p, "rotation", -0.05, 0.24); t.chain().tween_callback(p.queue_free)
 func slip(t: String, x: String) -> void:
+	if not bar.visible: return # уже в меню: дело доделалось без игрока
 	D.lg("записка", t + " | " + x, 1.0); slip_t.text = t; slip_x.text = x; slip_x.visible = x != ""; slip_p.visible = true; if slip_tw: slip_tw.kill()
 	slip_tw = null; layout(); var to := slip_p.position; var off := size.x + 20 if land and desk_p.visible else -slip_p.size.x - 20; slip_p.position.x = off; slip_p.rotation = -0.02; slip_tw = create_tween(); slip_tw.tween_property(slip_p, "position:x", to.x, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); slip_tw.tween_interval(3.6); slip_tw.tween_property(slip_p, "position:x", off, 0.2); slip_tw.tween_callback(func(): slip_p.visible = false)
 func chip(t: String, odd: bool) -> void:

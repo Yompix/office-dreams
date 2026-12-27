@@ -22,7 +22,8 @@ func key(k: String) -> String: return {"use": "A", "lamp": "X"}[k] if pad else {
 func btns() -> Array:
 	if menu.visible: return menu.shelf.find_children("*", "Button", true, false) if menu.mode in ["ends", "about"] else []
 	var root: Control = ui.modal if ui.modal.visible else ui.desk_p if ui.desk_p.visible else null
-	return [] if root == null else root.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled)
+	var gd: Guide = g.guide; if gd.visible and gd.mode == "ok": return [] # обучение: клавиши не обходят то, что закрыто для мыши
+	return [] if root == null else root.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled and (not gd.visible or gd.mode != "press" or gd.hr.grow(4).has_point(b.get_global_rect().get_center())))
 func plain(b: Button) -> bool: return b.alignment == HORIZONTAL_ALIGNMENT_CENTER
 
 func _process(dt: float) -> void:
@@ -118,6 +119,7 @@ func hand() -> void: var s: Dictionary = g.near(); if not s.is_empty() and not s
 func esc(soft := false) -> void:
 	if menu.visible:
 		if menu.mode != "main": menu.back()
+	elif g.reading and ui.modal.visible: ui.card_close()
 	elif not soft and not ui.modal.visible: g.pause()
 func ok() -> void:
 	if menu.visible:
@@ -125,7 +127,7 @@ func ok() -> void:
 		elif menu.mode in ["ends", "about"]: menu.back()
 		return
 	var B := btns()
-	if ui.modal.visible and B.size() == 1: B[0].pressed.emit()
+	if (ui.modal.visible or g.guide.visible and g.guide.mode == "press") and B.size() == 1: B[0].pressed.emit()
 	elif not ui.modal.visible and not g.line.is_empty() and (not g.line.done or g.line.wait): g.tap_say()
 	elif sel >= 0 and sel < B.size(): B[sel].pressed.emit()
 func move(v: Vector2i) -> void:
@@ -135,6 +137,7 @@ func move(v: Vector2i) -> void:
 		elif menu.mode in ["ends", "about"]: menu.shelf.scroll_vertical += v.y * 90
 		elif menu.mode == "set": sets(v)
 		return
+	if ui.modal.visible and v.y and is_instance_valid(ui.card_s) and ui.card_b.size.y > ui.card_s.size.y + 4: ui.card_s.scroll_vertical += v.y * 60 # длинный лист листается стрелками
 	var B := btns(); if B.is_empty(): return
 	if sel < 0 or sel >= B.size(): sel = 0; return
 	var o: Rect2 = B[sel].get_global_rect(); var best := -1; var bd := 1e9; var d := Vector2(v)

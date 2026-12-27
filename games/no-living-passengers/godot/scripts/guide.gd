@@ -106,11 +106,12 @@ func station(p: Dictionary) -> void:
 	if my == g.run: only = -1; hold = false
 # ---------- первая ночь
 func night() -> void:
-	my = g.run; dead = false; seen = {}; var hd := ui.hud
+	my = g.run; dead = false; seen = {}; var hd := ui.hud; var cell := func(i: int) -> Rect2: return Rect2(hd.belt_x + hd.belt_c * i, hd.belt_r.position.y, hd.belt_c, hd.belt_r.size.y)
+	await rest(func(): return g.ui.info.visible and hd.task == g.task_now() and hd.task_t > 1.3) # записка-задание должна приехать, потом на неё показываем
 	await say(D.t("Здесь, вверху, всегда написано, что делать дальше."), "ok", func(): return hd.task_r)
 	await say(D.t("Слева направо: жар в печке, уголь, чай, батарейки, замки. Печка и батарейки мигают, когда кончаются."), "ok", func(): return hd.belt_r)
-	await say(D.t("Печка у левой двери вагона. Когда она гаснет, люди мёрзнут: подойди и подбрось угля."), "ok", func(): return Rect2(hd.belt_r.position, Vector2(hd.belt_r.size.x / 5.0, hd.belt_r.size.y)))
-	await say(D.t("Носи людям чай: стол с чайником напротив печки. Попутчик чай не пьёт, так его и узнаешь."), "ok", func(): return Rect2(hd.belt_r.position + Vector2(hd.belt_r.size.x * 0.4, 0), Vector2(hd.belt_r.size.x / 5.0, hd.belt_r.size.y)))
+	await say(D.t("Печка у левой двери вагона. Когда она гаснет, люди мёрзнут: подойди и подбрось угля."), "ok", cell.bind(0))
+	await say(D.t("Носи людям чай: стол с чайником напротив печки. Попутчик чай не пьёт, так его и узнаешь."), "ok", cell.bind(2))
 	await say(D.t("Говори с людьми. Красная метка над человеком или купе значит, что там нужна твоя помощь."), "ok")
 ## один раз, когда случилось впервые; ждёт, пока руки свободны
 func once(id: String, t: String, h := Callable(), still := Callable()) -> void:

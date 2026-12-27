@@ -45,7 +45,7 @@ func fit() -> void:
 	if mode in BRD:
 		var hd: String = "" if mode == "main" else D.t("НОВАЯ ИГРА?") if mode == "sure" else D.t("ПАУЗА"); var x0 := s.position.x + (s.size.x * 0.055 if land else 26.0)
 		if land:
-			var lw := s.size.x * 0.5; logo.put(lw, Vector2(x0, s.position.y + s.size.y * 0.085)); var y0 := logo.position.y + logo.size.y + 26 if mode == "main" else s.position.y + s.size.y * 0.2; var rh := minf(58, (s.end.y - 62 - y0) / maxi(1, R.size())) if mode == "main" else 58.0; list_f.setup(R, s.size.x * 0.46, int(rh * 0.72), rh, hd); list_f.position = Vector2(x0, y0)
+			var lw := minf(s.size.x * 0.5, s.size.y * 0.29 * Logo.W / Logo.H); logo.put(lw, Vector2(x0, s.position.y + s.size.y * 0.07)); var y0 := logo.position.y + logo.size.y + 16 if mode == "main" else s.position.y + s.size.y * 0.2; var rh := minf(58, (s.end.y - 62 - y0) / maxi(1, R.size())) if mode == "main" else 58.0; list_f.setup(R, s.size.x * 0.46, int(rh * 0.72), rh, hd); list_f.position = Vector2(x0, y0)
 		else:
 			logo.put(s.size.x - 40, Vector2(s.position.x + 20, s.position.y + s.size.y * 0.075)); var rh := 66.0; list_f.setup(R, s.size.x - 60, 44, rh, hd); list_f.position = Vector2(x0, s.end.y - list_f.size.y - 76)
 		foot.text = D.t("Лучше играть в наушниках. В игре есть скримеры.") if mode == "main" else D.t("Старое сохранение сотрётся. Открытые концовки останутся.") if mode == "sure" else D.t("Игра сохраняется в начале каждой ночи."); foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; foot.size = Vector2(s.size.x - x0 - 20, 30); foot.position = Vector2(x0 + 6, s.end.y - 46)
@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 	dim.visible = A.dim > 0.01; dim.queue_redraw(); var g := 1 - exp(-dt * 3.0); var C: Dictionary = {"set": {"yaw": 0.34, "x": 0.5, "pitch": 0.02, "fov": -0.12}, "ends": {"yaw": -0.3, "x": 0.9, "pitch": -0.02, "fov": -0.16}, "about": {"yaw": -0.12, "x": 0.0, "pitch": 0.28, "fov": 0.0}, "sure": {"yaw": 0.02, "x": 1.3, "pitch": 0.0, "fov": -0.2}}.get(m, {"yaw": 0.0, "x": 0.0, "pitch": 0.0, "fov": 0.0}); for q in cam: cam[q] += (C[q] - cam[q]) * g
 var heavy := 0.0
 func _shade() -> void: # тень слева под строками; на бумагах и паузе темнеет всё
-	heavy += ((0.88 if mode == "about" else 0.72 if mode in ["pause", "ends"] else 0.45 if mode in ["set", "sure"] else 0.0) - heavy) * 0.12; var s := dim.size; dim.draw_rect(Rect2(Vector2.ZERO, s), Color(UI.INK, heavy * A.dim)); var a := Color(UI.INK, 0.9 * A.dim); var b := Color(UI.INK, 0)
+	heavy += ((0.88 if mode == "about" else (0.72 if dim.size.x > dim.size.y else 0.86) if mode == "pause" else 0.72 if mode == "ends" else 0.45 if mode in ["set", "sure"] else 0.0) - heavy) * 0.12; var s := dim.size; dim.draw_rect(Rect2(Vector2.ZERO, s), Color(UI.INK, heavy * A.dim)); var a := Color(UI.INK, 0.9 * A.dim); var b := Color(UI.INK, 0)
 	if s.x > s.y: dim.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x * 0.66, 0), Vector2(s.x * 0.5, s.y), Vector2(0, s.y)]), PackedColorArray([a, b, b, a])); dim.draw_polygon(PackedVector2Array([Vector2(0, s.y - 120), Vector2(s.x, s.y - 120), s, Vector2(0, s.y)]), PackedColorArray([b, b, a, a]))
 	else: dim.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), Vector2(s.x, s.y * 0.42), Vector2(0, s.y * 0.42)]), PackedColorArray([a, a, b, b])); dim.draw_polygon(PackedVector2Array([Vector2(0, s.y * 0.45), Vector2(s.x, s.y * 0.45), s, Vector2(0, s.y)]), PackedColorArray([b, b, a, a]))
 func _pick(i: int) -> void:
@@ -108,7 +108,7 @@ func _ends() -> void:
 	var m := MarginContainer.new(); m.size_flags_horizontal = SIZE_EXPAND_FILL; for q in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + q, 18)
 	shelf.add_child(m); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); m.add_child(v); var e: Variant = D.load_k("ends"); var seen: Dictionary = e if e is Dictionary else {}; var ui: UI = game.ui; var h := ui._lab(36, UI.CREAM, true); h.text = D.t("КОНЦОВКИ"); v.add_child(h); var g := GridContainer.new(); g.columns = 2 if ui.land else 1; g.add_theme_constant_override("h_separation", 16); g.add_theme_constant_override("v_separation", 14); v.add_child(g)
 	for i in ENDS.size():
-		var k: String = ENDS[i]; var ok := seen.has(k); var t: Array = D.S.ends[k]; var p := Paper.new("tk", 12); p.size_flags_horizontal = SIZE_EXPAND_FILL; p.custom_minimum_size.y = 82 if ui.land else 96; if not ok: p.base = Color("#25383a")
+		var k: String = ENDS[i]; var ok := seen.has(k); var t: Array = D.S.ends[k]; var p := Paper.new("tk", 12); p.mouse_filter = MOUSE_FILTER_PASS; p.size_flags_horizontal = SIZE_EXPAND_FILL; p.custom_minimum_size.y = 82 if ui.land else 96; if not ok: p.base = Color("#25383a")
 		var b := VBoxContainer.new(); p.add_child(b); var a := ui._lab(28, Color("#8c2415") if ok else UI.CREAM, true); a.text = "%d. %s" % [i + 1, t[0] if ok else D.t("НЕ ОТКРЫТА")]; b.add_child(a); var c := ui._lab(16, UI.INK if ok else UI.GREEN.lightened(0.25)); c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.text = t[2] if ok else D.t("Сыграй иначе, чтобы её открыть."); b.add_child(c); g.add_child(p)
 		if ok: p.resized.connect(func(): p.punched = [Vector2(p.size.x - 26, 30)]; p.queue_redraw())
 	v.add_child(ui.btn(D.t("Назад"), "go", func(): open(from)))

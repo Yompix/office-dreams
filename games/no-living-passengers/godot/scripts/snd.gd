@@ -12,7 +12,8 @@ var bank: PackedByteArray
 var ix: Dictionary
 var cache := {}
 var duck_k := 1.0; var talk_k := 1.0; var live := false
-var tw: Tween; var hold := false
+var tw: Tween; var hold := false; var gen := 0
+var probe: Array[AudioStreamPlayer] = [] # проба голоса в настройках: реплику, что стоит на паузе, не трогает
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -20,7 +21,7 @@ func _ready() -> void:
 		AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	for i in 14: pool.append(_pl("Fx"))
-	for i in 2: mus.append(_pl("Music")); vo.append(_pl("Voice"))
+	for i in 2: mus.append(_pl("Music")); vo.append(_pl("Voice")); probe.append(_pl("Voice"))
 	bank = FileAccess.get_file_as_bytes("res://data/voice.bin"); ix = D.rj("res://data/voice.json")
 	apply()
 
@@ -34,7 +35,8 @@ func apply() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), v.call(D.cfg.mus) + linear_to_db(duck_k * talk_k) - 3.0)
 
 func fx(n: String, delay := 0.0, vol := 0.0, pitch := 1.0) -> void:
-	if delay > 0.0: await get_tree().create_timer(delay).timeout
+	if delay > 0.0: # на паузе ждёт, а после выхода в меню не догоняет
+		var g0 := gen; await get_tree().create_timer(delay, false).timeout; if g0 != gen: return
 	var k := n
 	if VARY.has(n):
 		var r := randi() % int(VARY[n]) + 1
@@ -68,7 +70,7 @@ func duck(k: float) -> void:
 
 ## Возвращает {ev: [[время, буква, рот]…], dur}. Рот и текст идут по тому же времени, что и голос.
 func speak(text: String, v: Dictionary) -> Dictionary:
-	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false)
+	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false); var P: Array[AudioStreamPlayer] = probe if v.get("probe", false) else vo
 	for i in n:
 		var c := L[i]; var id := ""; var vis: String = VIS.get(c, ""); var gap := 0.0
 		var nx := L[i + 1] if i + 1 < n else " "; var pv := L[i - 1] if i else " "
@@ -103,13 +105,13 @@ func speak(text: String, v: Dictionary) -> Dictionary:
 	var r := {} if mute else recorded(text, v)
 	if not r.is_empty(): # рот и буквы идут по живой записи: где тишина, рот закрыт
 		var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m; var x := int(e[0] * 25.0); if x < r.env.length() and r.env[x] == "0": e[2] = "m0"
-		live = true; vo[0].stream = r.w; vo[0].pitch_scale = 1.0; vo[0].volume_db = 2.0; vo[0].play()
-		if v.get("odd", false): vo[1].stream = r.w; vo[1].pitch_scale = 0.985; vo[1].volume_db = -9.0; vo[1].play()
+		live = true; P[0].stream = r.w; P[0].pitch_scale = 1.0; P[0].volume_db = 2.0; P[0].play()
+		if v.get("odd", false): P[1].stream = r.w; P[1].pitch_scale = 0.985; P[1].volume_db = -9.0; P[1].play()
 		return {"ev": ev, "dur": r.dur}
 	if not mute and buf.size() > 0:
 		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = buf
-		live = false; vo[0].stream = w; vo[0].pitch_scale = ps; vo[0].volume_db = 0.0; vo[0].play()
-		if v.get("odd", false): vo[1].stream = w; vo[1].pitch_scale = ps * 1.018; vo[1].volume_db = -3.0; vo[1].play()  # у попутчика голос чуть двоится
+		live = false; P[0].stream = w; P[0].pitch_scale = ps; P[0].volume_db = 0.0; P[0].play()
+		if v.get("odd", false): P[1].stream = w; P[1].pitch_scale = ps * 1.018; P[1].volume_db = -3.0; P[1].play()  # у попутчика голос чуть двоится
 	return {"ev": ev, "dur": t}
 
 ## записанные голоса: voices/<язык>.json {ключ: [длина, громкость по 25 знаков в секунду]}, файлы voices/<язык>/<ключ>.ogg. Нет записи — говорит слогами

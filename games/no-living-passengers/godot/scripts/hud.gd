@@ -2,7 +2,7 @@ class_name Hud extends Control
 ## Вещи проводника вместо строк: карманные часы, эмалевая табличка станции, поручение на бумажке, ремень с запасами, талон с выговорами.
 var ui: UI; var st := ""; var ck := ""; var count := false; var sec := 0.0; var tot := 1.0; var strikes := 0; var money := 0; var night := ""
 var task := ""; var old := ""; var task_t := 9.0   # новое поручение: старое зачёркивается, уезжает, приезжает новое
-var kit := {}; var was := {}; var pop := {}; var time := 0.0; var h := 58.0; var tk := 0.0; var task_r := Rect2(); var belt_r := Rect2(); var watch_r := Rect2(); var loss := 0; var loss_t := 9.0
+var kit := {}; var was := {}; var pop := {}; var time := 0.0; var h := 58.0; var tk := 0.0; var task_r := Rect2(); var belt_r := Rect2(); var belt_x := 0.0; var belt_c := 78.0; var watch_r := Rect2(); var loss := 0; var loss_t := 9.0
 ## проверка съела время: красное «–10 с» падает от часов
 func lose(n: int) -> void: loss = n; loss_t = 0.0
 func info_live() -> bool: return ui.info.visible and task_t < 1.4 or was_info != ui.info.visible
@@ -21,8 +21,8 @@ func set_money(n: int) -> void:
 	if n != money: pop.money = 0.7
 	money = n
 func ff() -> float: return ui.big
-func fit(t: String, f: Font, fs: int, w: float) -> int:
-	while fs > 11 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w: fs -= 1
+func fit(t: String, f: Font, fs: int, w: float, lo := 11) -> int:
+	while fs > lo and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w: fs -= 1
 	return fs
 func ic(n: String, p: Vector2, s: float, c: Color) -> void: var x := Icon.t(n); if x: draw_texture_rect(x, Rect2(p, Vector2(s, s)), false, c)
 static func cham(r: Rect2, k: float) -> PackedVector2Array:
@@ -90,7 +90,7 @@ func _belt(s: Rect2, W: float) -> void:
 	else: plate(r, UI.BROWN, UI.INK, 10.0)
 	for yy in [r.position.y + 5, r.end.y - 6]: # строчка по краям кожи
 		var q := r.position.x + 12; while q < r.end.x - 14: draw_line(Vector2(q, yy), Vector2(q + 7, yy), Color(UI.AMBER, 0.75), 1.5); q += 12
-	var x0 := r.position.x + (w - cell * K.size()) / 2; var cy := r.get_center().y; var fs := int(24 * ff())
+	var x0 := r.position.x + (w - cell * K.size()) / 2; belt_x = x0; belt_c = cell; var cy := r.get_center().y; var fs := int(24 * ff())
 	for i in K.size():
 		var k: String = K[i]; var v: float = kit[k]; var x := x0 + i * cell; var p: float = pop.get(k, 0.0); var low := k == "fire" and v < 0.7 or k == "batt" and v < 2; var c := UI.CREAM if v > 0 or k == "fire" else Color(UI.CREAM, 0.35); if low and int(time * 2.5) % 2 == 0: c = Color("#ff5128")
 		var sz := 30.0 + 10.0 * sin(minf(p, 0.5) / 0.5 * PI) if p > 0 else 30.0
