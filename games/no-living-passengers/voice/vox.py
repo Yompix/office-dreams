@@ -81,7 +81,8 @@ for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
     s = s[0].upper() + s[1:]
     if re.search(r'\d', s): print(f'ЦИФРЫ НЕ ПРОПИСАНЫ СЛОВАМИ {v} | {t}', flush=True) # цифры модель читает по-английски: дописать в NUM
     best = None; w, h0 = known[v]
-    for seed in (7, 21, 77):
+    for n, seed in enumerate((7, 21, 77, 5, 33, 101)):
+        if n > 2 and best and best[0] >= .79: break # явно плохое (съедено начало) пробуем ещё трижды
         a = trim(gen(V[v]['d'], s, seed, w))
         if len(a) < 4800: continue
         got, h = hear(a); q = close(s, got); cps = len(s) / (len(a) / 48000)
