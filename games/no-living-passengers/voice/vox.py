@@ -6,6 +6,7 @@ H = os.path.dirname(os.path.abspath(__file__)); lang, L = sys.argv[1:3]; only = 
 V = json.load(open(H + '/voices.json')); G = os.environ.get('OUT', H + '/../godot/voices'); OUT = f'{G}/{lang}'; J = f'{G}/{lang}.json'; SM = H + '/samples2'; os.makedirs(OUT, exist_ok=True); os.makedirs(SM, exist_ok=True); rec = json.load(open(J)) if os.path.exists(J) else {}; W1 = os.path.join(tempfile.mkdtemp(), 'a.wav')
 NUM = {'ru': [('613-го', 'шестьсот тринадцатого'), ('613-й', 'шестьсот тринадцатый'), ('613', 'шестьсот тринадцать'), ('№ ', 'номер ')], 'en': [('613', 'six thirteen'), ('No. ', 'number ')]}[lang]
 BASE = {'ru': 'Снег идёт уже сорок дней, а поезд всё едет. Говорят, у моря теплее.', 'en': 'It has been snowing for forty days, and the train just keeps going. They say it is warmer by the sea.'}
+OLD = {'ru': 'Ох, ноги мои, ноги. Сорок дней метёт, а поезд всё едет и едет. Садись рядом, погреемся.', 'en': 'Oh, my poor old legs. Forty days of snow, and the train just keeps on going. Sit by me, let us get warm.'} # старикам свой текст: на нём голос выходит старческий
 from faster_whisper import WhisperModel
 W = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
 norm = lambda t: re.sub(r'[^\w ]+', ' ', t.lower().replace('ё', 'е')).split()
@@ -21,6 +22,14 @@ def f0(a): # высота голоса, Гц: чтобы персонаж не �
         c = np.fft.irfft(np.abs(np.fft.rfft((x - x.mean()) * np.hanning(1024), 2048)) ** 2); c /= c[0] + 1e-9; l = 40 + np.argmax(c[40:267])
         if c[l] > .45: r.append(16000 / l)
     return float(np.median(r)) if r else 0.0
+def age(a): # насколько голос старческий: дрожь высоты и хрип (на слух не слышим, меряем)
+    r = []; q = []; e = np.sqrt(np.mean(a ** 2))
+    for i in range(0, len(a) - 800, 160):
+        x = a[i:i + 800]
+        if np.sqrt(np.mean(x ** 2)) < e * .5: r.append(0); continue
+        c = np.fft.irfft(np.abs(np.fft.rfft((x - x.mean()) * np.hanning(800), 2048)) ** 2); c /= c[0] + 1e-9; l = 40 + np.argmax(c[40:267]); q.append(c[l]); r.append(16000 / l if c[l] > .4 else 0)
+    r = np.array(r); d = [abs(np.log2(r[i + 1] / r[i])) for i in range(len(r) - 1) if r[i] and r[i + 1] and abs(np.log2(r[i + 1] / r[i])) < .3]
+    return float(np.mean(d) * 1200) if d else 0.0, float(np.mean(q)) # дрожь в центах за 10 мс, чистота 0..1
 def gen(d, s, seed, ref=None):
     if os.path.exists(W1): os.remove(W1)
     subprocess.run([X + '/lc/src/build/bin/llama-tts', '-t', T, '-m', X + '/vox/VoxCPM2-Q8_0.gguf', '-mm', X + '/vox/mmproj-VoxCPM2-BF16.gguf', '-s', str(seed), *(['--tts-speaker-file', ref] if ref else []), '-n', str(int(40 + len(s) * 1.6)), '-p', f'({d}){s}', '--output', W1], capture_output=True, stdin=subprocess.DEVNULL)
@@ -29,20 +38,32 @@ def hear(a48): a = np.interp(np.arange(0, len(a48), 3), np.arange(len(a48)), a48
 known = {}
 def ref(v):
     f = f'{SM}/{v}_{lang}.flac'
+    if not os.path.exists(f) and V[v].get('old'):
+        best = None
+        for seed in (11, 42, 5):
+            a = trim(gen(V[v]['d'], OLD[lang], seed)); g = f'{SM}/{v}_{lang}.s{seed}.flac'
+            if len(a) < 48000: continue
+            got, h = hear(a); q = close(OLD[lang], got); j, cl = age(np.interp(np.arange(0, len(a), 3), np.arange(len(a)), a)); sc = min(q, .9) + j / 60 - cl * .6 - (.5 if V[v]['g'] == 'm' and h > 190 or V[v]['g'] == 'f' and h < 140 else 0)
+            print(f'проба {v} s{seed}: слышно {q:.2f}, {h:.0f} Гц, дрожь {j:.0f}, чистота {cl:.2f}, {len(a) / 48000:.1f} с, итог {sc:.2f}', flush=True); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', '-', os.environ.get('TRY', '/tmp') + '/' + os.path.basename(g)], input=a.tobytes(), check=True)
+            if best is None or sc > best[0]: best = (sc, a)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', '-', f], input=best[1].tobytes(), check=True)
     if not os.path.exists(f):
         t = BASE[lang]; best = None
         old = f'{H}/samples/{v}_{lang}.flac'; want = f0(load(old, 16000)) if os.path.exists(old) else 0 # прежний голос роли: новый держится его высоты
+        oldw = os.path.join(os.path.dirname(W1), 'old_' + v + '.wav')
+        if want: subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', old, '-t', '8', oldw], check=True)
+        else: oldw = None
         for seed in (11, 42, 5):
-            a = trim(gen(V[v]['d'], t, seed))
+            a = trim(gen(V[v]['d'], t, seed, None if seed == 11 else oldw)) # не попал в высоту — берём тембр прежнего голоса, говорит новая модель
             if len(a) < 48000: continue
             got, h = hear(a); off = abs(np.log2(h / want)) if h and want else .5; q = close(t, got) - off * .5
             if best is None or q > best[0]: best = (q, a, h, seed)
-            if close(t, got) > .9 and off < .5: break
+            if close(t, got) > .9 and off < .4: break
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', '-', f], input=best[1].tobytes(), check=True); print(f'ОБРАЗЕЦ {v} {best[0]:.2f} {best[2]:.0f}/{want:.0f} Гц s{best[3]}', flush=True)
     w = os.path.join(os.path.dirname(W1), v + '.wav'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, w], check=True); return w, f0(load(f, 16000))
 if L == 'refs': # только образцы: vox.py ru refs
     for v in V:
-        if v != '_' and not re.match(r'[mf]\d$', v) and (not only or v in only): ref(v)
+        if v != '_' and (not re.match(r'[mf]\d$', v) or V[v].get('old')) and (not only or v in only): ref(v)
     sys.exit()
 for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
     if v not in V or re.match(r'[mf]\d$', v) and not only or only and v not in only or rec.get(k, [0, 0, 0])[2:] == [2] and os.path.exists(f'{OUT}/{k}.ogg'): continue

@@ -84,6 +84,6 @@ static func answer(p: Dictionary, f: String) -> String:
 	return fem(t.replace("{n}", p.name).replace("{to}", tk.get("to", p.to)).replace("{d}", tk.get("date", "")).replace("{b}", str(p.get("born", ""))).replace("{from}", p.get("from", "")).replace("{u}", d.get("pass", {}).get("until", "")).replace("{age}", str(int(p.get("age", 40)))), p.g)
 
 static func voice(p: Dictionary) -> Dictionary:
-	if not p.has("voice"): var s := int(p.sd) * 37 % 100 / 100.0; p.voice = {"g": p.g, "pitch": 0.9 + s * 0.28 - int(D.PEOPLE.get(p.look, 0)) * 0.03, "odd": p.rider and not p.kind}
-	p.voice.id = {"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(p.key, p.key) if p.has("key") else "%s%d" % [p.g, int(p.sd) % 3 + 1]; return p.voice # чей записанный голос
+	if not p.has("voice"): var s := int(p.sd) * 37 % 100 / 100.0; p.voice = {"g": p.g, "pitch": 0.9 + s * 0.28 - int(D.PEOPLE.get(p.look, 0)) * 0.03, "odd": p.rider and not p.kind, "old": int(p.get("age", 0)) >= 60 or int(D.PEOPLE.get(p.look, 0)) > 1 and p.get("key", "") != "vera7"}
+	p.voice.id = {"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(p.key, p.key) if p.has("key") else p.g + "4" if p.voice.old else "%s%d" % [p.g, int(p.sd) % 3 + 1]; return p.voice # чей записанный голос
 static func r0(p: Dictionary) -> bool: return p.rider and not p.kind  # «настоящий» попутчик

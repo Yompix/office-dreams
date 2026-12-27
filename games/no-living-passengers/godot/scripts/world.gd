@@ -176,14 +176,14 @@ func sync(st: Dictionary, dt: float) -> void:
 	var mn: Dictionary = st.get("mine", {}); mine.visible = false
 	if not mn.is_empty() and (mn.key == "" or figs.has(mn.key)):
 		var tf: bool = mn.live and mn.key != ""; var q := project((figs[mn.key] as Fig).palm() if tf else mn.at); if tf: mn.at = (figs[mn.key] as Fig).palm()
-		if q.z > 0: # кончики пальцев приходят точно к чужой руке
-			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
+		if q.z > 0: # кончики пальцев приходят точно к чужой руке; рукав уходит за край кадра, а не обрывается в воздухе
+			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; u = maxf(u, minf((s.x - hit.x) / 540.0, (s.y - hit.y) / 520.0)); var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
 			mine.size = mine.texture.get_size() * u; mine.pivot_offset = an * u; mine.rotation = mn.get("r", 0.0); mine.position = hit - an * u + off; mine.position.x = maxf(mine.position.x, 4.0) # чужая рука ушла за край — нашу и бумагу всё равно видно
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":
 		var lm := h != "tea"; var s := Vector2(size); var hn := "htea" if not lm else "hlamp" if s.x > s.y else "hlampp"; held.texture = tex(hn); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex[hn]; var b := sin(float(st.get("step", 0.0)) * 4.36) * 0.012 * s.y; var land := s.x > s.y
-		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * ((0.5 if lm else 0.45) if land else 0.45 if lm else 0.36) + b + held_l * s.x, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b) + sin(time * 1.5) * 0.004 * s.y + pow(1.0 - held_k, 2.0) * held.size.y * 0.8); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
+		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (-float(st.get("side", 0.0)) + (0.5 if lm else 0.45) if land else 0.45 if lm else 0.36) + b + held_l * s.x, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b) + sin(time * 1.5) * 0.004 * s.y + pow(1.0 - held_k, 2.0) * held.size.y * 0.8); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
 
 ## fov — по короткой стороне экрана; ox, oy — куда на экране (–1..1) поставить точку на расстоянии d
 func aim(c: Dictionary) -> void:

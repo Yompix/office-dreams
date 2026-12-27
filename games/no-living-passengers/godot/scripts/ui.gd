@@ -106,7 +106,7 @@ func layout() -> void:
 	var f := area(); var k := minf(f.size.x * 0.92 / 208.0, (f.size.y - 16) / 190.0); close.size = Vector2(208, 190) * k; close.position = f.get_center() - close.size / 2; close_fr.position = close.position - Vector2(5, 5); close_fr.size = close.size + Vector2(10, 10)
 	var q := maxf(size.x / 240.0, size.y / 290.0) * 1.1 if size.x < size.y else size.y / 290.0 * 1.5; full.size = Vector2(240, 290) * q; full.pivot_offset = full.size * Vector2(0.5, 0.45); full.position = size / 2 - full.pivot_offset
 	slip_p.size = Vector2(minf(fw - 40, 420), 0); slip_p.reset_size(); slip_p.size.x = minf(fw - 40, 420); if slip_tw == null or not slip_tw.is_running(): 
-		slip_p.position = Vector2(s.position.x + 20, s.position.y + (hud.h + 6 if info.visible else maxf(118.0, 84.0 + chips.size.y if chips.get_child_count() else 0.0)))
+		slip_p.position = Vector2(s.position.x + 20, s.position.y + (hud.h + 6 if info.visible else maxf(118.0, 84.0 + chips.size.y if chips.get_child_count() else 0.0 if desk_p.visible else hud.task_r.end.y - s.position.y + 10.0)))
 		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size

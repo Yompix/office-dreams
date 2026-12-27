@@ -7,11 +7,13 @@
  },
  "gleb": {
   "g": "m",
-  "d": "Very deep low-pitched male voice. Old stoker, about 65. Deep gravelly smoker's voice, gruff but kind, natural conversational pace, quiet."
+  "d": "Very old man, 80 years old, stoker. Aged, cracked, creaky, gravelly voice of an elderly grandfather, hoarse smoker's rasp, slight tremor, short breath, gruff but kind, unhurried.",
+  "old": 1
  },
  "zoya": {
   "g": "f",
-  "d": "Very old village grandmother, about 70. Soft, warm, slightly trembling voice, unhurried, tender."
+  "d": "Very old grandmother, 85 years old, from a village. Frail, thin, shaky, quavering elderly voice that cracks, weak breath, slow, tender and warm.",
+  "old": 1
  },
  "tolik": {
   "g": "m",
@@ -31,7 +33,8 @@
  },
  "prof": {
   "g": "m",
-  "d": "Elderly professor, about 62. Thin, lively, precise tenor, excited by his own ideas, dry humour."
+  "d": "Elderly professor, 78 years old. Thin, reedy, trembling old man's voice, slightly cracked, lively and excited by his own ideas, dry humour.",
+  "old": 1
  },
  "clerk": {
   "g": "m",
@@ -39,7 +42,8 @@
  },
  "boatman": {
   "g": "m",
-  "d": "Extremely deep low-pitched male bass voice. Ferryman, about 70. Very low hollow bass, calm like deep water, unhurried but natural pace."
+  "d": "Very old ferryman, 85 years old. Aged, hollow, deep croaking elderly voice, creaky and trembling, wheezy breath, slow and calm.",
+  "old": 1
  },
  "miner": {
   "g": "m",
@@ -80,7 +84,8 @@
  },
  "viggo": {
   "g": "m",
-  "d": "Man, about 58, former newsboy turned newsagent. Cracked, high, worn-out street-crier's voice, quick and curious, dry humour, slightly breathless."
+  "d": "Old newspaper seller, 75 years old. Cracked, high, worn-out elderly street-crier's voice, raspy and wheezy, quick and curious, dry humour.",
+  "old": 1
  },
  "gudrun": {
   "g": "f",
@@ -93,5 +98,15 @@
  "axel": {
   "g": "m",
   "d": "Man, about 29, truck driver who has not slept for three days. Light, hoarse tenor, fast, overly cheerful, teeth chattering, voice jumps up at the ends."
+ },
+ "m4": {
+  "g": "m",
+  "d": "Old grandfather, 80 years old. Aged, hoarse, creaky, trembling elderly voice, wheezy breath, slow, freezing, polite.",
+  "old": 1
+ },
+ "f4": {
+  "g": "f",
+  "d": "Old grandmother, 82 years old. Thin, shaky, quavering, cracked elderly voice, weak breath, slow, freezing, worried.",
+  "old": 1
  }
 }

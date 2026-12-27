@@ -11,7 +11,7 @@ func deep(id: String, o: Variant) -> void:
 	elif o is Array: for x in o: deep(id, x)
 	elif o is Dictionary: for k in o: if not k in NOT: deep(id, o[k])
 func run(tool: Node) -> void:
-	for l in ["ru", "en"]:
+	for l in ["ru"]: # озвучка только на русском (владелец, 27 дек)
 		D.set_lang(l); L = []; seen = {}; var S: Dictionary = D.S
 		for n in S.nights: deep("radio", n.radio)
 		for k: String in S.cast: deep({"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(k, k), S.cast[k])
@@ -19,7 +19,7 @@ func run(tool: Node) -> void:
 		for k: String in S.leftBy: add(k.trim_suffix("R"), S.leftBy[k])
 		for c: Dictionary in S.sellers: for k in ["hi", "first", "buy", "poor", "out", "bye", "fine", "tele", "seen", "talk"]: if c.has(k): deep(c.key, c[k])
 		var story := L.size()
-		for i in 3: for g: String in ["m", "f"]:
+		for i in 4: for g: String in ["m", "f"]:
 			var id := "%s%d" % [g, i + 1]; var f := func(t: String) -> void: for q in ["m", "f"] if "[[" in t else ["m"]: add(id, Folk.fem(t, g, q))
 			for k: String in ANY: for t: String in S[k]: f.call(t)
 			for src: String in ["q", "qR"]:

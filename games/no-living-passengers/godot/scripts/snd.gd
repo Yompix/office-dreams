@@ -70,7 +70,8 @@ func duck(k: float) -> void:
 
 ## Возвращает {ev: [[время, буква, рот]…], dur}. Рот и текст идут по тому же времени, что и голос.
 func speak(text: String, v: Dictionary) -> Dictionary:
-	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false); var P: Array[AudioStreamPlayer] = probe if v.get("probe", false) else vo
+	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); if v.get("old", false): g = "d" if g == "m" else "b" # дед и бабушка
+	var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false); var P: Array[AudioStreamPlayer] = probe if v.get("probe", false) else vo
 	for i in n:
 		var c := L[i]; var id := ""; var vis: String = VIS.get(c, ""); var gap := 0.0
 		var nx := L[i + 1] if i + 1 < n else " "; var pv := L[i - 1] if i else " "
