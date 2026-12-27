@@ -4,11 +4,12 @@ import json, sys, os, re, subprocess, difflib, tempfile
 import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); lang, L = sys.argv[1:3]; only = sys.argv[3].split(',') if len(sys.argv) > 3 else None; X = os.environ.get('VOX', '/home/user/tts2'); T = os.environ.get('T', '4'); STEPS = os.environ.get('STEPS', '0'); SR = int(os.environ.get('RATE', '32000')); Q = os.environ.get('Q', '2') # случайные пассажиры: RATE=24000 Q=0 STEPS=6, потом voice/crowd.py
 V = json.load(open(H + '/voices.json')); G = os.environ.get('OUT', H + '/../godot/voices'); OUT = f'{G}/{lang}'; J = f'{G}/{lang}.json'; SM = H + '/samples2'; os.makedirs(OUT, exist_ok=True); os.makedirs(SM, exist_ok=True); rec = json.load(open(J)) if os.path.exists(J) else {}; W1 = os.path.join(tempfile.mkdtemp(), 'a.wav')
-NUM = {'ru': [('613-го', 'шестьсот тринадцатого'), ('613-й', 'шестьсот тринадцатый'), ('613', 'шестьсот тринадцать'), ('№ ', 'номер ')], 'en': [('613', 'six thirteen'), ('No. ', 'number ')]}[lang]
+NUM = {'ru': [('613-го', 'шестьсот тринадцатого'), ('613-й', 'шестьсот тринадцатый'), ('613', 'шестьсот тринадцать'), ('№ ', 'номер '), ('12.01', 'двенадцатое января'), ('13.01', 'тринадцатое января'), ('14.01', 'четырнадцатое января'), ('15.01', 'пятнадцатое января'), ('16.01', 'шестнадцатое января'), ('40 км', 'сороковой километр')], 'en': [('613', 'six thirteen'), ('No. ', 'number ')]}[lang]
 BASE = {'ru': 'Снег идёт уже сорок дней, а поезд всё едет. Говорят, у моря теплее.', 'en': 'It has been snowing for forty days, and the train just keeps going. They say it is warmer by the sea.'}
 OLD = {'ru': 'Ох, ноги мои, ноги. Сорок дней метёт, а поезд всё едет и едет. Садись рядом, погреемся.', 'en': 'Oh, my poor old legs. Forty days of snow, and the train just keeps on going. Sit by me, let us get warm.'} # старикам свой текст: на нём голос выходит старческий
 from faster_whisper import WhisperModel
 W = WhisperModel('small', device='cpu', compute_type='int8', cpu_threads=2)
+DIG = [-1] + [i for i in range(W.hf_tokenizer.token_to_id('<|endoftext|>')) if re.search(r'\d', W.hf_tokenizer.decode([i]))] # проверка пишет числа словами, как в тексте
 norm = lambda t: re.sub(r'[^\w ]+', ' ', t.lower().replace('ё', 'е')).split()
 close = lambda a, b: difflib.SequenceMatcher(None, ' '.join(norm(a)), ' '.join(norm(b)), autojunk=False).ratio()
 def load(f, sr): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32)
@@ -41,7 +42,7 @@ def gen(d, s, seed, ref=None): # программа держит модель в
             if r.startswith('OK') and os.path.exists(W1): return load(W1, 48000)
         except BrokenPipeError: pass
     return np.zeros(0, np.float32)
-def hear(a48): a = np.interp(np.arange(0, len(a48), 3), np.arange(len(a48)), a48).astype(np.float32); return ' '.join(x.text for x in W.transcribe(a, language=lang, beam_size=1)[0]), f0(a)
+def hear(a48): a = np.interp(np.arange(0, len(a48), 3), np.arange(len(a48)), a48).astype(np.float32); return ' '.join(x.text for x in W.transcribe(a, language=lang, beam_size=1, suppress_tokens=DIG)[0]), f0(a)
 known = {}
 def ref(v):
     f = f'{SM}/{v}_{lang}.flac'
@@ -77,6 +78,8 @@ for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
     if v not in known: known[v] = ref(v)
     s = t
     for a, b in NUM: s = s.replace(a, b)
+    s = s[0].upper() + s[1:]
+    if re.search(r'\d', s): print(f'ЦИФРЫ НЕ ПРОПИСАНЫ СЛОВАМИ {v} | {t}', flush=True) # цифры модель читает по-английски: дописать в NUM
     best = None; w, h0 = known[v]
     for seed in (7, 21, 77):
         a = trim(gen(V[v]['d'], s, seed, w))
