@@ -1083,17 +1083,18 @@ func _search(id: String, loot: Callable) -> void:
 		var tw := create_tween(); tw.tween_method(func(x: float): mv[q[0]] = x; m.at = w3.mpt(q[0], loc) if x <= lim else m.at, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await tw.finished; if my != run: return
 	at = q[2]; mine.what = "r"; await slide(at, 0.0, 0.26); if my != run: return
 	var k: String = loot.call(); if k != "empty": Snd.fx("paper"); await slide(mine.at + Vector3(-0.09, -0.03, 0.0), -0.12, 0.25); if my != run: return
-	await hand("k" if k.begins_with("key") else "r" if k in ["empty", "hand", "suit", "doll"] else "g", at, 1.0, 0.0, 0.36); if my != run: return
+	await hand("k" if k.begins_with("key") else "r" if k in ["empty", "hand", "suit", "doll"] else TAKE.get(k, "g"), at, 1.0, 0.0, 0.36); if my != run: return
 	if k == "hand": Snd.fx("scare"); buzz(200); await say("", S.finds.hand, true)
 	elif k in ["suit", "doll"]: G.mercy += 0.5; await _tell(k, S.finds[k])
 	elif k.begins_with("key"): Snd.fx("coin"); await _tell(k, S.finds[k])
 	elif k == "empty": ui.slip(D.t("ПУСТО"), S.finds.empty)
 	else: await gain(k)
+const TAKE := {"coal": "o", "tea": "e", "batt": "y", "lut": "u"} # что видно в руке, когда нашёл (art/people.js SMALL)
 func rl() -> String: return Folk.pick(["coal", "lut", "tea", "batt", "empty", "empty", "lut"])
 func _pick_up(it: Dictionary) -> void:
 	var my := run; var at := Vector3(it.x, it.y + 0.03, it.z); await step_up(at, 0.7); if my != run: return
 	await hand("r", at, 0.0, 1.0, 0.3); if my != run: return
-	items = items.filter(func(x): return x.id != it.id); Snd.fx("paper"); await hand("n" if it.k is int else "k" if str(it.k).begins_with("key") else "v" if it.k == "glove" else "g", at, 1.0, 0.0, 0.4); if my != run: return
+	items = items.filter(func(x): return x.id != it.id); Snd.fx("paper"); await hand("n" if it.k is int else "k" if str(it.k).begins_with("key") else "v" if it.k == "glove" else TAKE.get(it.k, "g"), at, 1.0, 0.0, 0.4); if my != run: return
 	if it.k is int: await read_page(it.k)
 	elif it.k == "key6": find("key6"); Snd.fx("coin"); ui.slip(D.t("КЛЮЧ"), S.finds.key6); set_task()
 	elif it.k == "glove": G.glove = 1; Snd.fx("paper"); ui.slip(D.t("НАХОДКА"), S.finds.glove)
@@ -1162,11 +1163,14 @@ func _lock(c: Dictionary, x: float) -> void:
 	await hand("l", at, 0.0, 1.0, 0.34); if my != run: return
 	if c.p.any(func(p): return p.out): G.locks += 1; await hand("l", at, 1.0, 0.0, 0.3); return # успел встать и выйти
 	c.lock = true; Snd.fx("lock"); await hand("r", at, 1.0, 0.0, 0.3); if my == run: ui.slip(D.t("ЗАПЕРТО"), D.t("Из этого купе до утра никто не выйдет."))
+## ладонь ведёт по стеклу, и иней под ней сходит
+func rub(to: Vector3, r: float, s: float) -> void:
+	var a0: Vector3 = mine.at; var tw := create_tween(); tw.tween_method(func(k: float): w3.unfrost(a0.lerp(to, k)), 0.0, 1.0, s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await slide(to, r, s)
 ## стереть рукой иней или пар
 func wipe(at: Vector3, d: Vector3) -> void:
 	var my := run; await hand("f", at - d, 0.0, 1.0, 0.28); if my != run: return
-	Snd.fx("breath"); await slide(at + d, 0.12, 0.26); if my != run: return
-	await slide(at - d * 0.7 + Vector3(0, -0.1, 0), -0.08, 0.26); if my != run: return
+	Snd.fx("breath"); await rub(at + d, 0.12, 0.26); if my != run: return
+	await rub(at - d * 0.7 + Vector3(0, -0.1, 0), -0.08, 0.26); if my != run: return
 	await hand("f", at - d * 0.7 + Vector3(0, -0.1, 0), 1.0, 0.0, 0.26)
 func _window() -> void:
 	var my := run; var at := Vector3(11.2, 1.5, 0.02); await face(11.2, 0.85, at); if my != run: return

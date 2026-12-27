@@ -60,6 +60,7 @@ func load_room(id: String) -> void:
 		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.8, 1.22); stove.omni_range = 3.6; root.add_child(stove); fire = Solid.prop("fire", mats); fire.position = Vector3(2.19, 0.485, 1.503); fire.rotation.y = PI; root.add_child(fire)
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
+	frost = null; if id == "w7": _frost()
 	hard = float(R.get("hard", 0.0)); var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
 	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out)
 	if R.out and id != pr_room: pr_room = id; no_prints() # заглянули в вагон и вернулись: следы на месте
@@ -88,7 +89,7 @@ func mover(n: String, k: float) -> void:
 func mpt(n: String, v: Vector3) -> Vector3: return (movers[n].n as Node3D).transform * v # где сейчас точка этой части
 ## горсть искр, снега или угольной пыли
 func burst(at: Vector3, tx: String, glow: bool, dir: Vector3, n := 24, sz := 0.014) -> void:
-	var c := CPUParticles3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE * sz; c.mesh = bm; var m := Fig.mat(tex(tx)); mats.append(m); c.material_override = m; c.color = Color(0, 1, 0) if glow else Color(1, 1, 1); c.amount = n; c.one_shot = true; c.explosiveness = 0.85; c.lifetime = 0.8; c.direction = dir; c.spread = 38.0; c.initial_velocity_min = 0.5; c.initial_velocity_max = 1.5; c.gravity = Vector3(0, 0.6 if glow else -4.0, 0); c.scale_amount_min = 0.4; c.scale_amount_max = 1.3; c.angular_velocity_max = 300.0; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(c); c.position = at; c.emitting = true
+	var c := CPUParticles3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.005, 0.02, 0.005) if glow else Vector3.ONE * sz; c.mesh = bm; c.particle_flag_align_y = glow; var m := Fig.mat(tex(tx)); mats.append(m); c.material_override = m; c.color = Color(0, 1, 0) if glow else Color(1, 1, 1); c.amount = n; c.one_shot = true; c.explosiveness = 0.85; c.lifetime = 0.8; c.direction = dir; c.spread = 38.0; c.initial_velocity_min = 0.5; c.initial_velocity_max = 1.5; c.gravity = Vector3(0, 0.6 if glow else -4.0, 0); c.scale_amount_min = 0.4; c.scale_amount_max = 1.3; c.angular_velocity_max = 0.0 if glow else 300.0; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(c); c.position = at; c.emitting = true
 	await get_tree().create_timer(1.2, false).timeout
 	mats.erase(m); if is_instance_valid(c): c.queue_free()
 
@@ -131,6 +132,21 @@ func _windows() -> void:
 		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = load("res://shaders/window.gdshader"); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
 
+## иней на стёклах коридора и на зеркале: перья от краёв к середине; где провели ладонью, чисто, через полминуты затягивает
+var frost: ShaderMaterial; var rubs: PackedVector4Array = []; var rub_i := 0
+func _frost() -> void:
+	rubs = []; rubs.resize(32); rubs.fill(Vector4(0, -9, 0, -99)); rub_i = 0; frost = ShaderMaterial.new(); frost.shader = load("res://shaders/frost.gdshader"); frost.set_shader_parameter("rubs", rubs); frost.set_shader_parameter("tex", tex("rime"))
+	var P := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray()
+	var q := func(c: Vector3, w: float, h: float, d: float, o: float):
+		for v: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]: P.append(c + Vector3(v.x * w, v.y * h, 0)); U.append(v); C.append(Color(d, o, 0))
+	for w in R.win: if w[1] < 0.5 and w[2] > 0: q.call(Vector3(w[0], w[3] + 0.53, w[4] + 0.004), 0.55, 0.47, 0.95 if absf(w[0] - 11.2) < 0.1 else 0.5, 0.0)
+	q.call(Vector3(13.71, 1.6, 1.483), 0.255, 0.38, 0.85, 1.0)
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = frost; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+func unfrost(at: Vector3) -> void:
+	if frost == null: return
+	var l := rubs[(rub_i + 31) % 32]; if time - l.w < 1.0 and Vector2(l.x - at.x, l.y - at.y).length() < 0.02: return
+	rubs[rub_i] = Vector4(at.x, at.y, at.z, time); rub_i = (rub_i + 1) % 32; frost.set_shader_parameter("rubs", rubs)
+
 ## дверь купе: настоящая створка с обвязкой, стеклом и номером; замок навешивается со стороны коридора
 func _door(d: Dictionary) -> Dictionary:
 	var n := Solid.prop(d.t, mats); n.position = Vector3(d.x, 0, d.z); root.add_child(n)
@@ -153,6 +169,7 @@ func sync(st: Dictionary, dt: float) -> void:
 		var ht := clampf(heat_v, 0.0, 1.6) / 1.6; fire.visible = ht > 0.01; fire.scale = Vector3(1.0, (0.3 + 0.7 * ht) * (1.0 + 0.09 * sin(time * 11.0) + 0.07 * sin(time * 6.1)), 0.6)
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
 	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (clampf(pw * 1.6, 0.12, 1.0) if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
+	if frost: frost.set_shader_parameter("now", time); frost.set_shader_parameter("pw", pw); frost.set_shader_parameter("view", int(st.get("view", 0)))
 	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0)); winm.set_shader_parameter("view", int(st.get("view", 0)))
 	near_l.light_energy = 0.85 * float(st.get("near", 1.0)) if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
 	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 9.0) * (1.0 if randf() > 0.015 else 0.4)
