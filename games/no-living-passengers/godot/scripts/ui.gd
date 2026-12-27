@@ -261,6 +261,8 @@ func show_close(tex: Texture2D, frame: int, cols: int, rows: int, p: String) -> 
 	if tex == null: close.visible = false; close_fr.visible = false; return
 	if cols * rows > 1: var a := AtlasTexture.new(); var s := tex.get_size() / Vector2(cols, rows); a.atlas = tex; a.region = Rect2(Vector2(frame % cols, frame / cols) * s, s); close.texture = a
 	else: close.texture = tex
+	if not close.visible: # картинка подносится к глазам, а не возникает
+		for q: Control in [close, close_fr]: q.pivot_offset = Vector2(q.size.x * 0.5, q.size.y * 1.1); q.scale = Vector2(0.45, 0.45); q.rotation = 0.12; var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.tween_property(q, "scale", Vector2.ONE, 0.32); t.tween_property(q, "rotation", 0.0, 0.32)
 	pal(close_m, p); close.visible = true; close_fr.visible = true
 func show_full(look: String, frame: int) -> void:
 	full.visible = look != ""; full_bg.visible = look != ""

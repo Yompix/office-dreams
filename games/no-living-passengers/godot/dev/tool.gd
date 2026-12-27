@@ -16,6 +16,7 @@ func _ready() -> void:
 		"check": load("res://dev/check.gd").new().run(self)
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
+		"use": var us: Node = load("res://dev/use.gd").new(); add_child(us); us.run(self)
 		"perf": var pf: Node = load("res://dev/perf.gd").new(); add_child(pf); pf.run(self)
 		"hands": var hn: Node = load("res://dev/hands.gd").new(); add_child(hn); hn.run(self)
 func fr(n := 4) -> void: for i in n: await get_tree().process_frame
@@ -43,6 +44,10 @@ func shots() -> void:
 	if on.call("w5"): cam("w5", 1.0, 1.5, 1.57, [mk.call("widow", 5.0, 1.5, {"odd": 0.8})], {"beam": 1.0, "hold": "lamp", "power": 0.2}); await snap("w5", 24)
 	if on.call("w8"): cam("w8", 11.0, 1.5, -1.57, [mk.call("prof", 8.4, 2.5, {"pose": "sit", "shut": true})], {"beam": 1.0, "hold": "lamp"}); await snap("w8", 24)
 	if on.call("loco"): cam("loco", 0.8, 1.5, 1.5); await snap("loco")
+	if on.call("gust"): game.gleb_shot(Folk.story("gleb", 0)); game.ui.say_show("Густав", "Вот печка. Пока она горит, люди в вагоне доживут до утра, поэтому за углём следи."); await snap("st_h", 120)
+	if on.call("stove"): # печка: как видна при входе, вплотную, с откидного места; ларёк глазами игрока
+		cam("w7", 4.0, 0.75, -1.25); await snap("st_a", 20); cam("w7", 2.2, 0.55, 0.0, [], {}, 1.6, -0.15); await snap("st_b", 20); cam("w7", 8.0, 0.75, -1.57); await snap("st_c", 20); game.set_shot({"room": "w7", "wide": false, "cam": game.rest_cam()}); await snap("st_d", 20); cam("w7", 2.1, 1.0, 0.0, [], {}, 1.6, -0.35); await snap("st_e", 20); game.G.heat = 0.0; cam("w7", 2.42, 0.3, -0.15, [], {"heat": 0.0}, 1.14, -0.14); await snap("st_f", 20); cam("w7", 2.42, 0.3, -0.15, [], {"heat": 0.4}, 1.14, -0.14); await snap("st_g", 20)
+		for n in 4: var sp: Dictionary = D.W.rooms["perron%d" % n].spots; cam("perron%d" % n, sp.shop[0], sp.shop[1] - 1.0, 0.0, [mk.call(D.S.sellers[n].key, sp.seller[0], sp.seller[1], {"y": sp.seller[2], "face": PI})], {}, 1.6, -0.25); await snap("sh%d" % n, 20)
 	if on.call("tea"): cam("w7", 1.5, 0.75, 1.5, [mk.call("tolik", 3.6, 0.9)], {"hold": "tea"}); await snap("tea")
 	for n in 5: if on.call("w%d_" % n) or on.call("walls"): # станция по кругу: вид от двери, вдоль, к ларьку, назад, крупно ларёк и деталь
 		var rr: Dictionary = D.W.rooms["perron%d" % n]; var sp: Dictionary = rr.spots; var cr: Array = rr.crowd; var pp := []; var who := ["m03", "f05", "major", "boatman", "m07", "f02"]; for i in 6: pp.append(mk.call(who[i], cr[i][0], cr[i][1], {"tracks": true, "puff": true}))

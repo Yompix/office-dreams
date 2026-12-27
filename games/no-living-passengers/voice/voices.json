@@ -2,12 +2,12 @@
  "_": "Голоса для озвучки: ключ = p.voice.id в folk.gd. Каждый голос придумывается по описанию, живых людей не копируем. pitch/odd в игре на записи не действуют.",
  "radio": {
   "g": "m",
-  "d": "Middle-aged male train master heard over an old cabin radio. Low, dry, exhausted, steady; short pauses, no emotion, slightly hoarse.",
+  "d": "Low-pitched deep male voice. Middle-aged male train master heard over an old cabin radio. Low, dry, exhausted, steady; short pauses, no emotion, slightly hoarse.",
   "fx": "radio"
  },
  "gleb": {
   "g": "m",
-  "d": "Old stoker, about 65. Deep gravelly smoker's voice, gruff but kind, natural conversational pace, quiet."
+  "d": "Very deep low-pitched male voice. Old stoker, about 65. Deep gravelly smoker's voice, gruff but kind, natural conversational pace, quiet."
  },
  "zoya": {
   "g": "f",
@@ -39,15 +39,15 @@
  },
  "boatman": {
   "g": "m",
-  "d": "Ferryman, about 70. Very low hollow bass, calm like deep water, unhurried but natural pace."
+  "d": "Extremely deep low-pitched male bass voice. Ferryman, about 70. Very low hollow bass, calm like deep water, unhurried but natural pace."
  },
  "miner": {
   "g": "m",
-  "d": "Adult man, mine foreman, about 43. Deep rough baritone, dust in the throat, blunt, short sentences."
+  "d": "Deep low-pitched male voice. Adult man, mine foreman, about 43. Deep rough baritone, dust in the throat, blunt, short sentences."
  },
  "major": {
   "g": "m",
-  "d": "Railway inspector, about 48. Cold authoritative baritone, crisp and restrained, dangerous politeness."
+  "d": "Low-pitched male voice. Railway inspector, about 48. Cold authoritative baritone, crisp and restrained, dangerous politeness."
  },
  "vera": {
   "g": "f",

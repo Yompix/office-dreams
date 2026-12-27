@@ -12,6 +12,8 @@ var R: Dictionary
 var lamps: Array = []; var fusem: ShaderMaterial; var palm := false
 var mats: Array[ShaderMaterial] = []
 var doors: Array = []
+var movers := {} # подвижные части комнаты: дверца печки, кран, крышки, рычаг; имя → {n, t, r, p, g} (art/world.js, mv)
+var heat_v := 1.5
 var cabs: Array[Node3D] = []
 var win: MeshInstance3D
 var winm: ShaderMaterial
@@ -23,7 +25,7 @@ var pr_i := 0; var pr_m := 0
 var my_step := -1
 const PN := 220
 var props := {}
-var stove: OmniLight3D
+var stove: OmniLight3D; var fire: Node3D
 var near_l: OmniLight3D
 var time := 0.0
 var speed := 1.0
@@ -50,12 +52,12 @@ func tex(n: String) -> Texture2D: return load("res://tex/%s.png" % n)
 func load_room(id: String) -> void:
 	if id == room: return
 	room = id; R = D.W.rooms[id]; for c in root.get_children(): c.queue_free()
-	lamps.clear(); mats.clear(); doors.clear(); cabs.clear(); figs.clear(); props.clear(); win = null; stove = null
+	lamps.clear(); mats.clear(); doors.clear(); cabs.clear(); figs.clear(); movers.clear(); props.clear(); win = null; stove = null
 	train = null; for t: String in R.s: _mesh(R.s[t], t)
 	for l in R.lights:
 		var o := OmniLight3D.new(); o.position = Vector3(l[0], l[1], l[2]); o.omni_range = l[3] * 1.35; o.omni_attenuation = 0.35; root.add_child(o); lamps.append(o)
 	if id == "w7":
-		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.75, 1.35); stove.omni_range = 2.6; root.add_child(stove)
+		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.8, 1.22); stove.omni_range = 3.6; root.add_child(stove); fire = Solid.prop("fire", mats); fire.position = Vector3(2.19, 0.485, 1.503); fire.rotation.y = PI; root.add_child(fire)
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
 	hard = float(R.get("hard", 0.0)); var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
@@ -68,12 +70,27 @@ func _mesh(ref: Array, t: String) -> void:
 	if t.contains("~c"):   # нутро купе: за закрытой дверью его не видно, и рисовать незачем
 		var i := int(t.get_slice("~c", 1)); while cabs.size() <= i: var n := Node3D.new(); root.add_child(n); cabs.append(n)
 		cabs[i].add_child(mi)
+	elif t.contains("~m"):
+		var nm := t.trim_suffix("!").trim_suffix("^").get_slice("~m", 1)
+		if not movers.has(nm): var q: Dictionary = R.mv[nm]; var a: Array = q.t; var b := Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11])); var n := Node3D.new(); root.add_child(n); movers[nm] = {"n": n, "t": b, "r": Vector3(q.r[0], q.r[1], q.r[2]), "p": Vector3(q.p[0], q.p[1], q.p[2]), "g": bool(q.g)}; mover(nm, 0.0)
+		movers[nm].n.add_child(mi); mi.transform = (movers[nm].t as Transform3D).affine_inverse()
 	elif t.contains("~"):
 		if train == null or not is_instance_valid(train):
 			train = Node3D.new(); root.add_child(train); for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; train.add_child(o)
 		train.add_child(mi)
 	else: root.add_child(mi)
 	if t == "fuse": fusem = mi.material_override; palm = false
+
+## часть на доле пути k: 0 — закрыто, 1 — открыто
+func mover(n: String, k: float) -> void:
+	var m: Dictionary = movers[n]; m.k = k; var b := Basis.from_euler(m.r * k); if m.g: b = b.scaled(Vector3(1, maxf(k, 0.001), 1)); m.n.visible = k > 0.01
+	(m.n as Node3D).transform = (m.t as Transform3D) * Transform3D(b, m.p * k)
+func mpt(n: String, v: Vector3) -> Vector3: return (movers[n].n as Node3D).transform * v # где сейчас точка этой части
+## горсть искр, снега или угольной пыли
+func burst(at: Vector3, tx: String, glow: bool, dir: Vector3, n := 24, sz := 0.014) -> void:
+	var c := CPUParticles3D.new(); var bm := BoxMesh.new(); bm.size = Vector3.ONE * sz; c.mesh = bm; var m := Fig.mat(tex(tx)); mats.append(m); c.material_override = m; c.color = Color(0, 1, 0) if glow else Color(1, 1, 1); c.amount = n; c.one_shot = true; c.explosiveness = 0.85; c.lifetime = 0.8; c.direction = dir; c.spread = 38.0; c.initial_velocity_min = 0.5; c.initial_velocity_max = 1.5; c.gravity = Vector3(0, 0.6 if glow else -4.0, 0); c.scale_amount_min = 0.4; c.scale_amount_max = 1.3; c.angular_velocity_max = 300.0; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(c); c.position = at; c.emitting = true
+	await get_tree().create_timer(1.2, false).timeout
+	mats.erase(m); if is_instance_valid(c): c.queue_free()
 
 # ---------- следы ----------
 var pr_room := ""
@@ -130,7 +147,10 @@ func sync(st: Dictionary, dt: float) -> void:
 		if out and i == int(R.get("fire", -1)): fl = 1.25 + 0.3 * sin(time * 11.0) * sin(time * 7.3) + 0.12 * randf()
 		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
 	if room == "w7" and fusem and palm != bool(st.get("palm", false)): palm = not palm; fusem.set_shader_parameter("tex", tex("fuse2" if palm else "fuse"))
-	if stove: stove.light_energy = clampf(st.get("heat", 1.5), 0.0, 1.6) * (0.5 + 0.08 * sin(time * 13.0))
+	heat_v = lerpf(heat_v, st.get("heat", 1.5), minf(1.0, dt * 5.0)); for n: String in movers: var k: float = st.get("mv", {}).get(n, 0.0); if k != movers[n].k: mover(n, k)
+	if stove: stove.light_energy = clampf(heat_v, 0.0, 1.6) * (0.85 + 0.09 * sin(time * 13.0) + 0.06 * sin(time * 7.3))
+	if stove: # огонь виден: чем меньше жара, тем он ниже; погасла печка — темно
+		var ht := clampf(heat_v, 0.0, 1.6) / 1.6; fire.visible = ht > 0.01; fire.scale = Vector3(1.0, (0.3 + 0.7 * ht) * (1.0 + 0.09 * sin(time * 11.0) + 0.07 * sin(time * 6.1)), 0.6)
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
 	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (clampf(pw * 1.6, 0.12, 1.0) if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
 	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0)); winm.set_shader_parameter("view", int(st.get("view", 0)))
@@ -154,11 +174,11 @@ func sync(st: Dictionary, dt: float) -> void:
 		else: m.position = Vector3(it.x, 0.004 if it.y < 0.2 else it.y - 0.02, it.z)   # y в game.gd — чуть выше опоры: пол 0,05, стол 0,8
 	for k in props.keys(): if not seen.has(k): props[k].queue_free(); props.erase(k)
 	var mn: Dictionary = st.get("mine", {}); mine.visible = false
-	if not mn.is_empty() and figs.has(mn.key):
-		var q := project((figs[mn.key] as Fig).palm() if mn.live else mn.at); if mn.live: mn.at = (figs[mn.key] as Fig).palm()
+	if not mn.is_empty() and (mn.key == "" or figs.has(mn.key)):
+		var tf: bool = mn.live and mn.key != ""; var q := project((figs[mn.key] as Fig).palm() if tf else mn.at); if tf: mn.at = (figs[mn.key] as Fig).palm()
 		if q.z > 0: # кончики пальцев приходят точно к чужой руке
-			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
-			mine.size = Vector2(460, 600) * u; mine.position = hit - Vector2(120, 150) * u + off; mine.position.x = maxf(mine.position.x, 4.0) # чужая рука ушла за край — нашу и бумагу всё равно видно
+			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
+			mine.size = mine.texture.get_size() * u; mine.pivot_offset = an * u; mine.rotation = mn.get("r", 0.0); mine.position = hit - an * u + off; mine.position.x = maxf(mine.position.x, 4.0) # чужая рука ушла за край — нашу и бумагу всё равно видно
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":

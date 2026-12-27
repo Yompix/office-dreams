@@ -5,7 +5,6 @@ const ALL := ["breath", "eyes", "teeth", "hands"]
 const GOOD := ["bread", "cloth", "book", "photo", "shoes", "tool"]
 const ODD := ["tickets", "earth", "buttons", "empty", "hats"]
 const PLAN := [["H", "zoya", "R", "F", "tolik"], ["T", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
-const FEM := {"ехал": "ехала", "нашёл": "нашла", "надевал": "надевала", "забыл": "забыла", "считал": "считала", "выбирал": "выбирала", "проверял": "проверяла", "попросил": "попросила", "лежал": "лежала", "доехал": "доехала", "просрочен": "просрочена", "допил": "допила", "обронил": "обронила"}
 static var uid := 1
 
 static func pick(a: Array) -> Variant: return a[randi() % a.size()]
@@ -19,18 +18,15 @@ static func plan(N: int) -> Array:
 	var L: Array = PLAN[N].duplicate(); if N == 0: return [L[0]] + mix(L.slice(1))
 	return mix(L.slice(0, 3)) + L.slice(3) if N == 4 else mix(L)
 static func mix(a: Array) -> Array: var b := a.duplicate(); b.shuffle(); return b
-static func fem(t: String, g: String) -> String:
-	if g != "f" or D.lang != "ru": return t
-	for k: String in FEM:
-		if k == "просрочен" and not t.begins_with("Я не"): continue
-		for q: String in [k, k.substr(0, 1).to_upper() + k.substr(1)]:
-			var i := t.find(q)
-			while i >= 0:
-				var e := i + q.length(); var a := i == 0 or not _let(t[i - 1]); var b := e >= t.length() or not _let(t[e])
-				if a and b: var r2: String = FEM[k]; t = t.substr(0, i) + (r2 if q[0] == k[0] else r2.substr(0, 1).to_upper() + r2.substr(1)) + t.substr(e)
-				i = t.find(q, i + q.length())
+## {замёрз|замёрзла} — по полу того, кто говорит; [[он|она]] — по полу того, о ком речь
+static func fem(t: String, g: String, about := "") -> String: return _two(_two(t, "[[", "]]", about) if about != "" else t, "{", "}", g)
+static func _two(t: String, a: String, b: String, g: String) -> String:
+	var i := t.find(a)
+	while i >= 0:
+		var e := t.find(b, i); if e < 0: break
+		var q := t.substr(i + a.length(), e - i - a.length()).split("|"); if q.size() == 2: t = t.substr(0, i) + q[1 if g == "f" else 0] + t.substr(e + b.length())
+		i = t.find(a, i + 1 if q.size() != 2 else i)
 	return t
-static func _let(c: String) -> bool: var u := c.to_lower().unicode_at(0); return u >= 1072 and u <= 1103 or u == 1105
 
 static func signs(N: int) -> Array: return ALL.slice(0, mini(4, N + 1))
 
@@ -45,7 +41,7 @@ static func docs(p: Dictionary, c: Dictionary, N: int) -> Dictionary:
 static func story(key: String, N: int) -> Dictionary:
 	var c: Dictionary = D.S.cast[key]; var rider: bool = randf() < 0.5 if c.get("rand", false) else bool(c.get("rider", false)); var p := c.duplicate(true); uid += 1
 	p.merge({"key": key, "id": uid, "sd": uid, "look": c.get("look", key), "rider": rider, "kind": bool(c.get("kind", false)), "g": c.get("g", "m")}, true)
-	p.to = c.get("to", pick(D.S.route)); p.signs = c.get("signs", {}).duplicate(); p.bag = (c.bag if c.has("bag") else mix(ODD if rider else GOOD)).slice(0, 3); p.q = c.get("q", {}); p.check = c.get("check", {})
+	p.to = c.get("to", pick(D.S.route)); p.signs = c.get("signs", {}).duplicate(); p.bag = (c.bag if c.has("bag") else mix(ODD if rider else GOOD)).slice(0, 3); p.q = c.get("q", {}).duplicate(); p.check = c.get("check", {})
 	if p.get("flaw", "") == "none" and key != "tolik": p.flaw = ""
 	if c.get("rand", false) and rider: var s := mix(signs(N)); p.signs = {s[0]: 1}; p.signs[s[1 % s.size()]] = 1; p.talk = c.get("talkR", c.get("talk", []))
 	return docs(p, c, N)
@@ -62,7 +58,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		var s := mix(signs(N)); for k in s.slice(0, 1 if N < 1 else 2 if N < 3 else 3): p.signs[k] = 1
 		if randf() < 0.75: p.bag[randi() % 3] = pick(ODD)
 		p.age = age + randi_range(12, 26)
-	if kind == "T": var s: String = "breath" if N == 1 else pick(signs(N)); var tr: Array = D.S.trap[s]; p.signs[s] = 1; p.bag[randi() % 3] = tr[0]; p.check[s] = D.S.trapF.get(s, tr[1]) if g == "f" else tr[1]
+	if kind == "T": var s: String = "breath" if N == 1 else pick(signs(N)); var tr: Array = D.S.trap[s]; p.signs[s] = 1; p.bag[randi() % 3] = tr[0]; p.check[s] = tr[1]
 	docs(p, {}, N)
 	if kind == "F" or rider and N > 0 and randf() < 0.35:
 		var L := ["name", "date"]; if N > 0: L.append("to")

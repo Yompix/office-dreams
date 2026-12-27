@@ -89,16 +89,16 @@ func station(p: Dictionary) -> void:
 			await g.say(D.t("Радио"), t, true); if dead or my != g.run: break
 		if my == g.run: g.busy = false
 	await say(D.t("Подойди к человеку, над которым красная метка. Можно просто коснуться его.") if mob else D.t("Подойди к человеку, над которым красная метка."), "free", func(): return at(a.x, 1.95, a.z), func(): return g.busy or g.near().get("id", "") == "p%d" % p.id, true)
-	await say(D.t("Нажми «Проверить»: он отдаст билет и паспорт.") if mob else D.t("Нажми A: он отдаст билет и паспорт.") if pad else D.t("Нажми E или левую кнопку мыши: он отдаст билет и паспорт."), "free", func(): return ui.act_r if ui.act.show else Rect2(), func(): return g.busy)
+	await say(D.t("Нажми «Проверить», чтобы попросить билет и паспорт.") if mob else D.t("Нажми A, чтобы попросить билет и паспорт.") if pad else D.t("Нажми E или левую кнопку мыши, чтобы попросить билет и паспорт."), "free", func(): return ui.act_r if ui.act.show else Rect2(), func(): return g.busy)
 	if not await rest(func(): return sv.call() and ui.desk_p.visible and ui.desk_k >= 1.0 or p.st != "wait"): return
 	await say(D.t("Билет. Имя должно быть как в паспорте. Число сегодняшнее: %s.") % g.today(), "ok", pap.bind("tk"), out)
 	await say(D.t("Паспорт. Имена совпадают? О любой строке можно спросить: просто нажми на неё."), "ok", pap.bind("pp"), out)
-	await say(D.t("Живой он или нет, покажет стекло. Каждая проверка тратит время до отправления, эта 10 секунд. Нажми «Стекло»."), "press", func(): return bt(D.t("Стекло")), func(): return p.used.has("breath") or out.call())
+	await say(D.t("Бумаги бывают и у мертвецов. Нажми «Стекло»: поднесёшь зеркальце к губам пассажира. Это займёт 10 секунд стоянки."), "press", func(): return bt(D.t("Стекло")), func(): return p.used.has("breath") or out.call())
 	await rest(func(): return p.chips.size() > 0 and not g.sv.busy or out.call())
-	await say(D.t("Запотело: человек живой. Если стекло чистое, это попутчик, мертвец. Ему откажи."), "ok", func(): return Rect2(ui.chips.get_child(0).get_global_rect()) if ui.chips.get_child_count() else Rect2(), out)
+	await say(D.t("Запотело: человек живой. Если стекло чистое, перед тобой попутчик, то есть мертвец. Таких в вагон не пускай."), "ok", func(): return Rect2(ui.chips.get_child(0).get_global_rect()) if ui.chips.get_child_count() else Rect2(), out)
 	await say(D.t("Имя верное, число верное, человек живой. Нажми «Впустить»."), "press", func(): return bt(D.t("Впустить")), out)
 	await rest(func(): return bt(D.t("Купе %d").left(4)).size.x > 0 or p.st != "wait")
-	await say(D.t("Выбери купе, в котором он поедет до утра."), "free", Callable(), func(): return p.st != "wait")
+	await say(D.t("Выбери купе на эту ночь."), "free", Callable(), func(): return p.st != "wait")
 	await rest(func(): return g.can())
 	if not dead and my == g.run: g.sec = 180.0; g.clock_ui()
 	await say(D.t("Это твои часы. Стоянка три минуты. Когда красный круг исчезнет, поезд уйдёт."), "ok", func(): return ui.hud.watch_r)
@@ -110,9 +110,15 @@ func night() -> void:
 	await rest(func(): return g.ui.info.visible and hd.task == g.task_now() and hd.task_t > 1.3) # записка-задание должна приехать, потом на неё показываем
 	await say(D.t("Здесь, вверху, всегда написано, что делать дальше."), "ok", func(): return hd.task_r)
 	await say(D.t("Слева направо: жар в печке, уголь, чай, батарейки, замки. Печка и батарейки мигают, когда кончаются."), "ok", func(): return hd.belt_r)
-	await say(D.t("Печка у левой двери вагона. Когда она гаснет, люди мёрзнут: подойди и подбрось угля."), "ok", cell.bind(0))
-	await say(D.t("Носи людям чай: стол с чайником напротив печки. Попутчик чай не пьёт, так его и узнаешь."), "ok", cell.bind(2))
+	look(3.8, 3.0, -0.2)
+	await say(D.t("За этой дверью чайник. Угощай пассажиров: живые чай пьют, а попутчик только держит кружку."), "ok", func(): return at(3.8, 1.3, 2.2), Callable(), true)
+	look(2.2, 1.5, -0.3, Vector2(2.24, 0.42)) # Густав стоит сбоку и печку не загораживает
+	await say(D.t("А вот печка. Когда она гаснет, люди мёрзнут, поэтому вовремя подбрасывай в неё уголь."), "ok", func(): return at(2.19, 1.15, 1.5), Callable(), true)
 	await say(D.t("Говори с людьми. Красная метка над человеком или купе значит, что там нужна твоя помощь."), "ok")
+## повернуть взгляд игрока к тому, о чём речь
+func look(x: float, z: float, p := 0.0, to := Vector2.INF) -> void:
+	if g.room != "w7" or not g.can(): return
+	var x0: float = g.X; var z0: float = g.Z; var e := Vector2(x0, z0) if to == Vector2.INF else to; var y0: float = g.yaw; var dy := wrapf(atan2(x - e.x, z - e.y) - y0, -PI, PI); var p0: float = g.pitch; g.goal = {}; var tw := create_tween(); tw.tween_method(func(k: float): g.X = lerpf(x0, e.x, k); g.Z = lerpf(z0, e.y, k); g.yaw = y0 + dy * k; g.pitch = lerpf(p0, p, k), 0.0, 1.0, 0.7 if e.x == x0 else 1.1).set_trans(Tween.TRANS_SINE)
 ## один раз, когда случилось впервые; ждёт, пока руки свободны
 func once(id: String, t: String, h := Callable(), still := Callable()) -> void:
 	if not on() or g.G.night > 0 or seen.has(id): return
