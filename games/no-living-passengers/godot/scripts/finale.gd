@@ -57,7 +57,8 @@ func man(p: Dictionary, x: float, z: float, o := {}) -> Dictionary: var q := {"r
 func to(a: Dictionary, pts: Array, spd := 0.95, end: Variant = null) -> void: a.way = pts.duplicate(); a.spd = spd; if end != null: a.end = end
 func says(p: Variant, k: String, hold := 0.9) -> bool:
 	if not ok(): return false
-	var f: Variant = g.S.fin[k][1]; g.say(p, f); var l: Dictionary = g.line # реплика идёт сама; ждём, пока договорит
+	var vo := {}; if p is Dictionary: vo = Folk.voice(p).duplicate(); vo.id = g.S.fin[k][0]; if vo.id.length() == 2: vo.id = p.g + vo.id[1]
+	g.say(p, g.S.fin[k][1], false, vo); var l: Dictionary = g.line # реплика идёт сама; ждём, пока договорит
 	while ok() and is_same(g.line, l) and not l.is_empty() and not l.done: await get_tree().process_frame
 	return await w(hold)
 func pic(n: String, pal := "night") -> void: g.zoom = func(): g.ui.show_close(load("res://still/%s.png" % n), 0, 1, 1, pal)
@@ -176,7 +177,7 @@ const AT := [Vector2(3.4, 4.6), Vector2(8.9, 4.2), Vector2(12.2, 5.4), Vector2(1
 func meet(k: String, n: int) -> bool:
 	var p := hero(k); var at: Vector2 = AT[n % 4]; if k in ["swimmer", "bride"]: at.y = 8.6 if k == "swimmer" else 7.3
 	var a := man(p, at.x, at.y, {"tracks": true, "y": -0.32 if k == "swimmer" else 0.0, "face": 0.0, "fix": true, "act": ""}); a.erase("trail"); if k == "swimmer": a.tracks = false
-	var A := [a]; var st := {}; if k == "tolik": A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true})); st.items = [{"t": "sled", "x": at.x - 0.75, "y": 0.05, "z": at.y - 0.1, "ya": 0.5}]
+	var A := [a]; var st := {}; if k == "tolik": A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
 	if not ok(): return false
 	plan("sea", A, dolly(Vector3(at.x - 0.75, 1.5, at.y - 2.3), Vector3(at.x - 0.3, 1.5, at.y - 1.75), Vector3(at.x + 0.05, 1.3, at.y), Vector3(at.x + (0.3 if k == "tolik" else 0.05), 1.34, at.y), 3.0, 0.95), st); tick = surf
 	if not await w(0.7): return false
@@ -192,12 +193,14 @@ func credits() -> void:
 	var L: Array = g.home_list().slice(4); if not ok(): return # первых четырёх уже видели на берегу
 	plan("sea", [], dolly(Vector3(5.8, 1.6, 2.5), Vector3(5.8, 2.4, 4.5), Vector3(5.8, 1.6, 20.0), Vector3(5.8, 4.0, 20.0), 14.0, 1.0)); tick = surf
 	var rows := []; for k: String in L: rows.append([g.S.cast[k].name, g.S.fates[k]])
+	if g.got("lever"): for k: String in ["zoya", "gleb"]: rows.append([g.S.cast[k].name, g.S.fates[k]])
 	rows.append([D.t("Довезено людей: %d") % g.G.saved, D.t("Спасибо, что топили печку.")]); rows.append(["NO LIVING PASSENGERS", "Yompix Games"])
 	for r: Array in rows:
 		var v := VBoxContainer.new(); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_theme_constant_override("separation", 4); var s: Vector2 = g.ui.size; var ww := minf(s.x - 60, 620)
 		for i in 2: var lb: Label = g.ui._lab(30 if i == 0 else 20, UI.CREAM, i == 0); lb.text = r[i]; lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lb.custom_minimum_size.x = ww; lb.add_theme_font_override("font", g.ui.F2 if i else g.ui.head); lb.add_theme_constant_override("outline_size", 10); lb.add_theme_color_override("font_outline_color", UI.INK); v.add_child(lb)
 		top.add_child(v); v.position = Vector2((s.x - ww) / 2, s.y * 0.66); v.modulate.a = 0.0; var tw := create_tween(); tw.tween_property(v, "modulate:a", 1.0, 0.4)
 		var go_on := await w(2.8); v.queue_free(); if not go_on: return
+	pic("shore", "lamp"); Snd.fx("flick"); await w(3.4) # снимок на память
 
 # ================= ПОСЛЕДНИЙ ПРОВОДНИК =================
 func keeper() -> void:
@@ -351,7 +354,7 @@ func knock() -> void:
 	A = []; for i in 7: A.append(man(who("me", "o%d" % i), 2.0 if i == 0 else 3.4 + i * 1.3, -0.4 if i == 0 else 1.0, {"y": 0.54 if i == 0 else 0.0, "face": 0.2, "fix": true, "still": true, "puff": false, "odd": 0.55}))
 	plan("perron4", A, dolly(Vector3(4.4, 1.6, 3.4), Vector3(6.4, 1.7, 5.4), Vector3(3.6, 1.5, 0.6), Vector3(6.4, 1.4, 0.8), 5.0, 1.0)); Snd.fx("whistle", 0.4); await w(4.6)
 func caught() -> void:
-	Snd.music("hunt"); var look: String = g.hunter if g.hunter != "" else "m07"; var fem: bool = look.left(1) == "f" or look in ["widow", "zoya"]; var st := {"power": 0.16, "beam": 1.0, "hold": "lamp"}; plan("w7", [], still(8.0, 1.55, 0.72, 2.0, 1.4, 0.75, 1.0), st); g.ui.fade(false)
+	Snd.music("hunt"); var look: String = g.hunter if g.hunter != "" else "m07"; var fem: bool = look.left(1) == "f" and look != "fz" or g.S.cast.get(look, {}).get("g", "") == "f"; var st := {"power": 0.16, "beam": 1.0, "hold": "lamp"}; plan("w7", [], still(8.0, 1.55, 0.72, 2.0, 1.4, 0.75, 1.0), st); g.ui.fade(false)
 	for b: float in [0.0, 1.0, 0.0, 1.0, 0.0]: if not await w(0.42): return
 	st.beam = 0.0; st.power = 0.03
 	for i in 4: Snd.fx("empty"); if not await w(0.45 + i * 0.12): return
@@ -384,7 +387,7 @@ func empty() -> void:
 		if not await w(1.15): return
 	var v := Folk.random("R", g.G); v.name = D.t("За дверью"); if not await says(v, "empty_warm", 1.2): return
 	var dr := who("m03", "dr", "m", D.t("Возница")); var a := man(dr, 3.6, 2.7, {"tracks": true, "face": -2.6, "fix": true}); a.erase("trail"); var N: int = clampi(g.G.night, 0, 4)
-	if not await dip(func(): plan("perron%d" % [0, 1, 2, 3, 4][N], [a], dolly(Vector3(5.6, 1.6, 4.8), Vector3(5.0, 1.6, 4.3), Vector3(2.8, 1.45, 1.4), Vector3(2.8, 1.45, 1.2), 7.0, 0.95)); Snd.music("sea")): return
+	if not await dip(func(): plan("perron%d" % [1, 2, 3, 3, 4][N], [a], dolly(Vector3(5.6, 1.6, 4.8), Vector3(5.0, 1.6, 4.3), Vector3(2.8, 1.45, 1.4), Vector3(2.8, 1.45, 1.2), 7.0, 0.95)); Snd.music("sea")): return
 	if not await w(1.0): return
 	Snd.fx("door"); if not await says(dr, "empty_many", 2.6): return
 	to(a, [Vector2(9.0, 5.2)], 0.8); await w(3.6)

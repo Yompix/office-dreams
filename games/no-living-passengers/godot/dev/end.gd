@@ -7,6 +7,10 @@ func run(T: Node) -> void:
 	for k: String in str(D.args.get("home", "")).split(",", false): g.G.home[k] = 1
 	if D.args.has("lever"): g.G.found["lever"] = 1
 	if D.args.has("hunt"): g.by_hunt = true; g.hunter = D.args.hunt
+	if D.args.has("card"): # только бланк и меню концовок
+		D.save_k("ends", {"sea": 1}); g.G.home.tolik = 1; g.G.tim = 1; g.G.saved = 21; g.G.mercy = 13; g.G.found["lever"] = 1; g.G.pages = {0: 1, 1: 1, 2: 1, 3: 1}; g.set_shot({"room": "sea", "wide": true, "actors": [], "cam": g.still(5.8, 1.7, 2.4, 0.0, 0.02, 1.0)}); Record.show(g, "sea", D.S.ends.sea[0])
+		await T.snap("card_a", 75); await T.snap("card_b", 210); g.ui.modal.visible = false; g.title(); await T.fr(30); g.menu.open("ends"); await T.snap("card_m", 40); for c in g.menu.find_children("*", "ScrollContainer", true, false): c.scroll_vertical = 9999
+		await T.snap("card_n", 10); get_tree().quit(); return
 	var e := int(D.args.get("every", 45)); var n := 0; print("начало ", D.args.k); g.ending(D.args.k)
 	while not g.ui.modal.visible and n < 400: await T.snap("%s_%03d" % [D.args.k, n], e); n += 1
 	await T.snap("%s_card" % D.args.k, 40); print("готово, кадров ", n, " = ", n * e / 30.0, " с"); get_tree().quit()

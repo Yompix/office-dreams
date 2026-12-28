@@ -107,7 +107,11 @@ func _about() -> void:
 func _ends() -> void:
 	for c in shelf.get_children(): c.queue_free()
 	var m := MarginContainer.new(); m.size_flags_horizontal = SIZE_EXPAND_FILL; for q in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + q, 18)
-	shelf.add_child(m); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); m.add_child(v); var e: Variant = D.load_k("ends"); var seen: Dictionary = e if e is Dictionary else {}; var ui: UI = game.ui; var h := ui._lab(36, UI.CREAM, true); h.text = D.t("КОНЦОВКИ"); v.add_child(h); var g := GridContainer.new(); g.columns = 2 if ui.land else 1; g.add_theme_constant_override("h_separation", 16); g.add_theme_constant_override("v_separation", 14); v.add_child(g)
+	shelf.add_child(m); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 14); m.add_child(v); var e: Variant = D.load_k("ends"); var seen: Dictionary = e if e is Dictionary else {}; var ui: UI = game.ui; var h := ui._lab(36, UI.CREAM, true); h.text = D.t("КОНЦОВКИ"); v.add_child(h)
+	if seen.has("sea"): # награда за «Море»: снимок бригады снова целый, рядом снимок с берега
+		var ph := HBoxContainer.new(); ph.alignment = BoxContainer.ALIGNMENT_CENTER; ph.add_theme_constant_override("separation", 16); var pw := minf(300.0, (ui.safe.size.x - 90) / 2); for n: String in ["crew3", "shore"]: ph.add_child(ui.photo(n, "lamp", pw))
+		v.add_child(ph)
+	var g := GridContainer.new(); g.columns = 2 if ui.land else 1; g.add_theme_constant_override("h_separation", 16); g.add_theme_constant_override("v_separation", 14); v.add_child(g)
 	for i in ENDS.size():
 		var k: String = ENDS[i]; var ok := seen.has(k); var t: Array = D.S.ends[k]; var p := Paper.new("tk", 12); p.mouse_filter = MOUSE_FILTER_PASS; p.size_flags_horizontal = SIZE_EXPAND_FILL; p.custom_minimum_size.y = 82 if ui.land else 96; if not ok: p.base = Color("#25383a")
 		var b := VBoxContainer.new(); p.add_child(b); var a := ui._lab(28, Color("#8c2415") if ok else UI.CREAM, true); a.text = "%d. %s" % [i + 1, t[0] if ok else D.t("НЕ ОТКРЫТА")]; b.add_child(a); var c := ui._lab(16, UI.INK if ok else UI.GREEN.lightened(0.25)); c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.text = t[2] if ok else D.t("Сыграй иначе, чтобы её открыть."); b.add_child(c); g.add_child(p)

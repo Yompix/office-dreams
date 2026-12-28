@@ -18,7 +18,9 @@ func run(tool: Node) -> void:
 		deep("vera", S.final.mirror); deep("radio", S.lure)
 		for k: String in S.leftBy: add(k.trim_suffix("R"), S.leftBy[k])
 		for c: Dictionary in S.sellers: for k in ["hi", "first", "buy", "poor", "out", "bye", "fine", "tele", "seen", "talk"]: if c.has(k): deep(c.key, c[k])
-		var story := L.size()
+		for k: String in S.fin: if not S.fin[k][0].substr(1).is_valid_int(): add(S.fin[k][0], S.fin[k][1])
+		for k: String in S.fates: if not k in ["zoya", "gleb", "switcher", "insurer"]: add(k, S.fates[k])
+		var story := L.size(); for k: String in S.fin: add(S.fin[k][0], S.fin[k][1]); if k in ["sea_hat", "caught_rest"]: add("f" + S.fin[k][0][1], S.fin[k][1])
 		for i in 4: for g: String in ["m", "f"]:
 			var id := "%s%d" % [g, i + 1]; var f := func(t: String) -> void: for q in ["m", "f"] if "[[" in t else ["m"]: add(id, Folk.fem(t, g, q))
 			for k: String in ANY: for t: String in S[k]: f.call(t)

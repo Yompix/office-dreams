@@ -1,7 +1,7 @@
 extends Control
 ## No Living Passengers. Ход игры: перрон (3 минуты) → купе → ночь (ходишь по поезду) → утро → следующая станция.
 const LANE := {"w7": 0.75, "w6": 1.0, "w5": 1.5, "w8": 1.5, "loco": 1.4}
-const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "look": {}, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {"m07": 1, "f10": 1, "m11": 1, "f17": 1}, "hunts": 0, "stows": 0, "guests": [], "shifts": [], "home": {}, "cold": 0, "tim": 0}
+const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "look": {}, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {"f04": 1, "m07": 1, "f10": 1, "m11": 1, "f17": 1}, "hunts": 0, "stows": 0, "guests": [], "shifts": [], "home": {}, "cold": 0, "tim": 0}
 var sc := Scares.new() # ночные страшилки
 const NIGHT := 190.0
 var S: Dictionary
@@ -82,7 +82,7 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and menu.visible: menu.back()
 		elif reading and ui.modal.visible: ui.card_close()
-		elif ui and ui.bar.visible: pause()
+		elif ui and (ui.bar.visible or is_instance_valid(fin)): pause()
 	if w == NOTIFICATION_APPLICATION_PAUSED and ui and ui.bar.visible and menu: pause()
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_WINDOW_FOCUS_OUT: J = Vector2.ZERO; touches.clear(); if ui: ui.joy_on = false; ui.joy_k = Vector2.ZERO
 
@@ -164,6 +164,7 @@ func hush() -> void:
 
 # ---------- меню
 func pause() -> void:
+	if is_instance_valid(fin): fin.stop(); return # в концовке Esc и «назад» — пропустить сцену
 	if ui.modal.visible or menu.visible or G.is_empty(): return
 	touches.clear(); joy_home(); menu.open("pause")
 func route_map() -> Route: return Route.new(G.night, S.stations, S.route, ui.head, ui.big)
@@ -1320,7 +1321,9 @@ func talk(a: Dictionary) -> void:
 		elif v == "req":
 			var k: String = p.req
 			if k == "lamp": dim = true; G.dark = maxi(1, int(G.dark)); p.req = ""; Snd.fx("flick"); await say(p, Q.lamp[1], true)
-			elif k == "door": G.heat = maxf(0, G.heat - 1.4); p.req = ""; Snd.fx("door"); Snd.fx("wind"); await say(p, Q.door[1], true)
+			elif k == "door":
+				if G.heat > 0 and G.heat <= 1.4: G.cold += 1
+				G.heat = maxf(0, G.heat - 1.4); p.req = ""; Snd.fx("door"); Snd.fx("wind"); await say(p, Q.door[1], true)
 			else:
 				if k == "sit": hush(); await wait_s(1.8)
 				if k == "lost": G.glove = 0; hush(); a.doc = "hc"; a.act = "ask"; await wait_s(0.25); await reach_out(a, "v", 0.0, 1.0, 0.45); Snd.fx("paper"); a.act = "stow"; await reach_out(a, "", 1.0, 0.0, 0.3); mine = {}; await wait_s(0.3); a.act = ""
@@ -1381,7 +1384,7 @@ func morning() -> void:
 	var li := []; for x in hs: li.append(D.t("• %s: на месте, %s.") % [x.p.name, D.t("жива") if x.p.g == "f" else D.t("жив")])
 	for p in G.stat.killed: li.append(D.t("• %s: пустое место.") % p.name)
 	if not fr.is_empty(): li.append(D.t("• %s: %s. Печка остыла.") % [fr.name, D.t("замёрзла") if fr.g == "f" else D.t("замёрз")])
-	for x in rs: li.append("• %s %s." % [x.p.name, x.p.gone] if x.p.get("gone", "") != "" else D.t("• %s сошла до рассвета. На полке варежки с буквой «Р».") % x.p.name if x.p.kind else D.t("• %s: полка пуста, на ней иней. Это был не человек.") % x.p.name)
+	for x in rs: li.append("• %s %s." % [x.p.name, x.p.gone] if x.p.get("gone", "") != "" else D.t("• %s сошла до рассвета. На полке одна варежка с буквой «Р».") % x.p.name if x.p.kind else D.t("• %s: полка пуста, на ней иней. Это был не человек.") % x.p.name)
 	if hs.any(func(x): return x.p.has("helped")): li.append("• " + Folk.deal("kindN", S.kindN))
 	await ui.card(D.t("УТРО"), D.t("%s\n\nДовезено: %d. Оплата: %s.%s") % ["\n".join(li), hs.size(), D.money(pay), (D.t("\nСмена без ошибок: один выговор снят.") if cut_s else "") + ("\n\n" + S.sled if hs.size() else "")], [{"t": D.t("Дальше"), "c": "go"}])
 	if my != run: return
@@ -1408,7 +1411,7 @@ func ending(k: String) -> void:
 	lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
 	Snd.music("sea" if k in ["sea", "keeper"] else "st4"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
 	if my != run: return
-	var f := Finale.new(); await f.play(self, k)
+	fin = Finale.new(); await fin.play(self, k); fin = null
 	if my != run: return
 	if k == "sea": set_shot({"room": "sea", "wide": true, "actors": [], "cam": still(5.8, 1.7, 2.4, 0.0, 0.02, 1.0)})
 	elif k == "keeper": set_shot({"room": "perron0", "wide": true, "actors": [], "cam": still(6.0, 1.65, 3.0, 1.45, -0.02, 1.0)})
@@ -1428,12 +1431,13 @@ func save() -> void:
 	var o := {}; for k in FRESH: o[k] = G[k]
 	D.save_k("save", o); D.save_k("chk", o)
 func revive(o: Dictionary) -> Dictionary:  # JSON превращает целые в дробные, а ключи страниц — в строки
-	var g := FRESH.duplicate(true); g.merge(o, true); for k in ["night", "money", "strikes", "coal", "tea", "batt", "locks", "poster", "mir", "glebN", "glove", "dark", "saved", "left", "died", "thrown", "kept", "tele", "hunts", "stows", "cold", "tim"]: g[k] = int(g[k])
+	var g := FRESH.duplicate(true); g.merge(o, true); if not o.has("cold"): g.cold = 1 # сохранение до 0.16: гасла ли печка, неизвестно
+	for k in ["night", "money", "strikes", "coal", "tea", "batt", "locks", "poster", "mir", "glebN", "glove", "dark", "saved", "left", "died", "thrown", "kept", "tele", "hunts", "stows", "cold", "tim"]: g[k] = int(g[k])
 	var pg := {}; for k in g.pages: pg[int(k)] = 1
 	g.pages = pg; var lk := {}; for k in g.look: lk[int(k)] = 1
 	g.look = lk; return g
 ## заставка студии: ночь, табличка, мимо проносится поезд; после него у таблички кто-то стоит
-var splash_on := false; var by_hunt := false; var hunter := ""
+var splash_on := false; var by_hunt := false; var hunter := ""; var fin: Finale
 ## кого из именных довёз: сани отвезли их к морю. Первыми — те, с кем больше связано
 func home_list() -> Array:
 	var L: Array = G.home.keys(); for x in alive(): if not x.p.rider and x.p.has("key") and not L.has(x.p.key): L.append(x.p.key)

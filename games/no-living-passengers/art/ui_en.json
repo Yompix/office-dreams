@@ -328,7 +328,7 @@
 "• %s: %s. Печка остыла.": "• %s: %s. The stove went cold.",
 "замёрзла": "froze to death",
 "замёрз": "froze to death",
-"• %s сошла до рассвета. На полке варежки с буквой «Р».": "• %s got off before dawn. She left mittens on the bunk, marked with an R.",
+"• %s сошла до рассвета. На полке одна варежка с буквой «Р».": "• %s got off before dawn. She left one mitten on the bunk, marked with an R.",
 "• %s: полка пуста, на ней иней. Это был не человек.": "• %s: an empty bunk covered in frost. That wasn't a person.",
 "УТРО": "MORNING",
 "%s\n\nДовезено: %d. Оплата: %s.%s": "%s\n\nBrought through: %d. Pay: %s.%s",

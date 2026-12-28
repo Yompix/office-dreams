@@ -257,6 +257,9 @@ func top(st: String, clock: bool, strikes: int, money: int) -> void:
 	hud.count = clock; hud.strikes = strikes; hud.set_money(money); hud.queue_redraw(); layout()
 
 # ---------- крупный план, испуг, двери-занавес
+## снимок в рамке для меню: та же картинка, что подносится к глазам, но стоит в вёрстке
+func photo(n: String, p: String, w: float) -> Control:
+	var b := PanelContainer.new(); b.add_theme_stylebox_override("panel", sb(INK, CREAM, 3)); b.mouse_filter = MOUSE_FILTER_PASS; b.size_flags_horizontal = SIZE_SHRINK_CENTER; var t := TextureRect.new(); t.mouse_filter = MOUSE_FILTER_IGNORE; t.texture = load("res://still/%s.png" % n); t.texture_filter = TEXTURE_FILTER_NEAREST; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.custom_minimum_size = Vector2(w, w * 190.0 / 208.0); var m := _flat(1); t.material = m; pal(m, p); b.add_child(t); return b
 func show_close(tex: Texture2D, frame: int, cols: int, rows: int, p: String) -> void:
 	if tex == null: close.visible = false; close_fr.visible = false; return
 	if cols * rows > 1: var a := AtlasTexture.new(); var s := tex.get_size() / Vector2(cols, rows); a.atlas = tex; a.region = Rect2(Vector2(frame % cols, frame / cols) * s, s); close.texture = a
