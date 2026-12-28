@@ -35,6 +35,8 @@ func _process(dt: float) -> void:
 	for a: Dictionary in go:
 		if a.has("wait"):
 			a.wait -= dt; if a.wait <= 0.0: a.erase("wait")
+		elif a.has("in"): # из тамбура к двери: по одному, не друг в друге
+			a["in"] += dt / 0.7; var c := minf(a["in"], 1.0); a.moving = true; a.v = 0.8; a.dist = a.get("dist", 0.0) + dt * 0.9; a.x = lerpf(DOOR - 1.0, DOOR, c); a.z = lerpf(-1.0, -0.45, smoothstep(0.2, 1.0, c)); a.face = lerpf(PI / 2, 0.0, smoothstep(0.45, 1.0, c)); a.fix = true; if c >= 1.0: a.erase("in")
 		elif a.has("dn"): down(a, dt)
 		elif a.has("way") and not a.way.is_empty(): a.fix = false; g.step(a, a.get("spd", 0.95), dt)
 		elif a.has("way"):
@@ -68,7 +70,7 @@ func down(a: Dictionary, dt: float) -> void:
 	a.dn += dt / 1.35; var c := minf(a.dn, 1.0); a.moving = true; a.lift = 1; a.v = 0.8; a.sl = 0.5; a.dist = a.get("dist", 0.0) + dt / 1.35 * 0.92; a.face = 0.0; a.fix = true
 	a.z = lerpf(-0.45, 0.66, smoothstep(0.0, 0.95, c)); a.y = 0.54 - 0.27 * smoothstep(0.2, 0.46, c) - 0.27 * smoothstep(0.58, 0.88, c)
 	if c >= 1.0: a.erase("dn"); a.y = 0.0; a.tracks = a.get("leaves", true); a.trail = int(floor(a.dist / 0.46 + 0.001)); Snd.fx("snow", 0.0, -10.0)
-func inside(p: Dictionary, wait: float, o := {}) -> Dictionary: var a := man(p, DOOR, -0.45, {"y": 0.54, "face": 0.0, "fix": true, "dn": 0.0, "wait": wait, "tracks": false}); a.merge(o, true); return a
+func inside(p: Dictionary, wait: float, o := {}) -> Dictionary: var a := man(p, DOOR - 1.0, -1.0, {"y": 0.54, "face": PI / 2, "fix": true, "in": 0.0, "dn": 0.0, "wait": wait, "tracks": false}); a.merge(o, true); return a
 func steam(at: Vector3, n := 14, dir := Vector3(0, 1, 0), tone := 0.62) -> void: # 0.62 — чёрный дым из трубы, 1.2 — серый пар у колёс
 	var c := CPUParticles3D.new(); var m := SphereMesh.new(); m.radius = 0.32; m.height = 0.64; m.radial_segments = 9; m.rings = 5; c.mesh = m; var q := Fig.mat(g.w3.tex("snowt")); q.set_shader_parameter("amb", tone); q.set_shader_parameter("fog", 0.0); c.material_override = q; c.amount = n; c.color = Color(0.0, 1.0, 1.0); c.one_shot = true; c.explosiveness = 0.35; c.lifetime = 2.4; c.direction = dir; c.spread = 30.0; c.initial_velocity_min = 0.5; c.initial_velocity_max = 1.5; c.gravity = Vector3(0.5, 0.45, 0); var k := Curve.new(); k.add_point(Vector2(0, 0.25)); k.add_point(Vector2(0.4, 1.0)); k.add_point(Vector2(1, 0.0)); c.scale_amount_curve = k; c.scale_amount_min = 0.7; c.scale_amount_max = 1.9; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.w3.root.add_child(c); c.position = at; c.emitting = true; c.finished.connect(c.queue_free)
 ## поезд едет: сдвиг состава от a к b
@@ -109,7 +111,7 @@ func sea() -> void:
 	# сходят
 	var L: Array = g.alive().filter(func(x): return not x.p.rider and not x.p.has("key")).map(func(x): return x.p).slice(0, 3)
 	while L.size() < 2: L.append(Folk.random("H", g.G))
-	var A := []; for i in L.size(): var a := inside(L[i], 0.4 + i * 2.1); a.way = [Vector2(2.2 + i * 0.5, 1.6), Vector2(3.4 + i * 1.5, 5.6 + i * 0.4)]; a.end = 0.0; a.spd = 0.85; A.append(a)
+	var A := []; for i in L.size(): var a := inside(L[i], 0.05 + i * 1.7); a.way = [Vector2(2.2 + i * 0.5, 1.6), Vector2(3.4 + i * 1.5, 5.6 + i * 0.4)]; a.end = 0.0; a.spd = 0.85; A.append(a)
 	plan("sea", A, dolly(Vector3(-1.6, 1.35, 4.3), Vector3(0.2, 1.5, 4.9), Vector3(2.0, 1.25, 0.0), Vector3(3.0, 1.1, 2.6), 9.0, 0.95)); tick = surf; Snd.fx("door")
 	if not await w(3.1): return
 	var hat := who(L[0].look, "hat", L[0].g, L[0].name); if home.is_empty():
@@ -123,18 +125,19 @@ func sea() -> void:
 	# восьмой вагон
 	if g.got("lever"):
 		var five := [hero("zoya"), hero("gleb"), who("f10", "r1", "f"), who("m11", "r2"), who("m07", "r3")]; A = []
-		for i in 5: var a := inside(five[i], 0.3 + i * 1.25, {"leaves": false, "puff": false}); a.way = [Vector2(2.4 + i * 0.4, 1.7), Vector2(3.4 + i * 1.1, 7.0), Vector2(3.8 + i * 1.3, 13.5)]; a.spd = 0.9; a.end = 0.0; A.append(a)
-		plan("sea", A, dolly(Vector3(4.9, 0.55, 3.4), Vector3(4.4, 0.7, 4.0), Vector3(2.0, 0.5, 0.2), Vector3(2.7, 0.75, 1.6), 5.0, 0.95)); tick = surf; Snd.fx("door")
+		for i in 5: var a := inside(five[i], i * 1.2, {"leaves": false, "puff": false}); a.way = [Vector2(2.4 + i * 0.4, 1.7), Vector2(3.4 + i * 1.1, 7.0), Vector2(3.8 + i * 1.3, 13.5)]; a.spd = 0.9; a.end = 0.0; A.append(a)
+		plan("sea", A, dolly(Vector3(4.9, 0.55, 3.4), Vector3(4.4, 0.7, 4.3), Vector3(2.0, 0.85, 0.2), Vector3(2.7, 1.05, 1.6), 5.0, 0.95)); tick = surf; Snd.fx("door")
 		if not await w(6.2): return
-		var b := man(five[0], 4.6, 4.3, {"tracks": false, "puff": false}); plan("sea", [b], still(4.5, 1.5, 3.05, 4.6, 1.4, 4.3, 0.95)); tick = surf; b.act = "ask"
+		var b := man(five[0], 4.6, 4.3, {"tracks": false, "puff": false}); plan("sea", [b], still(3.75, 1.5, 3.35, 4.6, 1.4, 4.3, 0.95)); tick = surf
 		if not await w(1.5): return
 		pic("mitts_" + D.lang); Snd.fx("paper")
 		if not await says(five[0], "sea_mitt", 1.0): return
 		no_pic(); A = []; for i in 5: var a := man(five[i], 3.2 + i * 1.35, 6.0 + (i % 2) * 0.5, {"tracks": false, "puff": false}); a.way = [Vector2(3.0 + i * 1.6, 15.0)]; a.spd = 0.8; a.end = 0.0; A.append(a)
-		plan("sea", A, dolly(Vector3(5.9, 1.7, 1.4), Vector3(5.9, 1.9, 2.4), Vector3(5.9, 1.2, 9.0), Vector3(5.9, 1.2, 12.0), 8.0, 0.95)); tick = surf
+		plan("sea", A, dolly(Vector3(5.9, 1.7, 1.4), Vector3(5.9, 1.9, 2.4), Vector3(5.9, 1.2, 9.0), Vector3(5.9, 1.2, 12.0), 8.0, 0.95)); tick = func(dt: float):
+				surf(dt); for a: Dictionary in A: a.y = -clampf((a.z - 7.4) * 0.11, 0.0, 0.9) # вода всё глубже
 		if not await w(6.5): return
 	else:
-		var b := man(v, 4.6, 4.3); plan("sea", [b], still(4.5, 1.5, 3.05, 4.6, 1.4, 4.3, 0.95)); tick = surf; b.act = "ask"
+		var b := man(v, 4.6, 4.3); plan("sea", [b], still(3.75, 1.5, 3.35, 4.6, 1.4, 4.3, 0.95)); tick = surf
 		if not await w(1.4): return
 		pic("mitts_" + D.lang)
 		if not await says(v, "sea_mitt2", 1.0): return
@@ -143,13 +146,13 @@ func sea() -> void:
 	for i in 4:
 		pic("letter_%s%d" % [D.lang, i]); if i: Snd.fx("pencil")
 		if not await w(0.9 if i < 3 else 1.5): return
-	no_pic(); nv.doc = "ht"; nv.act = "ask"; if not await w(0.3): return
-	await g.reach_out(nv, "t", 0.0, 1.0, 0.5); if not ok(): return
+	no_pic(); nv.doc = "ht"; nv.gy = 104.0 if g.ui.size.x > g.ui.size.y else 146.0; nv.act = "ask"; if not await w(0.3): return
+	await g.reach_out(nv, "n", 0.0, 1.0, 0.5); if not ok(): return
 	Snd.fx("paper"); nv.act = "give"; g.reach_out(nv, "", 1.0, 0.0, 0.35); if not await w(1.4): return
 	if not await says(nv.p, "sea_letter", 0.4): return
 	nv.act = "stow"; if not await w(1.2): return
 	# фуражка на буфере
-	plan("sea", [], dolly(Vector3(-18.9, 1.32, 0.35), Vector3(-18.75, 1.3, -0.05), Vector3(-18.2, 1.12, -1.57), Vector3(-18.2, 1.14, -1.57), 3.5, 0.8)); tick = surf; var at := Vector3(-18.24, 1.24, -1.57)
+	plan("sea", [], dolly(Vector3(-18.9, 1.32, 0.35), Vector3(-18.75, 1.3, -0.05), Vector3(-18.2, 1.12, -1.57), Vector3(-18.2, 1.14, -1.57), 3.5, 0.8)); tick = surf; var at := Vector3(-18.24, 1.13, -1.57)
 	if not await w(0.5): return
 	await g.hand("x", at, 0.0, 1.0, 0.7); if not ok(): return
 	g.shot.st.items = [{"t": "cap", "x": -18.2, "y": 1.12, "z": -1.57, "ya": 0.5}]; Snd.fx("paper", 0.0, -6.0); g.mine.what = ""; await g.hand("", at, 1.0, 0.0, 0.6)
@@ -172,16 +175,17 @@ func dog_prints() -> void:
 	var w3: World = g.w3; w3.no_prints(); for i in 13: for s: Array in [[5.25, 0.0], [6.35, 0.2]]: w3._print(s[0] + (0.08 if i % 2 else -0.08), 1.6 + i * 0.4 + s[1], 0.0, "x", true)
 	var p := Vector2(0.2, 1.2); for i in 30: var a := Vector2(5.8, 3.2) if p.x < 5.4 else Vector2(5.8, 7.2); var d := (a - p).normalized(); var side := Vector2(d.y, -d.x) * (0.05 if i % 2 else -0.05); p += d * 0.27; w3._print(p.x + side.x, p.y + side.y, atan2(d.x, d.y), "x", true, 0.42)
 ## человек у моря: свой жест и своя строка
-const ACT := {"nina": "ask", "singer": "show", "clerk": "show", "photog": "show", "beekeeper": "none", "operator": "shield", "barber": "none", "boatman": "ask", "sweep": "shield", "insurer": "none", "strongman": "none"}
+const ACT := {"singer": "show", "clerk": "show", "photog": "show", "beekeeper": "none", "operator": "shield", "barber": "none", "boatman": "ask", "sweep": "shield", "insurer": "none", "strongman": "none"}
 const AT := [Vector2(3.4, 4.6), Vector2(8.9, 4.2), Vector2(12.2, 5.4), Vector2(1.2, 5.8)]
 func meet(k: String, n: int) -> bool:
 	var p := hero(k); var at: Vector2 = AT[n % 4]; if k in ["swimmer", "bride"]: at.y = 8.6 if k == "swimmer" else 7.3
 	var a := man(p, at.x, at.y, {"tracks": true, "y": -0.32 if k == "swimmer" else 0.0, "face": 0.0, "fix": true, "act": ""}); a.erase("trail"); if k == "swimmer": a.tracks = false
 	var A := [a]; var st := {}; if k == "tolik": A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
 	if not ok(): return false
-	plan("sea", A, dolly(Vector3(at.x - 0.75, 1.5, at.y - 2.3), Vector3(at.x - 0.3, 1.5, at.y - 1.75), Vector3(at.x + 0.05, 1.3, at.y), Vector3(at.x + (0.3 if k == "tolik" else 0.05), 1.34, at.y), 3.0, 0.95), st); tick = surf
+	var off := 1.9 if n % 4 == 1 else 0.0 # солнце не за самой головой
+	plan("sea", A, dolly(Vector3(at.x - 0.75 - off, 1.5, at.y - 2.3), Vector3(at.x - 0.3 - off, 1.5, at.y - 1.75), Vector3(at.x + 0.05, 1.3, at.y), Vector3(at.x + (0.3 if k == "tolik" else 0.05), 1.34, at.y), 3.0, 0.95), st); tick = surf
 	if not await w(0.7): return false
-	a.end = PI + 0.25; if not await w(0.7): return false # обернулся на шаги
+	a.end = 2.15 if k == "tolik" else PI + 0.25; if not await w(0.7): return false # обернулся на шаги
 	a.act = ACT.get(k, "")
 	if k == "tolik":
 		if not await says(p, "sea_tim", 0.3) or not await says(A[1].p, "sea_mum", 0.5): return false
@@ -217,9 +221,9 @@ func keeper() -> void:
 	Snd.fx("door"); if not await w(4.4): return
 	var me := man(who("me", "me"), 2.0, -0.42, {"y": 0.54, "face": 0.0, "fix": true, "still": true}); plan("sea", [me], still(2.7, 1.5, 3.1, 2.0, 1.75, -0.3, 0.8)); tick = surf
 	if not await w(2.0): return
-	nv = man(v, 2.35, 3.5, {"tracks": true, "face": PI, "fix": true}); plan("sea", [nv], still(2.0, 2.05, -0.1, 2.3, 1.3, 3.5, 1.0)); tick = surf; g.hand("z", Vector3(1.72, 2.0, 0.9), 0.0, 1.0, 0.7)
+	nv = man(v, 2.35, 3.5, {"tracks": true, "face": PI, "fix": true}); plan("sea", [nv], still(2.0, 2.05, -0.1, 2.3, 1.3, 3.5, 1.0)); tick = surf; var mz := "z" if D.lang == "ru" else "z_en"; var mx := 1.72 if g.ui.size.x > g.ui.size.y else 1.88; g.hand(mz, Vector3(mx, 2.0, 0.9), 0.0, 1.0, 0.7)
 	if not await w(0.8): return
-	for i in 4: g.slide(Vector3(1.72 + (0.07 if i % 2 else -0.07), 2.0, 0.9), 0.14 if i % 2 else -0.14, 0.26); if not await w(0.28): return
+	for i in 4: g.slide(Vector3(mx + (0.07 if i % 2 else -0.07), 2.0, 0.9), 0.14 if i % 2 else -0.14, 0.26); if not await w(0.28): return
 	if not await says(v, "keep_tea", 1.2): return
 	# поезд пятится, она одна у воды
 	plan("sea", [nv], func(q: float): var o := pow(q, 1.7) * 0.75; return {"x": 2.0 + o, "y": 2.05, "z": 0.1, "yaw": atan2(2.35 - 2.0 - o * 0.92, 3.4), "pitch": -0.07, "fov": 1.0}); tick = surf; nv.end = 0.0; tick = func(dt: float): surf(dt); g.shot.st.train = pow(g.tick_t - g.shot.t0, 1.7) * 0.75
@@ -229,10 +233,12 @@ func keeper() -> void:
 	var a1 := man(who("f03", "k1", "f", D.t("Пассажирка")), 3.1, 1.9, {"face": PI + 0.3, "fix": true}); var a2 := man(who("m04", "k2"), 3.9, 2.3, {"face": PI + 0.6, "fix": true}); me = man(who("me", "me"), 2.0, -0.4, {"y": 0.54, "face": 0.2, "fix": true, "still": true, "puff": false})
 	if not await dip(func(): plan("perron0", [a1, a2, me], dolly(Vector3(0.6, 1.6, 4.6), Vector3(1.0, 1.6, 3.9), Vector3(2.5, 1.5, 0.6), Vector3(2.4, 1.55, 0.4), 4.0, 0.95)); Snd.fx("wind")): return
 	if not await w(2.4): return
-	a1.x = 2.35; a1.z = 1.95; a1.face = PI; a2.x = 1.4; a2.z = 2.9; plan("perron0", [a1, a2], still(2.0, 2.0, -0.1, 2.3, 1.4, 1.95, 0.95)); var at := Vector3(2.02, 1.42, 1.15); g.hand("z", at, 0.0, 1.0, 0.8)
+	a1.x = 2.35; a1.z = 1.95; a1.face = PI; a2.x = 1.4; a2.z = 2.9; plan("perron0", [a1, a2], still(2.0, 2.0, -0.1, 2.3, 1.4, 1.95, 0.95)); var at := Vector3(2.02, 1.42, 1.15); g.hand(mz, at, 0.0, 1.0, 0.8)
 	if not await w(1.0): return
 	if not await says(a1.p, "keep_ok", 0.3): return
-	a1.act = "ask"; if not await w(0.9): return
+	a1.act = "ask"; if not await w(0.45): return
+	if g.w3.figs.has(a1.key): g.slide(g.w3.figs[a1.key].palm(), 0.0, 0.5)
+	if not await w(1.1): return
 	nv = man(v, 15.0, 4.4, {"face": -PI / 2, "fix": true, "act": "keep"}); plan("perron0", [nv], dolly(Vector3(12.9, 1.55, 3.6), Vector3(13.5, 1.5, 3.8), Vector3(15.0, 1.35, 4.4), Vector3(15.0, 1.35, 4.4), 4.0, 0.9)); Snd.fx("tea", 0.3, -4.0)
 	if not await w(2.2): return
 	nv.act = "sip"; if not await w(2.4): return
@@ -245,15 +251,15 @@ func keeper() -> void:
 func leave(x: float, k := 0.5, zz := 0.12) -> Callable: return func(q: float): var o := pow(q, 1.6) * k; return {"x": x - o, "y": 1.95, "z": zz, "yaw": 0.55 + minf(0.75, q * 0.09), "pitch": -0.06, "fov": 1.0}
 func fake() -> void:
 	Snd.music("hunt"); var v1 := hero("vera1"); var v7 := hero("vera7"); var s: Array = World.seat(0)
-	var run_ := man(v7, 6.4, 3.0, {"face": -PI / 2, "fix": true}); run_.way = [Vector2(-3.5, 1.5)]; run_.spd = 1.7; run_.end = -PI / 2; plan("perron4", [run_], leave(3.6, 0.42), {"train": -120.0}); g.ui.fade(false); Snd.fx("whistle", 0.0, -5.0); Snd.fx("knock", 1.7); Snd.fx("knock", 2.3)
+	var run_ := man(v7, 6.4, 3.0, {"face": -PI / 2, "fix": true}); run_.way = [Vector2(-3.5, 1.5)]; run_.spd = 1.1; run_.end = -PI / 2; plan("perron4", [run_], leave(3.6, 0.42), {"train": -120.0}); g.ui.fade(false); Snd.fx("whistle", 0.0, -5.0); Snd.fx("knock", 1.7); Snd.fx("knock", 2.3)
 	if not await w(4.6): return
-	var a: Dictionary = g.man(v1, s[0].x, s[0].y, {"pose": "sit", "still": true}); plan("w7", [a], dolly(Vector3(6.35, 1.4, 1.5), Vector3(6.2, 1.35, 1.85), Vector3(s[0].x, 1.25, s[0].y), Vector3(s[0].x, 1.28, s[0].y), 5.0, 0.8), {"doors": {0: 1.0}, "power": 0.7})
+	var a: Dictionary = g.man(v1, s[0].x, s[0].y, {"pose": "sit", "still": true}); plan("w7", [a], dolly(Vector3(6.35, 1.4, 1.5), Vector3(6.2, 1.35, 1.85), Vector3(s[0].x, 1.2, s[0].y), Vector3(s[0].x, 1.1, s[0].y), 5.0, 0.85), {"doors": {0: 1.0}, "power": 0.7})
 	if not await w(0.7) or not await says(v1, "fake_look", 0.9): return
 	if not await says(v1, "fake_hold", 0.1): return
-	a.act = "ask"; if not await w(0.4): return
+	g.hush(); a.doc = "ht"; a.gy = 104.0 if g.ui.size.x > g.ui.size.y else 146.0; a.act = "ask"; if not await w(0.4): return
 	await g.reach_out(a, "h", 0.0, 1.0, 0.6); if not ok(): return
-	Snd.fx("coin", 0.0, -8.0); g.reach_out(a, "", 1.0, 0.0, 0.4); if not await w(0.7): return
-	a.act = "shield"; a.odd = 0.5; Snd.duck(0.0); if not await w(1.8): return
+	Snd.fx("coin", 0.0, -8.0); a.act = "give"; g.reach_out(a, "", 1.0, 0.0, 0.4); if not await w(0.7): return
+	a.act = "blow"; a.odd = 0.5; Snd.duck(0.0); if not await w(1.8): return
 	# она свистит. Тихо. Двери открываются сами
 	var D4 := {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0}; var R := [["f10", 0], ["m11", 1], ["f17", 2], ["m07", 3]]; var A := []; for r: Array in R: A.append(man(who(r[0], "o%d" % r[1], r[0].left(1)), 6.0 + r[1] * 2, 2.3, {"face": PI, "fix": true, "still": true, "puff": false, "odd": 0.62}))
 	plan("w7", A, dolly(Vector3(3.2, 1.55, 0.7), Vector3(4.0, 1.55, 0.7), Vector3(12.0, 1.35, 1.0), Vector3(12.0, 1.35, 1.0), 6.0, 1.0), {"doors": D4, "power": 0.75})
@@ -266,11 +272,11 @@ func fake() -> void:
 	if not await w(1.8): return
 	c.act = "ask"; if not await says(c.p, "fake_all", 0.8): return
 	c.odd = 0.62; Snd.fx("tick"); if not await w(1.1): return
-	if not await dip(func(): plan("perron4", [], still(9.0, 1.6, 2.0, 9.0, 1.2, 6.0, 1.0)); pic("chalk0"); Snd.music("sea")): return
+	if not await dip(func(): plan("perron4", [], still(9.0, 1.6, 2.0, 9.0, 1.2, 6.0, 1.0), {"train": -120.0}); pic("chalk0"); Snd.music("sea")): return
 	if not await w(1.0): return
 	pic("chalk1"); Snd.fx("chalk"); if not await w(0.35): return
 	pic("chalk2"); if not await w(1.6): return
-	no_pic(); var b := man(v7, 8.6, 3.2, {"face": 1.4, "fix": true, "tracks": true}); to(b, [Vector2(21.0, 4.2)], 0.9); plan("perron4", [b], still(6.2, 1.5, 2.7, 12.0, 1.2, 3.6, 0.9)); await w(4.5)
+	no_pic(); var b := man(v7, 8.6, 3.2, {"face": 1.4, "fix": true, "tracks": true}); to(b, [Vector2(21.0, 4.2)], 0.9); plan("perron4", [b], still(6.2, 1.5, 2.7, 12.0, 1.2, 3.6, 0.9), {"train": -120.0}); await w(4.5)
 
 # ================= КРУГ =================
 func loop() -> void:
@@ -290,7 +296,7 @@ func loop() -> void:
 	var at := Vector3(5.6, 0.6, 6.68); await g.hand("", at, 0.0, 1.0, 0.7); if not ok(): return
 	Snd.fx("paper"); g.shot.st.items = []; g.mine.what = "x"; if not await w(0.25): return
 	Snd.fx("snow"); g.slide(at + Vector3(0, 0.75, -0.5), 0.0, 0.9); if not await w(0.9): return
-	visor.visible = true; create_tween().tween_property(self, "vk", 1.0, 0.9).from(0.0); await g.hand("x", at + Vector3(0, 0.75, -0.5), 1.0, 0.0, 0.5); if not await w(0.6): return
+	visor.visible = true; create_tween().tween_property(self, "vk", 1.0, 0.9).from(0.0); g.mine = {}; if not await w(1.1): return
 	plan("perron0", [], dolly(Vector3(4.4, 1.6, 4.4), Vector3(2.5, 1.6, 2.0), Vector3(2.0, 1.6, 0.0), Vector3(2.0, 1.6, -0.4), 4.5, 1.0)); Snd.fx("door"); for i in 5: Snd.fx("snow", 0.6 + i * 0.6, -8.0)
 	await w(4.4)
 func quote(p: Variant, txt: String, hold: float) -> bool: # старая запись: те же слова, что в первую ночь
@@ -307,14 +313,14 @@ func fired() -> void:
 	var nw := who("me0", "nw", "m", D.t("Проводник")); nw.sd = 9; var a := man(nw, 2.25, 1.7, {"puff": false, "still": true, "face": 0.4, "fix": true}); plan(rm, [a], still(2.6, 1.55, 2.95, 2.25, 1.42, 1.7, 0.95)); if not await w(0.5): return
 	a.act = "ask"; if not await w(0.4): return
 	await g.reach_out(a, "x", 0.0, 1.0, 0.7); if not ok(): return
-	Snd.fx("paper"); g.reach_out(a, "", 1.0, 0.0, 0.5); if not await w(0.7): return
+	Snd.fx("paper"); if not await w(0.12): return
 	# он уже в дверях, и фуражка ему впору
 	nw = who("me", "nw2", "m", D.t("Проводник")); a = man(nw, 2.0, -0.4, {"y": 0.54, "puff": false, "still": true, "face": 0.25, "fix": true, "odd": 0.0}); plan(rm, [a], still(2.35, 1.6, 2.0, 2.0, 1.75, -0.35, 0.95)); Snd.fx("door")
-	var n := 2 if N < 3 else 1; var at := Vector3(2.55, 1.5, 0.1)
+	var n := 2 if N < 3 else 1; var at := Vector3(2.8, 1.5, 0.06)
 	for i in n:
-		await g.hand("", at, 0.75, 1.0, 0.16); if not ok(): return
-		Snd.fx("knock"); g.buzz(60); await g.hand("", at, 1.0, 0.75, 0.16); if not await w(0.3): return
-	g.hand("", at, 0.75, 0.0, 0.35); if not await w(0.9): return
+		await g.hand("q", at, 0.75, 1.0, 0.16); if not ok(): return
+		Snd.fx("knock"); g.buzz(60); await g.hand("q", at, 1.0, 0.75, 0.16); if not await w(0.3): return
+	g.hand("q", at, 0.75, 0.0, 0.35); if not await w(0.9): return
 	if not await says(nw, "fired_breathe", 0.2): return
 	pic("mirror0"); Snd.fx("breath"); if not await w(2.0): return
 	no_pic(); Snd.fx("lock"); if not await w(0.7): return
@@ -342,11 +348,12 @@ func knock() -> void:
 	var A := []; for i in 12: var lk: String = CROWD[i % 8]; A.append(man(who(lk, "c%d" % i, lk.left(1), D.t("Пассажир") if lk[0] == "m" else D.t("Пассажирка")), 9.4 - i * 0.55, 0.5 + (i % 2) * 0.42, {"face": PI / 2, "fix": true, "still": true, "puff": false, "odd": 0.0 if i == 0 else 0.55}))
 	var S0 := {"power": 0.0}; plan("w7", A, dolly(Vector3(11.4, 1.55, 0.72), Vector3(10.9, 1.55, 0.72), Vector3(5.0, 1.45, 0.72), Vector3(5.0, 1.45, 0.72), 5.0, 1.0), S0)
 	for p: float in [0.7, 0.0, 0.5, 0.05, 0.75]: S0.power = p; Snd.fx("flick", 0.0, -6.0); if not await w(0.13): return
-	Snd.fx("crowd"); if not await w(0.7): return
+	visor.visible = true; vk = 1.0; Snd.fx("crowd"); if not await w(0.7): return
 	if not await says(A[0].p, "knock_in", 0.7): return
 	# фуражку снимают с твоей головы
-	visor.visible = true; vk = 1.0; to(A[0], [Vector2(10.15, 0.72)], 0.6, PI / 2); if not await w(0.6): return
-	A[0].act = "claw"; create_tween().tween_property(self, "vk", 0.0, 0.7); Snd.fx("paper"); if not await w(0.9): return
+	g.hush(); to(A[0], [Vector2(10.15, 0.72)], 0.6, PI / 2); if not await w(0.6): return
+	A[0].act = "cap"; if not await w(0.55): return
+	create_tween().tween_property(self, "vk", 0.0, 0.7); Snd.fx("paper"); if not await w(0.9): return
 	visor.visible = false; var cn := who("me", "cn", "m", D.t("Проводник")); cn.rider = true; var c := man(cn, 9.9, 0.72, {"face": PI / 2, "fix": true, "still": true, "puff": false, "odd": 0.35}); A[0] = c; plan("w7", A, dolly(Vector3(11.0, 1.55, 0.72), Vector3(10.8, 1.55, 0.72), Vector3(9.9, 1.5, 0.72), Vector3(9.9, 1.5, 0.72), 3.0, 0.85), {"power": 0.6}); Snd.fx("tick")
 	if not await w(0.4) or not await says(cn, "knock_ticket", 0.4): return
 	c.odd = 1.0; Snd.fx("bad", 0.0, -8.0); g.glitch = 0.05; if not await w(0.9): return
@@ -355,17 +362,18 @@ func knock() -> void:
 	plan("perron4", A, dolly(Vector3(4.4, 1.6, 3.4), Vector3(6.4, 1.7, 5.4), Vector3(3.6, 1.5, 0.6), Vector3(6.4, 1.4, 0.8), 5.0, 1.0)); Snd.fx("whistle", 0.4); await w(4.6)
 func caught() -> void:
 	Snd.music("hunt"); var look: String = g.hunter if g.hunter != "" else "m07"; var fem: bool = look.left(1) == "f" and look != "fz" or g.S.cast.get(look, {}).get("g", "") == "f"; var st := {"power": 0.16, "beam": 1.0, "hold": "lamp"}; plan("w7", [], still(8.0, 1.55, 0.72, 2.0, 1.4, 0.75, 1.0), st); g.ui.fade(false)
-	for b: float in [0.0, 1.0, 0.0, 1.0, 0.0]: if not await w(0.42): return
+	for b: float in [0.0, 1.0, 0.0, 1.0, 0.0]: 
+		st.beam = b; if not await w(0.42): return
 	st.beam = 0.0; st.power = 0.03
 	for i in 4: Snd.fx("empty"); if not await w(0.45 + i * 0.12): return
 	Snd.duck(0.0); Snd.fx("breath", 0.4, 2.0, 0.7); g.glitch = 0.03; if not await w(2.6): return
 	var p := who(look, "hn", "f" if fem else "m", D.t("Попутчица") if fem else D.t("Попутчик")); p.rider = true; var a := man(p, 7.05, 0.74, {"face": PI / 2, "fix": true, "still": true, "puff": false, "odd": 0.62}); plan("w7", [a], still(8.0, 1.55, 0.74, 7.05, 1.5, 0.74, 0.8), st); st.power = 0.75; Snd.fx("flick"); Snd.fx("scare", 0.0, -14.0); if not await w(0.5): return
-	st.power = 0.12; visor.visible = true; vk = 1.0; a.act = "claw"; if not await w(0.5): return
+	st.power = 0.62; visor.visible = true; vk = 1.0; a.act = "cap"; if not await w(0.7): return
 	create_tween().tween_property(self, "vk", 0.0, 0.7); Snd.fx("paper"); if not await w(0.7): return
 	visor.visible = false; a.act = ""; a.odd = 0.0; st.power = 0.4; if not await says(p, "caught_rest", 0.6): return
-	Snd.duck(1.0); var D4 := {2: 0.0}; var cn := who("me", "cn", "m", D.t("Проводник")); cn.rider = true; var c := man(cn, 5.6, 0.62, {"puff": false, "still": false}); to(c, [Vector2(9.35, 0.62)], 0.8, 0.25); var s: Array = World.seat(2); var v := Folk.random("H", g.G); v.name = D.t("Из-за двери")
+	Snd.duck(1.0); var D4 := {2: 0.0}; var cn := who("me", "cn", "m", D.t("Проводник")); cn.rider = true; var c := man(cn, 7.7, 0.62, {"puff": false, "still": false}); to(c, [Vector2(9.35, 0.62)], 0.8, 0.25); var s: Array = World.seat(2); var v := Folk.random("H", g.G); v.name = D.t("Из-за двери")
 	if not await dip(func(): plan("w7", [c, g.man(v, s[1].x, s[1].y, {"pose": "sit"})], still(12.4, 0.75, 0.62, 9.0, 1.3, 0.95, 0.95), {"power": 0.7, "view": 1, "amb": 0.06, "doors": D4})): return
-	if not await w(1.4): return
+	if not await w(2.0): return
 	Snd.fx("lock", 0.0, -6.0); if not await w(1.5): return
 	Snd.fx("lock", 0.0, -4.0); if not await says(v, "caught_who", 0.4): return
 	if not await says(cn, "caught_me", 0.4): return

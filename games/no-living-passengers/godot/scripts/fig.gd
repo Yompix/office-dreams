@@ -181,10 +181,12 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	match st:
 		"reach": T[0] = Vector3(2 + sin(t * 9.0) * 7, SY + 44 + sin(t * 7.0) * 8, 42); k = 9.0; if wr[0].distance_to(T[0]) < 34.0: hand[0] = "" # кисть за пазухой
 		"stow": T[0] = Vector3(2, SY + 46, 42); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 40.0 else ""
-		"give": T[0] = Vector3(-92, 142 if wide else 176, 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
+		"give": T[0] = Vector3(-92, a.get("gy", 142 if wide else 176), 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
 		"ask": T[0] = Vector3(-86, 104 if wide else 146, 280).rotated(Vector3.UP, ca); hand[0] = "ho"; k = 8.0
 		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["ho", "ho"]
 		"sip": T[0] = Vector3(-30, 92, 74) if fmod(t + sd, 7.0) < 2.2 else Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
+		"blow": T[0] = Vector3(-26, 84, 92); hand[0] = a.get("doc", "ht"); k = 6.0 # свисток у губ
+		"cap": T = [Vector3(-52, 26, 238).rotated(Vector3.UP, ca), Vector3(52, 30, 238).rotated(Vector3.UP, ca)]; hand = ["hk", "hk"]; k = 5.0 # берётся за чужую фуражку с двух сторон
 		"keep": T[0] = Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
 		"show": T = [Vector3(-46, 196, 190).rotated(Vector3.UP, ca), Vector3(46, 196, 190).rotated(Vector3.UP, ca)]; hand = ["hb", "hb"]
 		"shield": T[0] = Vector3(-8, 14, 118); hand[0] = "he"; k = 11.0
@@ -192,7 +194,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"bag": T[1] = Vector3(w * 0.5, 262, 190)
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; if wr[s] == Vector3.ZERO: wr[s] = T[s]
-		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st not in ["show", "none", "claw", "bag"] if s == 1 else st == "" and gw < 0.3); var pole := Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" and (s == 1 or gw < 0.3) else Vector3(m * 0.3, -0.75, -0.6) if hand[s] == "ho" else Vector3(m * 0.75, -0.75, -0.45)
+		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st not in ["show", "none", "claw", "cap", "bag"] if s == 1 else st == "" and gw < 0.3); var pole := Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" and (s == 1 or gw < 0.3) else Vector3(m * 0.3, -0.75, -0.6) if hand[s] == "ho" else Vector3(m * 0.75, -0.75, -0.45)
 		if pl[s] == Vector3.ZERO: pl[s] = pole
 		pl[s] = (pl[s] as Vector3).lerp(pole, 1.0 - exp(-dt * 7.0)); var J := mid(S, E, L.ua * K, L.fa * K, pl[s])
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)
@@ -205,7 +207,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized()
 			if not kind in ["he", "hk", "hb", "ho"]: put(hi[kind], J[1], y.cross(z), y, z)
 			else: put(hi[kind], J[1], y.cross(z) * m, y, z)
-	if base == "bag" and not sit and st not in ["claw", "show", "none"]: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); var ba := lerpf(0.4, 1.35, go); put(17, c, Vector3(cos(ba), 0, sin(ba)), Vector3.UP, Vector3(-sin(ba), 0, cos(ba))) # в ходьбе портфель вдоль ноги
+	if base == "bag" and not sit and st not in ["claw", "cap", "show", "none"]: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); var ba := lerpf(0.4, 1.35, go); put(17, c, Vector3(cos(ba), 0, sin(ba)), Vector3.UP, Vector3(-sin(ba), 0, cos(ba))) # в ходьбе портфель вдоль ноги
 	else: hide_b(17)
 	# ноги; полы пальто идут за коленом. Садится: стопы стоят, таз уходит назад на лавку
 	var kilt := 0.0
