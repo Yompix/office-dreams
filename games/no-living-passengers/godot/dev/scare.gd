@@ -14,7 +14,7 @@ func run(t: Node) -> void:
 		if k == "turn": g.X = 8.0; g.Z = 1.5; g.yaw = 0.0
 		if k == "under": g.X = 10.0; g.Z = 1.4; g.yaw = 0.0
 		if k == "wall" or k == "double": g.X = 2.5; g.Z = 0.75; g.yaw = PI / 2
-		if k == "lure": g.X = 9.0; g.Z = 0.7; g.yaw = PI / 2
+		if k == "lure": g.X = 1.2 if D.args.has("far") else 9.0; g.Z = 0.7; g.yaw = PI / 2
 		if k == "closer":
 			g.room = "perron"; g.act = []; g.G.night = 1; var cr: Array = D.W.rooms.perron1.crowd; for i in 6: var p := Folk.random("H", g.G); p.st = "wait"; g.act.append(g.man(p, cr[i][0], cr[i][1], {"room": "perron", "tracks": true, "puff": true})); g.act[-1].home = Vector2(cr[i][0], cr[i][1])
 			g.X = 3.0; g.Z = 1.4; g.yaw = 1.2; g.tick_f = g._perron_tick; g.spots_f = g._perron_spots; g.w3.no_prints(); g.ps = []; g.coal_left = false

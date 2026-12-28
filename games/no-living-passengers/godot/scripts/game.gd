@@ -58,13 +58,16 @@ func gfx(n: int) -> void: w3.quality(n); res_k = [1.0, 0.85, 0.72, 0.58][n]; pf.
 func gfx_cfg() -> void: pf = {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}; gfx([0, 2, 0][int(D.cfg.gfx)])
 func perf(dt: float) -> void:
 	if D.cfg.gfx or pf.off or D.args.has("tool") or D.args.has("bot") or not get_window().has_focus(): return
-	if dt > 0.24: return # загрузка комнаты, не тормоза
+	var now := Time.get_ticks_usec(); dt = (now - int(pf.get("last", now))) / 1e6; pf.last = now # настоящее время кадра: в _process оно уже срезано до 0,1
+	if dt > 0.24 and not pf.get("long", false): pf.long = true; return # одна заминка — загрузка комнаты; подряд — тормоза
+	pf.long = dt > 0.24
 	pf.t += dt; if pf.t <= dt: pf.n = 0; return
 	pf.n += 1; if pf.t < 1.6 or pf.n < 12: return
 	var ms: float = pf.t / pf.n * 1000.0; pf.n = 0; pf.t = 0.0
 	if pf.was > 0.0: pf.bad = pf.bad + 1 if ms > pf.was * 0.94 else 0; pf.was = 0.0
 	if ms < (31.0 if D.mob else 20.5): return
-	if pf.bad >= 2: pf.off = true; gfx(0); return
+	if w3.level == 0: pf.base = ms
+	if pf.bad >= 2: pf.off = true; gfx(0 if ms > float(pf.get("base", ms)) * 0.9 else w3.level); return # не помогло совсем — красота обратно; помогло раньше — так и остаёмся
 	if w3.level < 3: pf.was = ms; gfx(w3.level + 1)
 ## разогрев: пока экран чёрный, каждая краска, лампа и тень показываются по разу. Иначе видеокарта собирает их посреди игры, и та замирает
 func warm() -> void:
@@ -450,7 +453,7 @@ func act_of(p: Dictionary) -> Dictionary:
 	for a in act: if a.p.get("id", -1) == p.id: return a
 	return {}
 func station() -> void:
-	if w3.level > 0 and not D.cfg.gfx: gfx(w3.level - 1) # вдруг тормозило не у нас: каждую ночь пробуем на шаг красивее
+	if w3.level > 0 and not D.cfg.gfx and not pf.off: pf.was = 0.0; pf.bad = 0; gfx(w3.level - 1) # вдруг тормозило не у нас: каждую ночь пробуем на шаг красивее
 	lit = false; dim = false; w3.no_prints(); sc.drop(); var my := run; var N: int = G.night; G.cab = []; for i in 4: G.cab.append({"p": [], "lock": false})
 	G.heat = 2.0 if N == 0 else 1.5; G.stat = {"left": [], "killed": [], "clean": true}; G.stock = {"tea": 3, "batt": 2, "coal": 2, "locks": 2}; G.used = {}; G.over = false; sec = 180 if N < 4 or got("lever") else 115; warned = false; st_out = Wait.new(); coal_left = N < 4; var out := st_out
 	if G.guests.size() < 5: G.guests = Folk.mix(S.guests).slice(0, 5) # из десяти гостей в эту партию едут пятеро

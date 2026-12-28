@@ -147,6 +147,8 @@ func inspect() -> void:
 		elif bad.size(): await check(bad.pick_random()); await second(bad, p, me)
 		else: tool_n += 1; await check(T[(tool_n + N) % T.size()])
 	if me.over or g.sv != me: return
+	if g.G.get("shift", "") == "eyes" and not p.used.has("eyes") and not p.get("final", false): await check("eyes"); await w(2.0) # приказ на смену
+	if me.over or g.sv != me: return
 	var paid: bool = bt("Новый билет") != null or bt("Билет до Моря") != null
 	if not back and paid and (p.get("key", "") == "vera7" or not p.rider and not p.has("excuse") and fl in ["name", "date", "to"]): mark("новый билет"); await click(bt("Билет до Моря") if p.get("final", false) else bt("Новый билет")); await w(1.0); return
 	if back: await w(0.8)

@@ -38,6 +38,7 @@ var say_t := 0.0 # сколько ещё держать жест после по
 var gw := 0.0 # вес жеста: 0 — рука опущена, 1 — помогает говорить
 static var LOD := 4.5; static var fwd := Vector3(0, 0, 1) # с какого расстояния человек рисуется грубее; куда смотрит камера
 var cast: Array[MeshInstance3D] = []; var rough := false; var posed := false; var lit_was := Vector4(-9, 0, 0, 0)
+var fk := [-1.0, -1.0] # 0 — кисть продолжает предплечье, 1 — лежит на другой руке; переходит плавно
 var pl := [Vector3.ZERO, Vector3.ZERO] # куда смотрит локоть: переезжает плавно, а не щёлкает
 
 ## рисунки людей и вещей держим под рукой: без этого при каждом входе в вагон они распаковывались заново, и игра замирала. На телефоне памяти меньше, держим только недавних
@@ -197,7 +198,8 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)
 		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20, "hk": 21, "hb": 23, "ho": 25} if s == 0 else {"hr": 13, "he": 15, "hk": 22, "hb": 24, "ho": 26}; var kind: String = hand[s]
 		for q: String in hi: if q != kind: hide_b(hi[q])
-		if kind == "hr": bone(12 + s, J[1], J[1] + (J[1] - J[0]) if not fold else tilt.call(P.call(-m * w * 0.9, SY + (118 if s == 0 else 86), 48 if s == 0 else 30)), ref, m)
+		fk[s] = float(fold) if fk[s] < 0.0 else move_toward(fk[s], float(fold), dt * 2.6)
+		if kind == "hr": var d0: Vector3 = (J[1] - J[0]).normalized(); var d1: Vector3 = (tilt.call(P.call(-m * w * 0.9, SY + (118 if s == 0 else 86), 48 if s == 0 else 30)) - J[1]).normalized(); bone(12 + s, J[1], J[1] + d0.lerp(d1, smoothstep(0.0, 1.0, fk[s])), ref, m)
 		elif kind != "": # ладонь стоит, чуть откинута; пальцы вверх
 			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "ho": y = Vector3(m * 0.06, 0.97, 0.22).normalized() # ладонью вверх, к тебе
 			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized()

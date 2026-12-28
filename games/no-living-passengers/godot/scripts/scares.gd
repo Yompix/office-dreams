@@ -86,12 +86,14 @@ func _steps(dt: float) -> void:
 	o.s = 0.0; o.side = -o.side; var b := 0.55 if last else 1.0; var x: float = g.X - sin(g.yaw) * b + cos(g.yaw) * 0.09 * o.side; var z: float = clampf(g.Z - cos(g.yaw) * b - sin(g.yaw) * 0.09 * o.side, 0.2, 1.3); if hall(): g.w3._print(x, z, g.yaw, "wet"); Snd.fx("step", 0.0, 3.0, 0.78)
 	if last: on = ""; Snd.fx("breath", 0.5); g.buzz(80); tell()
 func _turn(_dt: float) -> void:
+	if g.busy or g.hunting: _back(); dark = 0.0; on = ""; return # заговорил или началась охота: лица сразу на место
 	if t > 0.24 and o.L.is_empty():
+		o.keep = g.w3.figs.values().map(func(f): return [f.bm, f.hm]) # рисунки остаются в памяти: вернуться к ним можно без заминки
 		for b in g.act: if b.room == "w7" and not b.has("fz") and not b.has("lurk"): o.L.append([b, b.key, b.look, b.get("still", false), b.get("odd", 0.0)]); b.key = "tw" + str(b.key); b.look = "me"; b.still = true; b.wide = tx == g.S.scares.turn[-1]; b.odd = 0.0
 		Snd.fx("scare", 0.05, -17.0); g.buzz(140)
 	elif t > 1.45 and dark <= 0.0 and not o.has("b"): o.b = 1; blink(0.22)
 	elif t > 1.55 and o.has("b"): _back(); on = ""; tell()
-func _back() -> void: for r in o.L: r[0].key = r[1]; r[0].look = r[2]; r[0].still = r[3]; r[0].odd = r[4]; r[0].erase("wide")
+func _back() -> void: for r in o.L: r[0].key = r[1]; r[0].look = r[2]; r[0].erase("wide"); if not r[0].get("hunt", false): r[0].still = r[3]; r[0].odd = r[4]
 func _wall(_dt: float) -> void:
 	var d := Vector2(a.x - g.X, a.z - g.Z).length(); if fmod(t, 3.2) < _dt and d < 6.0: Snd.fx("tick", 0.0, -6.0)
 	if d < 1.45 or t > 40.0 or g.hunting or g.room != "w7": var near: bool = g.room == "w7" and d < 1.6; blink(0.35); Snd.fx("breath", 0.2); g.buzz(100); gone(); if near: tell()
@@ -103,9 +105,9 @@ func _double(_dt: float) -> void:
 	blink(0.4); gone()
 ## мимо окон медленно проходит полный людей перрон
 func _halt(_dt: float) -> void:
-	var k := smoothstep(0.0, 1.2, t) * (1.0 - smoothstep(9.0, 10.4, t)); g.w3.halt(k, t * 0.8)
-	if t > 2.2 and not o.has("s"): o.s = 1; tell()
-	if t > 10.5: g.w3.halt(0.0, 0.0); on = ""
+	o.rt = o.get("rt", 0.0) + g.get_process_delta_time(); var q: float = o.rt; var k := smoothstep(0.0, 1.2, q) * (1.0 - smoothstep(9.0, 10.4, q)); g.w3.halt(k, q * 0.8) # своё время: ни разговор, ни отдых у печки полустанок не ускорят
+	if q > 2.2 and not o.has("s"): o.s = 1; tell()
+	if q > 10.5: g.w3.halt(0.0, 0.0); on = ""
 func _shelf() -> Vector2i: # где под полкой дышат: лучше под пустой
 	var L := []; for i in 4: if not g.G.cab[i].lock: for s in 2: if not g.G.cab[i].p.any(func(p): return p.seat == s): L.append(Vector2i(i, s))
 	return Folk.pick(L) if L.size() else Vector2i(randi() % 4, randi() % 2)

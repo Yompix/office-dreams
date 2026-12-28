@@ -64,6 +64,8 @@ func load_room(id: String) -> void:
 		stove = OmniLight3D.new(); stove.position = Vector3(2.2, 0.8, 1.22); stove.omni_range = 3.6; root.add_child(stove); fire = Solid.prop("fire", mats); fire.position = Vector3(2.19, 0.485, 1.503); fire.rotation.y = PI; root.add_child(fire)
 		for d in R.doors: doors.append(_door(d))
 	if R.win.size() > 0: _windows()
+	if id == "sea": # вода: ровный лист, волны и пена — в шейдере
+		var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(170, 58); w.mesh = pm; w.position = Vector3(6, 0.015, 35.4); var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/sea.gdshader"); w.material_override = wm; root.add_child(w)
 	frost = null; if id == "w7": _frost()
 	hard = float(R.get("hard", 0.0)); var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
 	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out) or id == pr_room
