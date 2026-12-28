@@ -42,7 +42,7 @@ func _ready() -> void:
 	own_world_3d = true; render_target_update_mode = SubViewport.UPDATE_ALWAYS; msaa_3d = Viewport.MSAA_DISABLED; canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST; handle_input_locally = false; gui_disable_input = true
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	cam = Camera3D.new(); cam.near = 0.05; cam.far = 60.0; add_child(cam); cam.make_current()
+	cam = Camera3D.new(); cam.near = 0.05; cam.far = 170.0; add_child(cam); cam.make_current()
 	beam = SpotLight3D.new(); beam.spot_range = 15.0; beam.spot_angle = 30.0; beam.spot_angle_attenuation = 0.7; beam.spot_attenuation = 0.55; beam.shadow_enabled = true; beam.shadow_bias = 0.06; beam.position = Vector3(0.22, -0.22, 0.05); cam.add_child(beam); near_l = OmniLight3D.new(); near_l.omni_range = 5.0; near_l.omni_attenuation = 0.6; near_l.position = Vector3(-0.4, 0.1, 0.0); cam.add_child(near_l)
 	root = Node3D.new(); add_child(root)
 	snow = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 760
@@ -83,7 +83,7 @@ func _mesh(ref: Array, t: String) -> void:
 		movers[nm].n.add_child(mi); mi.transform = (movers[nm].t as Transform3D).affine_inverse()
 	elif t.contains("~"):
 		if train == null or not is_instance_valid(train):
-			train = Node3D.new(); root.add_child(train); for i in 5: var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; train.add_child(o)
+			train = Node3D.new(); root.add_child(train); for i in (5 if room == "splash" else 0): var o := OmniLight3D.new(); o.position = Vector3(-17 + i * 8.5, 1.7, 3.9); o.omni_range = 6.5; o.omni_attenuation = 0.4; o.light_energy = 2.6; train.add_child(o)
 		train.add_child(mi)
 	else: root.add_child(mi)
 	if t == "fuse": fusem = mi.material_override; palm = false
@@ -104,11 +104,11 @@ var pr_room := ""
 const PM := 80 # столько последних следов проводника; остальные места — для чужих
 func no_prints() -> void: pr.clear(); pr.resize(PN); pr_i = 0; pr_m = 0; my_step = -1; for i in PN: prints.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 var hard := 0.0 # до этой глубины под ногами камень или доски: следов нет
-func _print(x: float, z: float, ya: float, key: String, hold := false) -> void:
+func _print(x: float, z: float, ya: float, key: String, hold := false, big := 1.0) -> void:
 	if z < hard: return
 	var i := PM + pr_i; if key == "me": i = pr_m; pr_m = (pr_m + 1) % PM
 	else: pr_i = (pr_i + 1) % (PN - PM)
-	pr[i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0}
+	pr[i] = {"x": x, "z": z, "ya": ya, "key": key, "t": INF if hold else time, "k": -1.0, "b": big}
 ## живой оставляет след там, где стопа коснулась снега; кто пришёл раньше тебя, стоит в конце своей цепочки
 func _trail(a: Dictionary, f: Fig) -> void:
 	var n := int(floor(float(a.get("dist", 0.0)) / 0.46 + 0.001)); var kx := cos(f.rotation.y); var kz := -sin(f.rotation.y)
@@ -127,7 +127,7 @@ func _prints(st: Dictionary, amb: float, gain: float) -> void:
 	for i in PN:
 		var q: Variant = pr[i]; if q == null: continue
 		var k := clampf(1.0 - (time - q.t - 24.0) / 12.0, 0.0, 1.0) if q.t != INF else 1.0; if k == q.k: continue
-		q.k = k; prints.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q.ya + PI) * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(k, k, k)), Vector3(q.x, (0.012 if R.out else 0.03) + i * 0.00002, q.z)))
+		q.k = k; prints.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q.ya + PI) * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3.ONE * k * float(q.get("b", 1.0))), Vector3(q.x, (0.012 if R.out else 0.03) + i * 0.00002, q.z)))
 		if k <= 0.0: pr[i] = null
 	var m: ShaderMaterial = prints.material_override; m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain)
 
@@ -181,6 +181,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	if stove: stove.light_energy = clampf(heat_v, 0.0, 1.6) * (0.85 + 0.09 * sin(time * 13.0) + 0.06 * sin(time * 7.3))
 	if stove: # огонь виден: чем меньше жара, тем он ниже; погасла печка — темно
 		var ht := clampf(heat_v, 0.0, 1.6) / 1.6; fire.visible = ht > 0.01; fire.scale = Vector3(1.0, (0.3 + 0.7 * ht) * (1.0 + 0.09 * sin(time * 11.0) + 0.07 * sin(time * 6.1)), 0.6)
+	if out and room != "splash" and is_instance_valid(train): train.position.x = st.get("train", 0.0); train.visible = train.position.x > -90.0
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
 	var lt := Vector4(amb, R.fog, gain, clampf(pw * 1.6, 0.12, 1.0)); if not lt.is_equal_approx(lit_was) or mats.size() != mats_n: # сотня красок трогается, только когда свет изменился
 		lit_was = lt; mats_n = mats.size(); for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (lt.w if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
