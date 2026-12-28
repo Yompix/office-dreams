@@ -18,7 +18,7 @@ static func mesh(ref: Array, glow: bool, flat := false) -> ArrayMesh:
 static func piece(key: String, ref: Array, mats: Array[ShaderMaterial]) -> MeshInstance3D:
 	var glow := key.ends_with("!"); var even := key.ends_with("^"); var t := key.trim_suffix("!").trim_suffix("^").get_slice("~", 0); var i := MeshInstance3D.new(); i.mesh = mesh(ref, glow, even); var m: ShaderMaterial
 	if t == "ink": m = ShaderMaterial.new(); m.shader = EDGE; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else: m = Fig.mat(load("res://tex/%s.png" % t)); m.set_meta("lamp", t == "lampg"); mats.append(m)
+	else: m = Fig.mat(Fig.img("res://tex/%s.png" % t)); m.set_meta("lamp", t == "lampg"); mats.append(m)
 	if t in ["shade", "snowt"] or glow: i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	i.material_override = m; return i
 

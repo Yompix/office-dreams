@@ -80,7 +80,7 @@ async function boot() {
     window.fetch = (u, o) => String(u.url || u).split('?')[0].endsWith(CFG.executable + '.wasm') ? Promise.resolve(new Response(D[1], { headers: { 'Content-Type': 'application/wasm' } })) : real(u, o);
     try {
       const pack = CFG.executable + '.pck', eng = new Engine({ ...CFG, canvas: $('canvas'), args: ['--main-pack', pack], onExit: () => location.reload() });
-      await eng.init(CFG.executable); await eng.preloadFile(D[0], pack); D = null; await eng.start(); window.fetch = real;
+      await eng.init(CFG.executable); await eng.preloadFile(D[0], pack); D = null; await eng.start(); window.fetch = real; for (let i = 0; i < 120 && !window.NLP_READY; i++) await sleep(100); // игра греет краски под этой же заставкой
       $('ld').style.opacity = 0; $('canvas').focus(); setTimeout(() => $('ld').remove(), 500);
     } catch (e) { console.error(e); window.fetch = real; fail(T('Игра не запустилась. Закрой лишние вкладки и попробуй ещё раз.', 'The game did not start. Close other tabs and try again.')); }
   };

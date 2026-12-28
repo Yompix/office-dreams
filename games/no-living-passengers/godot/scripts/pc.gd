@@ -2,7 +2,7 @@ class_name Pc extends Control
 ## Компьютер: обзор мышью без зажатой кнопки, клавиши, геймпад, выбор кнопок стрелками, полный экран.
 ## Телефону не мешает: узел создаётся только на ПК (Game._ready).
 var g: Node; var ui: UI; var menu: Menu
-var sel := -1; var row := -1; var pad := false; var cap := false; var last := ""; var stick := false; var rep := 0.0
+var sel := -1; var row := -1; var pad := false; var cap := false; var was_cap := false; var last := ""; var stick := false; var rep := 0.0
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; ui = g.ui; menu = g.menu; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	if not quiet() and not D.web: DisplayServer.window_set_min_size(Vector2i(800, 450)); window()
@@ -43,7 +43,8 @@ func _process(dt: float) -> void:
 		rep -= dt
 		if l.length() < 0.5: rep = 0.0
 		elif rep <= 0: rep = 0.28; move(Vector2i(signi(int(l.x * 2)), 0) if absf(l.x) > absf(l.y) else Vector2i(0, signi(int(l.y * 2))))
-	queue_redraw()
+	if not (cap and was_cap): queue_redraw()
+	was_cap = cap
 
 ## Браузер прячет курсор только после щелчка, а Esc забирает себе и сам его возвращает.
 var asked := false; var miss := 0; var wait_c := 0.0; var free := false; var full_t := 0.0

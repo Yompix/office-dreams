@@ -2,7 +2,7 @@ class_name Punch extends Control
 ## Настройки в виде бланка: щёлкни по кружку, компостер пробьёт дырку.
 signal done
 signal changed(k: String)
-static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]], ["learn", "ОБУЧЕНИЕ", ["выкл.", "вкл."]]]
+static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["gfx", "ГРАФИКА", ["авто", "быстрая", "полная"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]], ["learn", "ОБУЧЕНИЕ", ["выкл.", "вкл."]]]
 const INK := Color("#0b0e12"); const CREAM := Color("#e3d7b4"); const RED := Color("#8c2415")
 var hf := 5; var fnt: Font; var mono: Font; var spots := []; var bits := []; var tool_p := Vector2.ZERO; var tool_k := 0.0; var tool_on := 0.0; var stub := 0.0; var W := 500.0; var H := 800.0; var two := false; var stub_r := Rect2(); var num := randi_range(100000, 999999)
 func fit(area: Rect2) -> void:

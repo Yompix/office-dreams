@@ -34,6 +34,20 @@ var trail := -1 # номер последнего шага: след остаё�
 var puff: MultiMeshInstance3D
 var look := ""
 var hf := -1
+var say_t := 0.0 # сколько ещё держать жест после последнего звука
+var gw := 0.0 # вес жеста: 0 — рука опущена, 1 — помогает говорить
+var open_h := false
+static var LOD := 4.5; static var fwd := Vector3(0, 0, 1) # с какого расстояния человек рисуется грубее; куда смотрит камера
+var cast: Array[MeshInstance3D] = []; var rough := false; var posed := false; var lit_was := Vector4(-9, 0, 0, 0)
+var pl := [Vector3.ZERO, Vector3.ZERO] # куда смотрит локоть: переезжает плавно, а не щёлкает
+
+## рисунки людей и вещей держим под рукой: без этого при каждом входе в вагон они распаковывались заново, и игра замирала. На телефоне памяти меньше, держим только недавних
+static var HAVE := {}; static var ORDER: Array[String] = []
+static func img(p: String) -> Texture2D:
+	if HAVE.has(p): return HAVE[p]
+	var t: Texture2D = load(p); HAVE[p] = t; ORDER.append(p); var lim := 40 if D.mob else 260
+	while ORDER.size() > lim: HAVE.erase(ORDER.pop_front())
+	return t
 
 static func quad(w: float, h: float) -> QuadMesh:
 	var q := QuadMesh.new(); q.size = Vector2(w, h); return q
@@ -42,28 +56,30 @@ static func mat(t: Texture2D, r := Vector4(0, 0, 1, 1)) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = MAT; m.set_shader_parameter("tex", t); m.set_shader_parameter("rect", r); return m
 
 ## сетка части: перед и спина сходятся по контуру рисунка (data/sil.json) — получается замкнутая трубка; точки — от сустава
-static func patch(st: SurfaceTool, r: Vector2, o: Vector2, u: float, nx: int, ny: int, uv: Rect2, bone: int, deep: float, S: Array) -> void:
+static func patch(st: SurfaceTool, r: Vector2, o: Vector2, u: float, nx: int, n0: int, uv: Rect2, bone: int, deep: float, S: Array, lod := false) -> void:
+	var ny := n0; if lod: nx = 8 if nx > 8 else 4; ny = ceili(n0 / 3.0) if n0 > 11 else 6 # издали и для тени хватает грубой сетки
 	for b in 2:
 		var base: int = st.get_meta("n", 0)
 		for y in ny + 1:
-			var py := lerpf(S[0], S[1], float(y) / ny); var xl: float = S[2 + y * 2]; var xr: float = S[3 + y * 2]
+			var yy := roundi(float(y) * n0 / ny); var py := lerpf(S[0], S[1], float(yy) / n0); var xl: float = S[2 + yy * 2]; var xr: float = S[3 + yy * 2]
 			for x in nx + 1:
 				var c := -cos(PI * x / nx); var px := lerpf(xl, xr, c * 0.5 + 0.5); var q := Vector2(px / r.x, py / r.y); var e := x == 0 or x == nx or y == 0
 				st.set_uv(uv.position + uv.size * q); st.set_uv2(Vector2(bone + b * 100, deep)); st.set_custom(0, Color(-c * c * c * minf(8.0, (xr - xl) * 0.2) / r.x * uv.size.x, 0.0 if e else sin(PI * x / nx), 0, 0)); st.set_normal(Vector3(0, 0, 1)); st.add_vertex(Vector3((px - o.x) * u, (o.y - py) * u, 0))
 		for y in ny: for x in nx: var i := base + y * (nx + 1) + x; for k: int in [i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1]: st.add_index(k)
 		st.set_meta("n", base + (nx + 1) * (ny + 1))
 
-static func made(id: String, k: String) -> ArrayMesh:
-	if GRID.has(id + k): return GRID[id + k]
+static func made(id: String, k: String, lod := false) -> ArrayMesh:
+	var key := id + k + ("~" if lod else "")
+	if GRID.has(key): return GRID[key]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RG_FLOAT); var Z: Dictionary = D.SIL[id]
-	if k == "head": patch(st, Vector2(240, 290), Vector2(120, 145), K, 24, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K, Z.head)
+	if k == "head": patch(st, Vector2(240, 290), Vector2(120, 145), K, 24, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K, Z.head, lod)
 	else:
 		var P: Dictionary = D.PARTS; var S := Vector2(P.size[0], P.size[1])
-		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Vector2(c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 8, 60 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2], Z[BONES[i]])
-	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[id + k] = m; return m
+		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Vector2(c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 8, 60 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2], Z[BONES[i]], lod)
+	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[key] = m; return m
 
 func shell(id: String, part: String, mk: String, par: Node3D) -> MeshInstance3D:
-	var m := ShaderMaterial.new(); m.shader = BODY; m.set_shader_parameter("tex", load("res://people/%s_%s.png" % [id, part])); m.set_shader_parameter("rel", load("res://people/%s_%sn.png" % [id, part])); m.set_shader_parameter("rig", mk == "body"); m.set_shader_parameter("ktex", load("res://people/%s_k.png" % id)); m.set_shader_parameter("krel", load("res://people/%s_kn.png" % id))
+	var m := ShaderMaterial.new(); m.shader = BODY; m.set_shader_parameter("tex", img("res://people/%s_%s.png" % [id, part])); m.set_shader_parameter("rel", img("res://people/%s_%sn.png" % [id, part])); m.set_shader_parameter("rig", mk == "body"); m.set_shader_parameter("ktex", img("res://people/%s_k.png" % id)); m.set_shader_parameter("krel", img("res://people/%s_kn.png" % id))
 	if mk == "head": m.set_shader_parameter("kr0", Vector4(0, 0, 240 / KS.x, 290 / KS.y))
 	else:
 		for i in 2: var at: Array = D.PARTS.at[BONES[i]]; m.set_shader_parameter("kr%d" % i, Vector4(([242.0, 464.0][i] - at[0]) / KS.x, -at[1] / KS.y, D.PARTS.size[0] / KS.x, D.PARTS.size[1] / KS.y))
@@ -74,13 +90,14 @@ func setup(id: String, k: float) -> void:
 	body = shell(id, "b", "body", self); bm = body.material_override
 	neck = Node3D.new(); add_child(neck)
 	head = shell(id, "h", "head", neck); hm = head.material_override; head.position = Vector3(0, 43 * K, 0.03)
-	shadow = flat("shadow", 0.62, 0.27)
+	shadow = flat("shadow", 0.62, 0.27); body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; head.cast_shadow = body.cast_shadow
+	for q: Array in [[body, "body"], [head, "head"]]: var c := MeshInstance3D.new(); c.mesh = made(id, q[1], true); c.material_override = q[0].material_override; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; q[0].add_child(c); cast.append(c)
 	puff = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = quad(1, 1); mm.instance_count = 7
 	for i in 7: mm.set_instance_transform(i, Transform3D.IDENTITY)
 	puff.multimesh = mm; puff.custom_aabb = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE); var pm := ShaderMaterial.new(); pm.shader = PUFF; puff.material_override = pm; puff.position = Vector3(0, -44 * K, 0.0); neck.add_child(puff)
 
 func flat(t: String, w: float, h: float) -> MeshInstance3D:
-	var m := MeshInstance3D.new(); m.mesh = quad(w, h); m.rotation.x = -PI / 2; m.material_override = mat(load("res://tex/%s.png" % t)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.top_level = true; add_child(m); return m
+	var m := MeshInstance3D.new(); m.mesh = quad(w, h); m.rotation.x = -PI / 2; m.material_override = mat(img("res://tex/%s.png" % t)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.top_level = true; add_child(m); return m
 
 func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: float, jit: float) -> void:
 	var sd: float = a.get("sd", 1); var sit: bool = a.pose == "sit"; var lift: int = a.get("lift", 0)
@@ -100,6 +117,9 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	var lk := clampf(-off * (0.72 if not walk else 0.35), -1.0, 1.0) if absf(off) < 1.9 else 0.0 # спиной к тебе — смотрит, куда идёт
 	rotation.y = yaw + (0.0 if still else sin(t * 0.33 + sd * 1.7) * 0.05)
 	neck.rotation.y = lerp_angle(neck.rotation.y, lk + (0.0 if still else sin(t * 0.41 + sd * 3.1) * 0.07), 0.12); neck.rotation.x = 0.0 if still else sin(t * 0.9 + sd) * 0.018
+	var far := Vector2(cam.x - a.x, cam.z - a.z).length()
+	if far > 1.4 and pt >= 0.0 and posed and (position - cam).dot(fwd) < -0.6: return # за спиной: не видно, и считать незачем
+	posed = true; if rough != (far > LOD + (0.0 if rough else 0.5)): rough = not rough; body.mesh = made(look, "body", rough); head.mesh = made(look, "head", rough)
 	ca = clampf(wrapf(to - rotation.y, -PI, PI), -1.1, 1.1); pose(a, t, dt, mv, sit, still, sd)
 	neck.rotation.z = 0.0 if still else -sin(t * 0.7 + sd * 2) * 0.012
 	var p: Dictionary = a.get("p", {}); var odd: float = a.get("odd", 0.0); var h := "m0"
@@ -110,12 +130,13 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	elif a.get("shut", false) or not a.get("still", false) and absi(hash(Vector2i(int(t * 7.0), int(sd)))) % 30 == 0: h = "blink"
 	var i: int = HEAD[h]
 	if i != hf: hf = i; hm.set_shader_parameter("rect", Vector4(i % 4 * 0.25, (i >> 2) * 0.25, 0.25, 0.25))
-	var near := Vector2(cam.x - a.x, cam.z - a.z).length() < 3.0
-	var sh := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Vector2(cam.x - a.x, cam.z - a.z).length() < 1.3 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON # кто стоит вплотную, не заслоняет фонарь
-	if body.cast_shadow != sh: body.cast_shadow = sh; head.cast_shadow = sh
-	for m: ShaderMaterial in [bm, hm]: m.set_shader_parameter("amb", amb + a.get("lit", 0.0)); m.set_shader_parameter("fog", fog); m.set_shader_parameter("gain", gain); m.set_shader_parameter("jit", jit * (0.0 if not near else 0.0035 if m == hm else 0.0012))
+	var near := far < 3.0
+	for c: MeshInstance3D in cast: c.visible = far >= 1.3 # кто стоит вплотную, не заслоняет фонарь
 	shadow.visible = not sit and float(a.get("y", 0.0)) < 0.1; shadow.position = Vector3(a.x, 0.012, a.z)
-	for m: MeshInstance3D in [shadow]: m.material_override.set_shader_parameter("amb", amb); m.material_override.set_shader_parameter("fog", fog); m.material_override.set_shader_parameter("gain", gain)
+	var lt := Vector4(amb + a.get("lit", 0.0), fog, gain, jit if near else 0.0)
+	if lt != lit_was: # краску трогаем, только когда свет и правда изменился
+		lit_was = lt; for m: ShaderMaterial in [bm, hm]: m.set_shader_parameter("amb", amb + a.get("lit", 0.0)); m.set_shader_parameter("fog", fog); m.set_shader_parameter("gain", gain); m.set_shader_parameter("jit", jit * (0.0 if not near else 0.0035 if m == hm else 0.0012))
+		var sm: ShaderMaterial = shadow.material_override; sm.set_shader_parameter("amb", amb); sm.set_shader_parameter("fog", fog); sm.set_shader_parameter("gain", gain)
 	puff.visible = a.get("puff", false); (puff.material_override as ShaderMaterial).set_shader_parameter("ph", sd * 0.77)
 
 # ---------- суставы ----------
@@ -144,7 +165,8 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	var on := 1 if se > 0.18 else 0; put(on, tilt.call(P.call(0, 0, 0)), bx, by, bz); hide_b(1 - on)
 	neck.position = tilt.call(P.call(0, 70 - br * 1.6, 0))
 	# руки
-	var talk: bool = str(a.get("p", {}).get("vis", "")) not in ["", "m0"]; var st: String = a.get("act", ""); var base: String = "sit" if se > 0.45 else "stand" if go > 0.3 and own in ["clasp", "cross"] else own; var hand := ["hr", "hr"]; var k := 7.0
+	# между словами рот закрывается по много раз в секунду, а рука этого не замечает: жест держится, пока человек говорит, и плавно уходит
+	say_t = 0.9 if str(a.get("p", {}).get("vis", "")) not in ["", "m0"] else maxf(0.0, say_t - dt); var talk := say_t > 0.0; var st: String = a.get("act", ""); var base: String = "sit" if se > 0.45 else "stand" if go > 0.3 and own in ["clasp", "cross"] else own; var hand := ["hr", "hr"]; var k := 7.0
 	var w := W; var T := [Vector3(-w - 6, SY + 276, 16), Vector3(w + 6, SY + 276, 16)]
 	match base:
 		"sit": T = [Vector3(-w * 0.42, 356, 128), Vector3(w * 0.42, 356, 128)]
@@ -152,8 +174,11 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"cross": T = [Vector3(w * 0.1, SY + 108, 104), Vector3(-w * 0.12, SY + 90, 78)] # предплечья лежат на груди, кисти под чужими локтями
 	if go > 0.3 and base != "clasp" and base != "cross": for s in 2: T[s].z -= ft[s].z * (0.25 if base == "bag" and s == 1 else 0.8); T[s].y -= absf(ft[s].z) * 0.12
 	elif not still and not sit and base in ["stand", "bag"]: T[0] += Vector3(sin(t * 0.8 + sd) * 3, 0, sin(t * 0.6 + sd) * 7)
-	if talk and st == "": # говорит — помогает рукой
-		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; if sin(t * 0.55 + sd * 1.3) > -0.25: T[0] = Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30); hand[0] = "ho"
+	gw = move_toward(gw, 1.0 if talk and st == "" and sin(t * 0.55 + sd * 1.3) > -0.25 else 0.0, dt * 2.2 if st == "" else dt * 6.0); var ge := smoothstep(0.0, 1.0, gw)
+	if gw > 0.0: # говорит — помогает рукой
+		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; T[0] = (T[0] as Vector3).lerp(Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30), ge)
+		if gw > 0.55 or gw > 0.35 and open_h: hand[0] = "ho"
+	open_h = hand[0] == "ho"
 	match st:
 		"reach": T[0] = Vector3(2 + sin(t * 9.0) * 7, SY + 44 + sin(t * 7.0) * 8, 42); k = 9.0; if wr[0].distance_to(T[0]) < 34.0: hand[0] = "" # кисть за пазухой
 		"stow": T[0] = Vector3(2, SY + 46, 42); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 40.0 else ""
@@ -168,7 +193,9 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"bag": T[1] = Vector3(w * 0.5, 262, 190)
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; if wr[s] == Vector3.ZERO: wr[s] = T[s]
-		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold := base == "cross" and (st not in ["show", "none", "claw", "bag"] if s == 1 else st == "" and not talk); var J := mid(S, E, L.ua * K, L.fa * K, Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" else Vector3(m * 0.75, -0.75, -0.45))
+		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st not in ["show", "none", "claw", "bag"] if s == 1 else st == "" and hand[0] == "hr"); var pole := Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" else Vector3(m * 0.75, -0.75, -0.45)
+		if pl[s] == Vector3.ZERO: pl[s] = pole
+		pl[s] = (pl[s] as Vector3).lerp(pole, 1.0 - exp(-dt * 7.0)); var J := mid(S, E, L.ua * K, L.fa * K, pl[s])
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)
 		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20, "hk": 21, "hb": 23, "ho": 25} if s == 0 else {"hr": 13, "he": 15, "hk": 22, "hb": 24, "ho": 26}; var kind: String = hand[s]
 		for q: String in hi: if q != kind: hide_b(hi[q])

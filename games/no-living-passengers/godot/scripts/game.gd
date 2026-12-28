@@ -28,20 +28,20 @@ var T := 0.0; var drain := 0.0; var knock_d: Dictionary = {}; var ev: Array = []
 var spots_f := Callable(); var tick_f := Callable(); var cancel := Callable()
 var J := Vector2.ZERO; var touches := {}; var step_n := 0; var spots_c: Array = []; var ambi: AudioStreamPlayer; var next_amb := 5.0
 var C := {"x": 2.0, "y": 1.6, "z": 1.0, "yaw": 0.0, "pitch": 0.0, "fov": 1.1, "ox": 0.0, "oy": 0.0, "d": 1.0}
-var res_k := 1.0; var slow_n := 0; var end_k := ""
+var res_k := 1.0; var pal_was := ""; var gl_was := -1.0; var end_k := ""
 
 var guide: Guide
 func _ready() -> void:
 	S = D.S; randomize(); if D.args.has("seed"): seed(int(D.args.seed))
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT); w3 = World.new(); add_child(w3)
-	view = TextureRect.new(); view.set_anchors_and_offsets_preset(PRESET_FULL_RECT); view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; view.texture_filter = TEXTURE_FILTER_NEAREST; view.mouse_filter = MOUSE_FILTER_IGNORE; view.texture = w3.get_texture(); post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); view.material = post; add_child(view)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	view = TextureRect.new(); view.set_anchors_and_offsets_preset(PRESET_FULL_RECT); view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; view.texture_filter = TEXTURE_FILTER_NEAREST; view.mouse_filter = MOUSE_FILTER_IGNORE; post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); inked = SubViewport.new(); inked.disable_3d = true; inked.render_target_update_mode = SubViewport.UPDATE_ALWAYS; inked.gui_disable_input = true; add_child(inked); w3 = World.new(); inked.add_child(w3); var ink := TextureRect.new(); ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ink.stretch_mode = TextureRect.STRETCH_SCALE; ink.texture_filter = TEXTURE_FILTER_NEAREST; ink.texture = w3.get_texture(); ink.material = post; inked.add_child(ink); view.texture = inked.get_texture(); add_child(view) # гравюру кладём в размере мира, а на большой экран она только растягивается: монитор 4К не грузит видеокарту
 	ui = UI.new(); add_child(ui); ui.said.connect(tap_say); ui.menu_pressed.connect(pause); menu = Menu.new(); menu.game = self; add_child(menu)
 	if not D.mob and not D.args.has("joy") and DisplayServer.get_name() != "headless": pc = Pc.new(); pc.g = self; add_child(pc)
 	guide = Guide.new(); guide.g = self; guide.ui = ui; add_child(guide)
-	get_tree().root.size_changed.connect(fit); apply_ori(); fit(); fit.call_deferred()
+	get_tree().root.size_changed.connect(fit); apply_ori(); gfx_cfg(); fit.call_deferred()
 	if D.args.has("tool"): var t: Node = load("res://dev/tool.gd").new(); t.set("game", self); add_child(t)
 	elif D.again: D.again = false; title()
-	else: splash()
+	else: await warm(); splash()
 
 # ---------- экран
 func apply_ori() -> void:
@@ -49,11 +49,30 @@ func apply_ori() -> void:
 func fit() -> void:
 	var r := get_tree().root; var s := Vector2(r.size); var land := s.x > s.y * 1.1; var want := (Vector2i(1120, 630) if pc else Vector2i(960, 540)) if land else Vector2i(540, 960)
 	if r.content_scale_size != want: r.content_scale_size = want
-	var q := (330.0 / s.y if land else 270.0 / s.x) * res_k; w3.size = Vector2i(maxi(64, int(s.x * q)), maxi(64, int(s.y * q)))
+	var q := (330.0 / s.y if land else 270.0 / s.x) * res_k; w3.size = Vector2i(maxi(64, int(s.x * q)), maxi(64, int(s.y * q))); inked.size = w3.size
 	if ui: ui.fit(); menu.fit()
-func perf(dt: float) -> void:  # слабый телефон: мир рисуется мельче
-	slow_n = slow_n + 1 if dt > 0.045 else maxi(0, slow_n - 2)
-	if slow_n > 90 and res_k > 0.6: res_k *= 0.85; slow_n = 0; fit()
+## графика: «авто» сама ищет, где игра идёт плавно; не помогло (экран сам на 30 кадров) — возвращает красоту
+var inked: SubViewport; var pf := {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}
+func gfx(n: int) -> void: w3.quality(n); res_k = [1.0, 0.85, 0.72, 0.58][n]; pf.n = 0; pf.t = -0.7; fit()
+func gfx_cfg() -> void: pf = {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}; gfx([0, 2, 0][int(D.cfg.gfx)])
+func perf(dt: float) -> void:
+	if D.cfg.gfx or pf.off or D.args.has("tool") or D.args.has("bot") or not get_window().has_focus(): return
+	if dt > 0.24: return # загрузка комнаты, не тормоза
+	pf.t += dt; if pf.t <= dt: pf.n = 0; return
+	pf.n += 1; if pf.t < 1.6 or pf.n < 12: return
+	var ms: float = pf.t / pf.n * 1000.0; pf.n = 0; pf.t = 0.0
+	if pf.was > 0.0: pf.bad = pf.bad + 1 if ms > pf.was * 0.94 else 0; pf.was = 0.0
+	if ms < (31.0 if D.mob else 20.5): return
+	if pf.bad >= 2: pf.off = true; gfx(0); return
+	if w3.level < 3: pf.was = ms; gfx(w3.level + 1)
+## разогрев: пока экран чёрный, каждая краска, лампа и тень показываются по разу. Иначе видеокарта собирает их посреди игры, и та замирает
+func warm() -> void:
+	var bl := ColorRect.new(); bl.color = Color("#0b0e12"); bl.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(bl); var l := ui._lab(24, UI.CREAM, true); l.text = D.t("Топим печь…"); l.set_anchors_and_offsets_preset(PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_child(l); warming = true
+	for r: String in ["perron0", "w7", "w5", "w6", "w8", "loco"]:
+		var L := []; for i in 2: L.append({"key": "z%d" % i, "look": "widow", "sd": 4, "x": [3.4, 6.2][i], "z": 1.5, "pose": "stand", "size": 1.0, "puff": r == "perron0", "tracks": r == "perron0", "p": {}})
+		for b in 2: set_shot({"room": r, "wide": true, "actors": L, "cam": still(1.6, 1.6, 1.4, 1.5), "st": {"beam": 1.0 - b, "hold": ["lamp", "tea"][b], "power": 1.0, "doors": {0: 1.0, 1: 1.0}, "items": [{"t": "mark", "x": 3.0, "y": 1.0, "z": 1.2}, {"t": "box", "x": 3.2, "y": 0.8, "z": 1.6}], "me": [1.6, 1.4, 1.5, 0.0] if r == "perron0" else []}}); await get_tree().process_frame; await get_tree().process_frame
+	warming = false; pf.t = -1.0; bl.queue_free(); if D.web: JavaScriptBridge.eval("window.NLP_READY=1")
+var warming := false
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -67,8 +86,9 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1); perf(dt); mouths(dt); var stopped: bool = ui.modal.visible or menu.visible or guide.block()
 	if clock_on and not stopped and not guide.hold: sec -= dt * rate(); clock_ui()
 	walk_tick(dt, stopped); camera(dt); w3.aim(C); w3.sync(state(), dt); overlay(dt); ambient(dt)
-	var p := D.pal(w3.R.pal); for i in 5: post.set_shader_parameter("p%d" % i, p[i])
-	post.set_shader_parameter("glitch", glitch); glitch = maxf(0.0, glitch - dt * 0.05)
+	if pal_was != str(w3.R.pal): pal_was = str(w3.R.pal); var p := D.pal(w3.R.pal); for i in 5: post.set_shader_parameter("p%d" % i, p[i])
+	if glitch != gl_was: gl_was = glitch; post.set_shader_parameter("glitch", glitch)
+	glitch = maxf(0.0, glitch - dt * 0.05)
 
 func overlay(dt: float) -> void:
 	tick_t += dt
@@ -427,6 +447,7 @@ func act_of(p: Dictionary) -> Dictionary:
 	for a in act: if a.p.get("id", -1) == p.id: return a
 	return {}
 func station() -> void:
+	if w3.level > 0 and not D.cfg.gfx: gfx(w3.level - 1) # вдруг тормозило не у нас: каждую ночь пробуем на шаг красивее
 	lit = false; dim = false; w3.no_prints(); var my := run; var N: int = G.night; G.cab = []; for i in 4: G.cab.append({"p": [], "lock": false})
 	G.heat = 2.0 if N == 0 else 1.5; G.stat = {"left": [], "killed": [], "clean": true}; G.stock = {"tea": 3, "batt": 2, "coal": 2, "locks": 2}; G.used = {}; G.over = false; sec = 180 if N < 4 or got("lever") else 115; warned = false; st_out = Wait.new(); coal_left = N < 4; var out := st_out
 	ps = []; for k: String in Folk.plan(N): var p := Folk.story(k, N) if k.length() > 2 else Folk.random(k, G); p.st = "wait"; ps.append(p)

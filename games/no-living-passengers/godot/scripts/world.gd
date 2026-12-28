@@ -1,6 +1,7 @@
 class_name World extends SubViewport
 ## Объёмный мир: комнаты из data/world.json, лампы и фонарь — настоящий свет Godot, люди — плоские (fig.gd). Гравюрой всё делает post.gdshader поверх.
 const H2 := 2.45
+static var WINDOW: Shader = preload("res://shaders/window.gdshader"); static var FROST: Shader = preload("res://shaders/frost.gdshader") # держим всегда: иначе видеокарта собирает их при каждом входе в вагон
 var cam: Camera3D
 var root: Node3D
 var beam: SpotLight3D
@@ -31,7 +32,10 @@ var time := 0.0
 var speed := 1.0
 var tan_h := 1.0
 var tan_v := 1.0
-var beam_k := 0.0
+var beam_k := 0.0; var lit_was := Vector4(-9, 0, 0, 0); var mats_n := -1
+## качество: 0 — всё, 1 — чуть мельче, 2 — ещё и без тени от фонаря, 3 — самое лёгкое
+var level := 0
+func quality(n: int) -> void: level = n; beam.shadow_enabled = n < 2; Fig.LOD = [4.5, 3.2, 2.2, 1.6][n]
 var held_n := ""; var held_k := 0.0; var held_y := 0.0; var held_l := 0.0 # что в руке, поднята ли, поворот камеры и отставание кисти
 
 func _ready() -> void:
@@ -47,11 +51,11 @@ func _ready() -> void:
 	prints = MultiMeshInstance3D.new(); var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.mesh = Fig.quad(0.115, 0.29); pm.instance_count = PN; prints.multimesh = pm; prints.material_override = Fig.mat(tex("print")); prints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; prints.custom_aabb = AABB(Vector3(-20, -1, -5), Vector3(70, 3, 30)); add_child(prints); no_prints()
 	var cl := CanvasLayer.new(); add_child(cl); held = TextureRect.new(); held.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; held.stretch_mode = TextureRect.STRETCH_SCALE; var hm := ShaderMaterial.new(); hm.shader = load("res://shaders/held.gdshader"); held.material = hm; held.visible = false; cl.add_child(held); mine = held.duplicate(); cl.add_child(mine)
 
-func tex(n: String) -> Texture2D: return load("res://tex/%s.png" % n)
+func tex(n: String) -> Texture2D: return Fig.img("res://tex/%s.png" % n)
 
 func load_room(id: String) -> void:
 	if id == room: return
-	room = id; R = D.W.rooms[id]; for c in root.get_children(): c.queue_free()
+	lit_was.x = -9.0; room = id; R = D.W.rooms[id]; for c in root.get_children(): c.queue_free()
 	lamps.clear(); mats.clear(); doors.clear(); cabs.clear(); figs.clear(); movers.clear(); props.clear(); win = null; stove = null
 	train = null; for t: String in R.s: _mesh(R.s[t], t)
 	for l in R.lights:
@@ -130,12 +134,12 @@ func _windows() -> void:
 	for w in R.win:
 		var x: float = w[0]; var z: float = w[4]; var y: float = w[3]; var A := Vector3(x - 0.55, y + 0.06, z); var B := Vector3(x + 0.55, y + 1.0, z)
 		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = load("res://shaders/window.gdshader"); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = WINDOW; win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
 
 ## иней на стёклах коридора и на зеркале: перья от краёв к середине; где провели ладонью, чисто, через полминуты затягивает
 var frost: ShaderMaterial; var rubs: PackedVector4Array = []; var rub_i := 0
 func _frost() -> void:
-	rubs = []; rubs.resize(32); rubs.fill(Vector4(0, -9, 0, -99)); rub_i = 0; frost = ShaderMaterial.new(); frost.shader = load("res://shaders/frost.gdshader"); frost.set_shader_parameter("rubs", rubs); frost.set_shader_parameter("tex", tex("rime"))
+	rubs = []; rubs.resize(32); rubs.fill(Vector4(0, -9, 0, -99)); rub_i = 0; frost = ShaderMaterial.new(); frost.shader = FROST; frost.set_shader_parameter("rubs", rubs); frost.set_shader_parameter("tex", tex("rime"))
 	var P := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray()
 	var q := func(c: Vector3, w: float, h: float, d: float, o: float):
 		for v: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]: P.append(c + Vector3(v.x * w, v.y * h, 0)); U.append(v); C.append(Color(d, o, 0))
@@ -168,14 +172,15 @@ func sync(st: Dictionary, dt: float) -> void:
 	if stove: # огонь виден: чем меньше жара, тем он ниже; погасла печка — темно
 		var ht := clampf(heat_v, 0.0, 1.6) / 1.6; fire.visible = ht > 0.01; fire.scale = Vector3(1.0, (0.3 + 0.7 * ht) * (1.0 + 0.09 * sin(time * 11.0) + 0.07 * sin(time * 6.1)), 0.6)
 	if room == "splash" and is_instance_valid(train): train.position.x = st.get("train", -60.0); train.visible = absf(train.position.x) < 45.0; lamps[0].light_energy = 1.5 * float(st.get("near", 0.0))
-	for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (clampf(pw * 1.6, 0.12, 1.0) if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
+	var lt := Vector4(amb, R.fog, gain, clampf(pw * 1.6, 0.12, 1.0)); if not lt.is_equal_approx(lit_was) or mats.size() != mats_n: # сотня красок трогается, только когда свет изменился
+		lit_was = lt; mats_n = mats.size(); for m in mats: m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain * (lt.w if m.get_meta("lamp", false) else 1.0)) # щиток выбило: плафоны не светят
 	if frost: frost.set_shader_parameter("now", time); frost.set_shader_parameter("pw", pw); frost.set_shader_parameter("view", int(st.get("view", 0)))
 	if winm and win: winm.set_shader_parameter("speed", st.get("speed", 1.0)); winm.set_shader_parameter("view", int(st.get("view", 0)))
 	near_l.light_energy = 0.85 * float(st.get("near", 1.0)) if out else 0.0  # на перроне у проводника свой огонёк: лица рядом видно
 	beam_k = lerpf(beam_k, st.get("beam", 0.0), minf(1.0, dt * 18.0)); beam.visible = beam_k > 0.02; beam.light_energy = beam_k * (11.0 if room == "w5" else 9.0) * (1.0 if randf() > 0.015 else 0.4)
 	beam.rotation.x = 0.02 + sin(time * 1.3) * 0.008; beam.rotation.y = 0.03 + sin(time * 0.9) * 0.01
 	for i in doors.size(): var k: float = st.get("doors", {}).get(i, 0.0); doors[i].n.position.x = doors[i].x + k * 0.8; doors[i].box.visible = bool(st.get("locked", [0, 0, 0, 0])[i]); if i < cabs.size(): cabs[i].visible = k > 0.004 or cam.global_position.z > 1.45
-	var seen := {}; var cp := cam.global_position
+	var seen := {}; var cp := cam.global_position; Fig.fwd = -cam.global_transform.basis.z
 	for a: Dictionary in st.get("actors", []):
 		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
 		if f == null: f = Fig.new(); root.add_child(f); f.setup(a.look, a.get("size", 1.0)); figs[k] = f
