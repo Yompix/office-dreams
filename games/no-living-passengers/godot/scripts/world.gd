@@ -66,7 +66,7 @@ func load_room(id: String) -> void:
 	if R.win.size() > 0: _windows()
 	frost = null; if id == "w7": _frost()
 	hard = float(R.get("hard", 0.0)); var sk: Dictionary = R.get("sky", {}); snow.multimesh.visible_instance_count = int(320 * float(sk.get("n", 1))); var snm: ShaderMaterial = snow.material_override; snm.set_shader_parameter("speed", sk.get("v", 1.0)); snm.set_shader_parameter("wind", sk.get("sl", 0.7)); var dr: Array = sk.get("dry", [-9, -9]); snm.set_shader_parameter("dry", Vector2(dr[0], dr[1]))
-	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out)
+	snow.visible = bool(R.out) and snow.multimesh.visible_instance_count != 0; prints.visible = bool(R.out) or id == pr_room
 	if R.out and id != pr_room: pr_room = id; no_prints() # заглянули в вагон и вернулись: следы на месте
 
 ## сетка комнаты (Solid распаковывает); «~train» — всё, что едет вместе с поездом на заставке, «~c0…3» — нутро купе
@@ -125,7 +125,7 @@ func _prints(st: Dictionary, amb: float, gain: float) -> void:
 	for i in PN:
 		var q: Variant = pr[i]; if q == null: continue
 		var k := clampf(1.0 - (time - q.t - 24.0) / 12.0, 0.0, 1.0) if q.t != INF else 1.0; if k == q.k: continue
-		q.k = k; prints.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q.ya + PI) * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(k, k, k)), Vector3(q.x, 0.012 + i * 0.00002, q.z)))
+		q.k = k; prints.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q.ya + PI) * Basis(Vector3.RIGHT, -PI / 2) * Basis.from_scale(Vector3(k, k, k)), Vector3(q.x, (0.012 if R.out else 0.03) + i * 0.00002, q.z)))
 		if k <= 0.0: pr[i] = null
 	var m: ShaderMaterial = prints.material_override; m.set_shader_parameter("amb", amb); m.set_shader_parameter("fog", R.fog); m.set_shader_parameter("gain", gain)
 
@@ -146,6 +146,14 @@ func _frost() -> void:
 	for w in R.win: if w[1] < 0.5 and w[2] > 0: q.call(Vector3(w[0], w[3] + 0.53, w[4] + 0.004), 0.55, 0.47, 0.95 if absf(w[0] - 11.2) < 0.1 else 0.5, 0.0)
 	q.call(Vector3(13.71, 1.6, 1.483), 0.255, 0.38, 0.85, 1.0)
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = frost; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)
+## ладони на инее: пятно дыхания, а в нём чистый след. fg — сколько пальцев, side — какая рука
+var pw_h: PackedVector4Array = [Vector4(), Vector4(), Vector4(), Vector4()]; var pw_i := 0
+func hands_clr() -> void: pw_h.fill(Vector4(0, -9, -99, 5)); pw_i = 0; if frost: frost.set_shader_parameter("hn", 0)
+func hand_at(x: float, y: float, fg: int, side: float) -> void:
+	if frost == null: return
+	pw_h[pw_i] = Vector4(x, y, time, fg * side); pw_i = (pw_i + 1) % 4; frost.set_shader_parameter("hands", pw_h); frost.set_shader_parameter("hn", 4)
+## полустанок за окном: k — насколько виден, x — сколько проехали
+func halt(k: float, x: float) -> void: if winm: winm.set_shader_parameter("halt", k); winm.set_shader_parameter("hx", x)
 func unfrost(at: Vector3) -> void:
 	if frost == null: return
 	var l := rubs[(rub_i + 31) % 32]; if time - l.w < 1.0 and Vector2(l.x - at.x, l.y - at.y).length() < 0.02: return
@@ -185,13 +193,13 @@ func sync(st: Dictionary, dt: float) -> void:
 		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
 		if f == null: f = Fig.new(); root.add_child(f); f.setup(a.look, a.get("size", 1.0)); figs[k] = f
 		f.sync(a, cp, time, amb + (0.2 if out else 0.03 + see), R.fog * (1.0 - see), gain * (1.3 if out else 0.84 + see * 1.6), float(D.cfg.jit)); if out and a.get("tracks", false): _trail(a, f)
-	if out: _prints(st, amb, gain)
+	if prints.visible: _prints(st, amb, gain)
 	for k in figs.keys(): if not seen.has(k): figs[k].queue_free(); figs.erase(k)
 	seen.clear()
 	for it: Dictionary in st.get("items", []):
 		var k := "%s_%.1f_%.1f" % [it.t, it.x, it.z]; seen[k] = 1; var m: Node3D = props.get(k)
 		if m == null: var ms: Array[ShaderMaterial] = []; m = Solid.prop(it.t, ms); for q in ms: q.set_shader_parameter("amb", 1.3 if it.t == "mark" else 0.6)
-		if m.get_parent() == null: root.add_child(m); props[k] = m; m.rotation.y = 0.0 if it.t == "mark" else PI + sin(it.x * 7.0 + it.z * 3.0) * 0.55   # вещь лежит, как упала, и не вертится за игроком
+		if m.get_parent() == null: root.add_child(m); props[k] = m; m.rotation.y = it.ya if it.has("ya") else 0.0 if it.t == "mark" else PI + sin(it.x * 7.0 + it.z * 3.0) * 0.55   # вещь лежит, как упала, и не вертится за игроком
 		if it.t == "mark": m.position = Vector3(it.x, it.y + 0.13 + sin(time * 2.0 + it.x) * 0.02, it.z); m.rotation.y = time * 0.9
 		else: m.position = Vector3(it.x, 0.004 if it.y < 0.2 else it.y - 0.02, it.z)   # y в game.gd — чуть выше опоры: пол 0,05, стол 0,8
 	for k in props.keys(): if not seen.has(k): props[k].queue_free(); props.erase(k)

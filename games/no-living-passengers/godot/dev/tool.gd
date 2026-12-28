@@ -20,6 +20,8 @@ func _ready() -> void:
 		"speed": var sp: Node = load("res://dev/speed.gd").new(); add_child(sp); sp.run(self)
 		"run": load("res://dev/run.gd").new().run(self)
 		"use": var us: Node = load("res://dev/use.gd").new(); add_child(us); us.run(self)
+		"gust": var gu: Node = load("res://dev/gust.gd").new(); add_child(gu); gu.run(self)
+		"scare": var sr: Node = load("res://dev/scare.gd").new(); add_child(sr); sr.run(self)
 		"perf": var pf: Node = load("res://dev/perf.gd").new(); add_child(pf); pf.run(self)
 		"hands": var hn: Node = load("res://dev/hands.gd").new(); add_child(hn); hn.run(self)
 		"checks": var ck: Node = load("res://dev/checks.gd").new(); add_child(ck); ck.run(self)

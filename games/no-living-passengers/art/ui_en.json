@@ -432,5 +432,17 @@
 "ГРАФИКА": "GRAPHICS",
 "быстрая": "fast",
 "полная": "full",
-"Топим печь…": "Lighting the stove…"
+"Топим печь…": "Lighting the stove…",
+"по приказу": "by order",
+"Сначала посвети в глаза.": "Shine the lamp in their eyes first.",
+"Заглянуть под полку": "Look under the bunk",
+"там кто-то дышит": "someone is breathing there",
+"ГОЛОС ИЗ РАДИО": "THE VOICE ON THE RADIO",
+"%s встаёт и идёт к двери в конце вагона. Подойди, пока не поздно!": "%s gets up and heads for the door at the end of the car. Get there before it's too late!",
+"ОЧНУЛСЯ": "AWAKE",
+"ОЧНУЛАСЬ": "AWAKE",
+"%s трёт глаза и не помнит, как сюда попал.": "%s rubs his eyes and can't remember walking here.",
+"%s трёт глаза и не помнит, как сюда попала.": "%s rubs her eyes and can't remember walking here.",
+"ДВЕРЬ ХЛОПНУЛА": "THE DOOR SLAMMED",
+"%s: место пустое, на полу снег. Радио молчит.": "%s: the seat is empty, there's snow on the floor. The radio is silent."
 }

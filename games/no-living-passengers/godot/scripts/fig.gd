@@ -36,7 +36,6 @@ var look := ""
 var hf := -1
 var say_t := 0.0 # сколько ещё держать жест после последнего звука
 var gw := 0.0 # вес жеста: 0 — рука опущена, 1 — помогает говорить
-var open_h := false
 static var LOD := 4.5; static var fwd := Vector3(0, 0, 1) # с какого расстояния человек рисуется грубее; куда смотрит камера
 var cast: Array[MeshInstance3D] = []; var rough := false; var posed := false; var lit_was := Vector4(-9, 0, 0, 0)
 var pl := [Vector3.ZERO, Vector3.ZERO] # куда смотрит локоть: переезжает плавно, а не щёлкает
@@ -121,6 +120,7 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	if far > 1.4 and pt >= 0.0 and posed and (position - cam).dot(fwd) < -0.6: return # за спиной: не видно, и считать незачем
 	posed = true; if rough != (far > LOD + (0.0 if rough else 0.5)): rough = not rough; body.mesh = made(look, "body", rough); head.mesh = made(look, "head", rough)
 	ca = clampf(wrapf(to - rotation.y, -PI, PI), -1.1, 1.1); pose(a, t, dt, mv, sit, still, sd)
+	if a.has("flat"): scale.z = scale.y * a.flat; scale.x = scale.y * 1.35 # прижат к стеклу снаружи
 	neck.rotation.z = 0.0 if still else -sin(t * 0.7 + sd * 2) * 0.012
 	var p: Dictionary = a.get("p", {}); var odd: float = a.get("odd", 0.0); var h := "m0"
 	if odd > 0.0: h = "w10" if odd > 0.9 else "w8" if odd > 0.6 else "w5"
@@ -176,9 +176,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 	elif not still and not sit and base in ["stand", "bag"]: T[0] += Vector3(sin(t * 0.8 + sd) * 3, 0, sin(t * 0.6 + sd) * 7)
 	gw = move_toward(gw, 1.0 if talk and st == "" and sin(t * 0.55 + sd * 1.3) > -0.25 else 0.0, dt * 2.2 if st == "" else dt * 6.0); var ge := smoothstep(0.0, 1.0, gw)
 	if gw > 0.0: # говорит — помогает рукой
-		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; T[0] = (T[0] as Vector3).lerp(Vector3(-w * 0.72, 262 - g * 26, 150 + g * 30), ge)
-		if gw > 0.55 or gw > 0.35 and open_h: hand[0] = "ho"
-	open_h = hand[0] == "ho"
+		var g := sin(t * 1.9 + sd * 2.3) * 0.5 + sin(t * 3.1 + sd) * 0.3; T[0] = (T[0] as Vector3).lerp(Vector3(-w * 0.62, 222 - g * 30, 176 + g * 26), ge) # кисть всё время продолжает предплечье: рисунок ладони не подменяется, поэтому нечему щёлкать
 	match st:
 		"reach": T[0] = Vector3(2 + sin(t * 9.0) * 7, SY + 44 + sin(t * 7.0) * 8, 42); k = 9.0; if wr[0].distance_to(T[0]) < 34.0: hand[0] = "" # кисть за пазухой
 		"stow": T[0] = Vector3(2, SY + 46, 42); k = 8.0; hand[0] = a.get("doc", "hg") if wr[0].distance_to(T[0]) > 40.0 else ""
@@ -193,7 +191,7 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"bag": T[1] = Vector3(w * 0.5, 262, 190)
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; if wr[s] == Vector3.ZERO: wr[s] = T[s]
-		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st not in ["show", "none", "claw", "bag"] if s == 1 else st == "" and hand[0] == "hr"); var pole := Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" else Vector3(m * 0.75, -0.75, -0.45)
+		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st not in ["show", "none", "claw", "bag"] if s == 1 else st == "" and gw < 0.3); var pole := Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" and (s == 1 or gw < 0.3) else Vector3(m * 0.3, -0.75, -0.6) if hand[s] == "ho" else Vector3(m * 0.75, -0.75, -0.45)
 		if pl[s] == Vector3.ZERO: pl[s] = pole
 		pl[s] = (pl[s] as Vector3).lerp(pole, 1.0 - exp(-dt * 7.0)); var J := mid(S, E, L.ua * K, L.fa * K, pl[s])
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)

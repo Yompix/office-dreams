@@ -4,7 +4,7 @@ const PAL := ["night", "coal", "pine", "storm", "blood"]
 const ALL := ["breath", "eyes", "teeth", "hands"]
 const GOOD := ["bread", "cloth", "book", "photo", "shoes", "tool"]
 const ODD := ["tickets", "earth", "buttons", "empty", "hats"]
-const PLAN := [["H", "zoya", "R", "F", "tolik"], ["T", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
+const PLAN := [["H", "zoya", "R", "F", "tolik", "H"], ["T", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
 static var uid := 1
 
 static func pick(a: Array) -> Variant: return a[randi() % a.size()]
@@ -14,8 +14,10 @@ static func deal(k: String, a: Array) -> Variant:
 	var b: Array = bags.get(k, []); b = b.filter(func(i): return i < a.size()); if b.is_empty(): b = mix(range(a.size())); if b.size() > 1 and b[-1] == bags.get(k + "!", -1): b.reverse()
 	var i: int = b.pop_back(); bags[k] = b; bags[k + "!"] = i; return a[i]
 ## порядок на перроне: каждую партию другой; первый пассажир первой ночи и обе Норы стоят на своих местах
-static func plan(N: int) -> Array:
-	var L: Array = PLAN[N].duplicate(); if N == 0: return [L[0]] + mix(L.slice(1))
+const GUESTS := [[], [0, 1], [2, 3], [4], []]
+static func plan(N: int, G := []) -> Array:
+	var L: Array = PLAN[N].duplicate(); for i: int in GUESTS[N]: if i < G.size(): L.append(G[i])
+	if N == 0: return [L[0]] + mix(L.slice(1))
 	return mix(L.slice(0, 3)) + L.slice(3) if N == 4 else mix(L)
 static func mix(a: Array) -> Array: var b := a.duplicate(); b.shuffle(); return b
 ## {замёрз|замёрзла} — по полу того, кто говорит; [[он|она]] — по полу того, о ком речь

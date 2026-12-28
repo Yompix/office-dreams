@@ -108,5 +108,46 @@
   "g": "f",
   "d": "Old grandmother, 82 years old. Thin, shaky, quavering, cracked elderly voice, weak breath, slow, freezing, worried.",
   "old": 1
+ },
+ "barber": {
+  "g": "m",
+  "d": "Man, barber, about 52. Light, smooth, slightly high male voice, chatty and soft, leans in close, little pauses as if snipping. Friendly, never giggles."
+ },
+ "beekeeper": {
+  "g": "m",
+  "d": "Very old man, 74 years old, beekeeper from the countryside. Quiet, hushed, cracked elderly voice, slow and soothing, speaks as if not to wake something, slight wheeze.",
+  "old": 1
+ },
+ "bride": {
+  "g": "f",
+  "d": "Young woman, about 23, bride-to-be. High, bright, quick and breathless, excited and chattering, teeth almost chattering from cold, a touch too cheerful."
+ },
+ "operator": {
+  "g": "f",
+  "d": "Woman, about 57, telephone switchboard operator. Very clear, precise, nasal and polite professional diction, even rhythm, warm underneath."
+ },
+ "photog": {
+  "g": "f",
+  "d": "Woman, studio photographer, about 36. Low-medium crisp voice, dry, brisk, gives short commands, wry and unsentimental."
+ },
+ "sweep": {
+  "g": "m",
+  "d": "Young man, 22, chimney sweep. Light, raspy from soot, fast, cocky and cheerful street talk, rising intonation."
+ },
+ "swimmer": {
+  "g": "f",
+  "d": "Elderly woman, 66, winter swimmer. Loud, hearty, strong chesty voice, booming and bossy, brisk pace, no tremor at all."
+ },
+ "insurer": {
+  "g": "m",
+  "d": "Man, insurance salesman, about 45. Smooth, unctuous, pleasant mid-range voice, always smiling, too even, no breaths between sentences."
+ },
+ "switcher": {
+  "g": "f",
+  "d": "Woman, railway pointswoman, about 42. Low, rough, outdoor voice, plain country speech, calm and kind, slow, tired."
+ },
+ "strongman": {
+  "g": "m",
+  "d": "Very big man, 34, fairground strongman. Very deep bass but soft and shy, slow, gentle, childlike politeness, not loud."
  }
 }

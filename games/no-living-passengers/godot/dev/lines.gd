@@ -1,13 +1,13 @@
 extends Node
 ## --tool=lines --out=папка: список всех фраз для озвучки: lines_ru.json и lines_en.json = [[голос, текст, ключ файла, попутчик]]
 const ANY := ["hello", "helloR", "talk", "talkR", "aboutH", "aboutR", "nbR", "teaH", "teaR", "outH", "outR", "veraH", "veraR", "roadH", "roadR", "yearH", "yearR", "nightH", "nightR", "leftH", "leftR", "leftTy", "twinS"]
-const NOT := ["name", "g", "born", "until", "from", "to", "look", "ticketName", "full", "flaw", "paper", "bag", "signs", "excuse", "bagSay", "photo"]
+const NOT := ["name", "g", "born", "until", "from", "to", "look", "ticketName", "full", "flaw", "paper", "bag", "signs", "excuse", "bagSay", "photo", "offk", "gone"]
 var L := []; var seen := {}
 func add(id: String, t: String) -> void:
 	if t.length() < 2 or "{" in t: return
 	var k: String = Snd.vkey(id, t); if not seen.has(k): seen[k] = 1; L.append([id, t, k])
 func deep(id: String, o: Variant) -> void:
-	if o is String: add(id, o)
+	if o is String: for q in ["m", "f"] if "[[" in o else ["m"]: add(id, Folk.fem(o, "m", q))
 	elif o is Array: for x in o: deep(id, x)
 	elif o is Dictionary: for k in o: if not k in NOT: deep(id, o[k])
 func run(tool: Node) -> void:
@@ -15,7 +15,7 @@ func run(tool: Node) -> void:
 		D.set_lang(l); L = []; seen = {}; var S: Dictionary = D.S
 		for n in S.nights: deep("radio", n.radio)
 		for k: String in S.cast: deep({"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(k, k), S.cast[k])
-		deep("vera", S.final.mirror)
+		deep("vera", S.final.mirror); deep("radio", S.lure)
 		for k: String in S.leftBy: add(k.trim_suffix("R"), S.leftBy[k])
 		for c: Dictionary in S.sellers: for k in ["hi", "first", "buy", "poor", "out", "bye", "fine", "tele", "seen", "talk"]: if c.has(k): deep(c.key, c[k])
 		var story := L.size()
