@@ -125,7 +125,7 @@ func recorded(text: String, v: Dictionary) -> Dictionary:
 	return {"w": w, "dur": float(rec[k][0]), "env": str(rec[k][1]), "pp": 1.0}
 
 ## случайные пассажиры: восемь голосов, каждый одним файлом voices/crowd/<голос>.bin (voice/crowd.py). У каждого человека своя высота, чтобы люди с одним голосом различались
-var crowd := {}; var blob := {}; var web: HTTPRequest; var web_v := ""; var web_try := 0
+var crowd := {}; var blob := {}; var web: HTTPRequest; var web_v := ""; var web_try := 0; var web_save := -1 # экономия трафика на телефоне: голоса не качаем
 func _crowd(k: String, v: Dictionary) -> Dictionary:
 	if D.lang != "ru": return {}
 	if crowd.is_empty(): _crowd_list()
@@ -138,19 +138,22 @@ func _crowd(k: String, v: Dictionary) -> Dictionary:
 		var f := FileAccess.open("res://voices/crowd/%s.bin" % c[2], FileAccess.READ); if f == null: return {}
 		f.seek(int(c[3])); b = f.get_buffer(int(c[4]))
 	var w := AudioStreamOggVorbis.load_from_buffer(b); if w == null: return {}
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.NLPS=(window.NLPS||0)+1", true)
 	return {"w": w, "dur": float(c[0]), "env": str(c[1]), "pp": clampf(0.955 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.09, 0.95, 1.05)}
 func _crowd_list() -> void: var p := "res://voices/ru_crowd.json"; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else null; crowd = j if j is Dictionary else {"v": {}, "k": {}}
 ## в браузере голоса догружаются по одному, пока человек уже играет; не вышло — ещё раз, с паузой. Пока голоса нет, пассажир говорит слогами
 func fetch(first := "") -> void:
 	if not OS.has_feature("web") or D.lang != "ru" or web_v != "" or D.cfg.voi == 0: return
+	if web_save < 0: web_save = int(JavaScriptBridge.eval("navigator.connection&&navigator.connection.saveData?1:0", true))
+	if web_save: return
 	if crowd.is_empty(): _crowd_list()
 	var n := first if crowd.v.has(first) and not blob.has(first) else ""
 	if n == "": for v in crowd.v: if not blob.has(v): n = v; break
 	if n == "": return
-	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.timeout = 180.0; add_child(web); web.request_completed.connect(_got)
+	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.timeout = 180.0; web.download_chunk_size = 1 << 20; add_child(web); web.request_completed.connect(_got)
 	web_v = n; if web.request(str(JavaScriptBridge.eval("new URL('%s', location.href).href" % crowd.v[n][0], true))) != OK: _got(1, 0, PackedStringArray(), PackedByteArray())
 func _got(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
-	var n := web_v; if res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == int(crowd.v[n][1]): blob[n] = b; web_try = 0
+	var n := web_v; if res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == int(crowd.v[n][1]): blob[n] = b; web_try = 0; JavaScriptBridge.eval("window.NLPV=%d" % blob.size(), true)
 	else: web_try += 1; await get_tree().create_timer(minf(60.0, 3.0 * web_try), true, false, true).timeout
 	web_v = ""; fetch()
 
