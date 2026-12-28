@@ -166,6 +166,7 @@ func pause() -> void:
 func route_map() -> Route: return Route.new(G.night, S.stations, S.route, ui.head, ui.big)
 func book() -> void:
 	var L := []; for i in G.night + 1: for x: String in S.nights[i].news: if not (G.night >= 3 and D.t("ДВА раза") in x): L.append("• " + x)
+	if G.get("shift", "") != "": L.append("• [b]%s.[/b] %s" % S.shifts[G.shift])
 	L.append("• " + D.t("Попутчик чай не пьёт: возьмёт кружку и держит."))
 	var pg := "\n\n[i]%s[/i]" % S.tele.back if G.tele == 2 else ""; for i in 4: if G.pages.has(i): pg += "\n\n[i]%s[/i]" % S.journal[i]
 	reading = true; Snd.hold = true; await ui.card(D.t("ЖУРНАЛ"), D.t("[b]Сегодня:[/b] %s\n[b]Маршрут:[/b] %s\n\n%s\n\n%s в документе, чтобы спросить о ней. После трёх выговоров снимают с поезда.%s\n\nУдостоверение: Робин Вейн, проводник вагона № 7.%s") % [today(), " → ".join(S.route), "\n".join(L), D.t("Коснись строки") if D.mob else D.t("Щёлкни по строке"), pg, D.t(" Выдано 11.01.51.") if G.night > 2 else ""], [{"t": D.t("Закрыть"), "c": "go"}], "", route_map())
@@ -450,11 +451,11 @@ func act_of(p: Dictionary) -> Dictionary:
 	return {}
 func station() -> void:
 	if w3.level > 0 and not D.cfg.gfx: gfx(w3.level - 1) # вдруг тормозило не у нас: каждую ночь пробуем на шаг красивее
-	lit = false; dim = false; w3.no_prints(); var my := run; var N: int = G.night; G.cab = []; for i in 4: G.cab.append({"p": [], "lock": false})
+	lit = false; dim = false; w3.no_prints(); sc.drop(); var my := run; var N: int = G.night; G.cab = []; for i in 4: G.cab.append({"p": [], "lock": false})
 	G.heat = 2.0 if N == 0 else 1.5; G.stat = {"left": [], "killed": [], "clean": true}; G.stock = {"tea": 3, "batt": 2, "coal": 2, "locks": 2}; G.used = {}; G.over = false; sec = 180 if N < 4 or got("lever") else 115; warned = false; st_out = Wait.new(); coal_left = N < 4; var out := st_out
 	if G.guests.size() < 5: G.guests = Folk.mix(S.guests).slice(0, 5) # из десяти гостей в эту партию едут пятеро
 	G.shift = "" # приказ на смену: каждую ночь что-то по-другому
-	if N > 0 and N < 4: var sh := Folk.mix(S.shifts.keys()).filter(func(k): return not k in G.shifts and (k != "extra" or N == 3) and (k != "dark" or N != 2) and (k != "short" or N > 1)); G.shift = sh[0]; G.shifts.append(sh[0])
+	if N > 0 and N < 4: var sh := Folk.mix(S.shifts.keys()).filter(func(k): return not k in G.shifts and (k != "extra" or N == 3) and (k != "dark" or N != 2) and (k != "short" or N > 1) and (k != "pricey" or N != 2)); G.shift = sh[0]; G.shifts.append(sh[0])
 	ps = []; for k: String in Folk.plan(N, G.guests) + (["H"] if G.shift == "extra" else []): var p := Folk.story(k, N) if k.length() > 2 else Folk.random(k, G); p.st = "wait"; ps.append(p)
 	if N < 4: sec += 22 * maxi(0, ps.size() - 6)
 	if G.shift == "short": sec -= 20
@@ -1158,12 +1159,12 @@ func _night_spots() -> Array:
 			var ac := cab_of(a.x, a.z); if ac != -1 and ac != ic and doors.get(ac, 0.0) < 0.6: continue
 			if a.has("gleb"): o.append({"id": "gleb", "x": a.x, "z": a.z, "t": D.t("Поговорить: Густав"), "mark": G.glebN != N, "my": 2.0, "go": gleb_talk.bind(a)})
 			else: var sit: bool = a.pose == "sit"; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.1 if sit else 1.4, "t": D.t("Поговорить: ") + a.p.name, "s": D.t("есть просьба") if a.p.req != "" else "", "mark": a.p.req != "", "my": 1.65 if sit else 2.0, "r": 1.7, "go": talk.bind(a)})
-		var un := sc.spot(); if not un.is_empty(): o.append(un)
+		var un := sc.spot(); if not un.is_empty() and (ic == -1 or ic == cab_of(un.x, un.z)) and not G.cab[cab_of(un.x, un.z)].lock: o.append(un)
 		if Z > 1.25: pass # из закутка с чаем печку не достать: между ними стенка
 		elif not G.coal and G.heat < 0.3 and not G.used.has("crate"): o.append({"id": "stove", "x": 2.2, "z": 1.66, "y": 0.9, "t": D.t("Сжечь ящик"), "s": D.t("спишут лютов: %d") % mini(5, G.money), "mark": true, "my": 1.75, "go": burn})
 		else: o.append({"id": "stove", "x": 2.2, "z": 1.66, "y": 0.9, "t": D.t("Подбросить угля"), "s": D.t("печка полна") if G.heat > 2.4 else D.t("уголь: %d") % G.coal if G.coal else D.t("угля нет"), "off": not G.coal or G.heat > 2.4, "mark": G.heat < 0.7 or guide.visible and guide.mode == "free", "my": 1.75, "go": _coal})
 		var tea := hold == "tea"; o.append({"id": "desk", "x": 3.6, "z": 3.1, "y": 1.0, "r": 1.5, "t": D.t("Вылить чай") if tea else D.t("Налить чай"), "s": D.t("кружка в руке") if tea else D.t("осталось %d") % G.tea, "off": not tea and not G.tea, "go": _tea})
-		if knock_d.is_empty() and not hunting and T < 0.95: o.append({"id": "rest", "x": 2.3, "z": 0.2, "y": 0.55, "r": 1.5, "pri": 0.05, "t": D.t("Присесть у печки"), "s": D.t("время пойдёт быстрее"), "mark": task_k == "wait" and not alive().any(func(q): return can_help(q.p, q.c)), "my": 1.3, "go": _rest})
+		if knock_d.is_empty() and not hunting and sc.lure.is_empty() and T < 0.95: o.append({"id": "rest", "x": 2.3, "z": 0.2, "y": 0.55, "r": 1.5, "pri": 0.05, "t": D.t("Присесть у печки"), "s": D.t("время пойдёт быстрее"), "mark": task_k == "wait" and not alive().any(func(q): return can_help(q.p, q.c)), "my": 1.3, "go": _rest})
 		for i in 4:
 			var c: Dictionary = G.cab[i]; var x := 6.0 + i * 2; if ic == i: continue
 			o.append({"id": "cab%d" % i, "x": x, "z": 1.5, "y": 1.2, "r": 1.2, "t": D.t("Купе %d") % (i + 1), "s": D.t("заперто до утра") if c.lock else ", ".join(c.p.filter(func(p): return not p.out).map(func(p): return p.name.split(" ")[0])) if c.p.any(func(p): return not p.out) else D.t("пусто"), "off": c.lock, "my": 2.08, "mark": c.p.any(func(p): return can_help(p, c) and not p.out), "go": _go_cab.bind(x)})
@@ -1343,7 +1344,7 @@ func text_nb(p: Dictionary) -> String: # пол соседа по купе, ес
 	for x in alive(): if str(x.p.id) == str(p.get("id", -1)): for y in x.c.p: if str(y.id) != str(p.id): return y.g
 	return "m"
 func nb_say(p: Dictionary, nb: Dictionary) -> String:
-	if p.get("nb", "") != "": return p.nb
+	if p.get("nb", "") != "" and (p.rider or not Folk.r0(nb)): return p.nb # живой гость о мертвеце говорит, что видит
 	if Folk.r0(p): return Folk.deal("nbR", S.nbR)
 	if nb.get("key", "") == "zoya": return D.t("Вяжет и вяжет. Сухарь свой мне отдала, а сама ничего не ест. Мне с ней спокойно.")
 	if nb.get("kind", false): return Folk.deal("aboutR", S.aboutR)

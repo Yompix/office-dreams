@@ -1,11 +1,11 @@
 class_name Scares extends RefCounted
 ## Ночные страшные мелочи: лицо за окном, ладони на инее, шаги за спиной, двойник… Каждая сама ждёт удобной минуты и сама за собой убирает.
 ## Тексты — S.scares и S.lure (art/story.js). g — игра. Ничего здесь не убивает само, кроме голоса из радио: он уводит пассажира на мороз, если его не догнать.
-var g: Node; var q: Array = []; var on := ""; var t := 0.0; var a := {}; var n := 0; var tx: Array = []; var o := {}; var dark := 0.0; var seen := []; var lure := {}; var lt := 0.0; var thing := {}
+var g: Node; var q: Array = []; var on := ""; var t := 0.0; var a := {}; var n := 0; var tx: Array = []; var o := {}; var dark := 0.0; var seen := []; var gap := 0.0; var lure := {}; var lt := 0.0; var thing := {}
 const NIGHTLY := ["face", "hands", "steps", "turn", "wall", "double", "halt", "under"]
 
 func plan(N: int) -> void:
-	drop(); q = []; var L: Array = Folk.mix(NIGHTLY.filter(func(k): return not k in seen)); if N == 0: L = L.filter(func(k): return k in ["face", "hands", "steps"])
+	drop(); gap = 0.0; q = []; var L: Array = Folk.mix(NIGHTLY.filter(func(k): return not k in seen)); if N == 0: L = L.filter(func(k): return k in ["face", "hands", "steps"])
 	if L.size() < 5: seen = []; for k in Folk.mix(NIGHTLY): if not k in L: L.append(k)
 	var c: int = [1, 3, 3, 4, 0][N]; for i in c: q.append([(0.5 if N == 0 else 0.1 + (i + randf() * 0.6) * 0.84 / c), L[i]]); seen.append(L[i])
 	if N: q.append([randf_range(0.36, 0.7), "lure"])
@@ -38,7 +38,7 @@ func pier(x: float) -> float: # простенок между окнами
 func can(k: String) -> bool:
 	match k:
 		"lure": return g.T < 0.86
-		"under": return true
+		"under": return g.G.cab.any(func(c): return not c.lock)
 		"turn": return Folk_cab() in range(4) and g.G.cab[Folk_cab()].p.any(func(p): return not p.out) or g.act.any(func(b): return vis(b))
 		"wall", "double": var e := ahead(6.0 if k == "wall" else 7.2); return hall() and absf(e - g.X) > 4.8 and empty(e) and absf(sin(g.yaw)) > 0.8
 		"face", "hands": return hall() and front_win() > 0.0
@@ -50,8 +50,8 @@ func vis(b: Dictionary) -> bool: # этого пассажира сейчас в
 
 func tick(dt: float) -> void:
 	dark = maxf(0.0, dark - dt); if not lure.is_empty(): _lure(dt)
-	if on != "": t += dt; call("_" + on, dt); return
-	if q.is_empty() or g.T < q[0][0] or g.T > 0.96 or not calm(): return
+	if on != "": t += dt; gap = g.T + 0.05; call("_" + on, dt); return
+	if q.is_empty() or g.T < q[0][0] or g.T > 0.96 or g.T < gap or not calm(): return
 	for i in q.size():
 		if g.T < q[i][0]: return
 		if can(q[i][1]): var k: String = q[i][1]; q.remove_at(i); begin(k); return
@@ -60,20 +60,23 @@ func begin(k: String) -> void:
 	if k == "lure": call_lure(); return
 	on = k; say(k)
 	match k:
-		"face": ghost(Folk.pick(["f17", "widow", "m07", "vera1", "priest"]), front_win(), -0.055, {"flat": 0.07, "fix": true, "face": 0.0, "odd": 0.55, "y": 0.02}); o.k = 0; Snd.fx("tick", 0.2)
+		"face": ghost(Folk.pick(["f17", "m07", "f10", "vera1", "priest"]), front_win(), -0.055, {"flat": 0.07, "fix": true, "face": 0.0, "odd": 0.55, "y": 0.02}); o.k = 0; Snd.fx("tick", 0.2)
 		"hands": o.x = front_win(); o.v = g.S.scares.hands.find(tx); g.w3.hands_clr(); o.i = 0
 		"steps": o.s = 0.0; o.side = 1.0; o.idle = 0.0; g.w3.no_prints(); g.w3.pr_room = "w7"; g.w3.prints.visible = true
 		"turn": blink(0.3); o.L = []
-		"wall": var e := pier(ahead(6.0)); ghost(Folk.pick(["m02", "m13", "f05", "f12"]), e, 0.36, {"fix": true, "face": PI, "lit": 0.05}); Snd.fx("tick", 0.0, -4.0)
+		"wall": var e := pier(ahead(6.0)); ghost(Folk.pick(["m07", "f10", "m11", "f17"]), e, 0.36, {"fix": true, "face": PI, "lit": 0.05}); Snd.fx("tick", 0.0, -4.0)
 		"double": var e := ahead(7.2); ghost("me", e, 0.75, {"still": false, "fix": true, "lit": 0.06, "face": -PI / 2 if e > g.X else PI / 2, "act": "ask" if g.S.scares.double.find(tx) == 1 else ""}); o.x0 = g.X; o.e = e; tell()
 		"halt": Snd.fx("whistle", 0.0, -10.0); Snd.fx("steam", 0.8, -8.0); g.w3.halt(0.0, 0.0)
-		"under": var c := _shelf(); o.seat = World.seat(c.x)[c.y]; o.br = 0.0
+		"under":
+			if g.S.scares.under.find(tx) == 0 and g.alive().any(func(x): return x.p.req == "lost"): tx = g.S.scares.under[1] # варежку как раз ищут: не путать
+			var c := _shelf(); o.seat = World.seat(c.x)[c.y]; o.br = 0.0
 ## лицо снаружи: следит глазами; подошёл вплотную или отвернулся — там только снег
 func _face(_dt: float) -> void:
 	a.odd = 0.55 if t < 1.6 else 0.7; var d: float = absf(a.x - g.X)
 	if t > 0.6 and o.k == 0 and d < 2.6: o.k = 1; Snd.fx("breath"); g.buzz(60)
 	if t > 7.0 or t > 1.4 and (d < 0.75 or cos(atan2(a.x - g.X, a.z - g.Z) - g.yaw) < 0.2) or g.room != "w7" or g.busy: Snd.fx("tick"); gone(); tell()
 func _hands(_dt: float) -> void:
+	if g.room != "w7" or g.busy or g.hunting: on = ""; return
 	var P: Array = [[[-0.17, 0.62, 5], [0.15, 0.66, 5]], [[0.05, 0.64, 6]], [[-0.1, 0.78, 5], [0.06, 0.62, 5], [-0.06, 0.45, 5], [0.04, 0.3, 5]]][maxi(0, o.v)]
 	if o.i < P.size() and t > 0.5 + o.i * 0.9: var h: Array = P[o.i]; g.w3.hand_at(o.x + h[0], 1.0 + h[1], h[2], 1.0 if o.i % 2 else -1.0); o.i += 1; Snd.fx("pea", 0.0, -2.0, 0.7)
 	elif t > 1.0 + P.size() * 0.9: on = ""; tell(); Snd.fx("breath")
@@ -91,7 +94,7 @@ func _turn(_dt: float) -> void:
 func _back() -> void: for r in o.L: r[0].key = r[1]; r[0].look = r[2]; r[0].still = r[3]; r[0].odd = r[4]; r[0].erase("wide")
 func _wall(_dt: float) -> void:
 	var d := Vector2(a.x - g.X, a.z - g.Z).length(); if fmod(t, 3.2) < _dt and d < 6.0: Snd.fx("tick", 0.0, -6.0)
-	if d < 1.45 or t > 40.0 or g.hunting or g.room != "w7": var near: bool = g.room == "w7" and d < 6.0; blink(0.35); Snd.fx("breath", 0.2); g.buzz(100); gone(); if near: tell()
+	if d < 1.45 or t > 40.0 or g.hunting or g.room != "w7": var near: bool = g.room == "w7" and d < 1.6; blink(0.35); Snd.fx("breath", 0.2); g.buzz(100); gone(); if near: tell()
 func _double(_dt: float) -> void:
 	var was: float = a.x; a.x = clampf(o.e - (g.X - o.x0), 0.6, 15.3); a.z = lerpf(a.z, clampf(g.Z, 0.45, 1.05), 0.2); a.moving = absf(a.x - was) > 0.0005; a.dist = a.get("dist", 0.0) + absf(a.x - was)
 	var d := absf(a.x - g.X)
@@ -112,7 +115,7 @@ func _under(dt: float) -> void:
 func spot() -> Dictionary: return {"id": "under", "x": o.seat.x, "z": o.seat.y, "y": 0.35, "r": 1.5, "pri": -0.2, "t": D.t("Заглянуть под полку"), "s": D.t("там кто-то дышит"), "go": _look_under} if on == "under" and o.has("seat") else {}
 func _look_under() -> void: # присел, заглянул, встал; что лежит — видно: варежка, ботинок или ничего
 	var my: int = g.run; on = ""; var s: Vector2 = o.seat; var c: float = 5.0 + 2.0 * floorf((s.x - 5.0) / 2.0) + 1.0; var d := signf(s.x - c); var v: int = g.S.scares.under.find(tx); var ix := c + d * 0.47
-	if v in [0, 1]: thing = {"t": ["mitt", "boot"][v], "x": ix, "z": s.y - 0.05, "y": 0.05, "ya": -d * PI / 2 + (0.5 if v == 0 else 0.12)}
+	if v in [0, 1]: thing = {"t": ["mitt", "boot"][v], "x": ix, "z": s.y - 0.05, "y": 0.05, "ya": -d * PI / 2 + (0.5 if v == 0 else 0.85)}
 	var at := Vector3(ix, 0.1, s.y - 0.05); await g.face(c - d * 0.22, s.y - 0.12, Vector3(ix, 0.95, at.z), 0.4)
 	if my != g.run: return
 	Snd.fx("paper", 0.1, -8.0); await _bend(1.1, atan2(at.y - 0.5, 0.69) * 0.86, 0.55)
@@ -136,10 +139,11 @@ func _lure(dt: float) -> void:
 	if g.act_of(p).is_empty(): lure = {}; return
 	if lt < 0.0:
 		lt += dt; if lt < 0.0: return
-		lt = 0.0; g.get_up(lure, 14.6, 0.42); lure.spot = 14.6; lure.back = 9.0; lure.going = false; lure.erase("gt"); lure.lit = 0.14; g.ui.slip(D.t("ГОЛОС ИЗ РАДИО"), D.t("%s встаёт и идёт к двери в конце вагона. Подойди, пока не поздно!") % nm); g.buzz(200); return
+		if lure.cab >= 0 and g.G.cab[lure.cab].lock or g.hunting or g.talk_p.get("id", -1) == p.id: lure = {}; return # успели запереть или заговорить: никуда не идёт
+		lt = 0.0; g.get_up(lure, 14.6, 0.42); lure.spot = 14.6; lure.back = 9.0; lure.going = false; lure.erase("gt"); lure.lit = 0.14; g.ui.slip(D.t("ГОЛОС ИЗ РАДИО"), D.t("%s встаёт и идёт к двери в конце вагона, справа от печки. Догони, пока не поздно!") % nm); g.buzz(200); return
 	lure.gt = lure.get("gt", 0.0) + dt
 	if lure.gt > 1.4 and g.room == "w7" and Vector2(lure.x - g.X, lure.z - g.Z).length() < 1.5 or g.talk_p.get("id", -1) == p.id:
-		lure.back = 0.0; lure.erase("lit"); lure = {}; g.G.mercy += 0.25; Snd.fx("breath"); g.ui.slip(D.t("ОЧНУЛСЯ") if p.g == "m" else D.t("ОЧНУЛАСЬ"), D.t("%s трёт глаза и не помнит, как сюда попал.") % nm if p.g == "m" else D.t("%s трёт глаза и не помнит, как сюда попала.") % nm); return
+		lure.back = 0.0; lure.way = []; lure.erase("lit"); lure = {}; g.G.mercy += 0.25; Snd.fx("breath"); g.ui.slip(D.t("ОЧНУЛСЯ") if p.g == "m" else D.t("ОЧНУЛАСЬ"), D.t("%s трёт глаза и не помнит, как сюда попал.") % nm if p.g == "m" else D.t("%s трёт глаза и не помнит, как сюда попала.") % nm); return
 	if not lure.way.is_empty() or g.busy: return
 	var w := int(lt / 4.0); lt += dt; if int(lt / 4.0) != w: Snd.fx("lock", 0.0, 0.0 if g.room == "w7" else -9.0)
 	if lt > 15.0: lure = {}; g.drop(p); g.G.stat.killed.append(p); g.G.died += 1; Snd.fx("door"); Snd.fx("wind", 0.2); g.buzz(300); g.ui.slip(D.t("ДВЕРЬ ХЛОПНУЛА"), D.t("%s: место пустое, на полу снег. Радио молчит.") % p.name)

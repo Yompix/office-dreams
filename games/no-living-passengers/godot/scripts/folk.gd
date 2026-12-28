@@ -35,7 +35,7 @@ static func signs(N: int) -> Array: return ALL.slice(0, mini(4, N + 1))
 static func docs(p: Dictionary, c: Dictionary, N: int) -> Dictionary:
 	var d := {}; p.docs = d
 	if c.get("noDocs", false): return p
-	if not c.get("noTicket", false): d.ticket = {"name": c.get("ticketName", p.name), "to": p.to, "date": "%s.%s" % [D.S.days[N], str(int(c.get("dateYear", D.S.year)))], "num": randi_range(1000, 9998)}
+	if not c.get("noTicket", false): d.ticket = {"name": c.get("ticketName", p.name), "to": p.to, "date": c.get("ticketDate", "%s.%s" % [D.S.days[N], str(int(c.get("dateYear", D.S.year)))]), "num": randi_range(1000, 9998)}
 	d["pass"] = {"name": c.get("full", p.name), "born": str(p.get("born", "20")), "from": p.get("from", ""), "until": str(p.get("until", "60")), "photo": c.get("photo", p.look)}
 	if c.has("paper"): d.paper = c.paper
 	return p
