@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Проверка перед каждой выкладкой: игра проходится до конца разными людьми, ничего не зависает.
-#   bash qa.sh          — фигуры и стены + 8 прохождений (по 4 сразу, около 4 минут)
+#   bash qa.sh          — фигуры и стены + 8 быстрых прохождений + 2 живых (около 5 минут)
 #   GODOT=путь bash qa.sh
 # Выход 1 — есть застревание, зависшее окно, ошибка скрипта или партия без концовки. Тогда не выкладывать.
 cd "$(dirname "$0")/godot" || exit 1
@@ -9,7 +9,11 @@ run() { local n="$1"; shift; XDG_DATA_HOME="$O/$n" timeout 400 "$G" --headless -
 run check --tool=check
 printf '%s\n' "wise 21 ru" "kind 5 ru" "cruel 3 en" "random 9 ru" "keeper 21 en" "loop 4 ru" "fake 7 en" "sloppy 12 ru" | xargs -P4 -L1 bash -c 'run "$0-$1" --tool=bot --how=$0 --seed=$1 --lang=$2'
 RES=540x1170 run learn1 --tool=learn --learn=1 --joy=1 --lang=ru & run learn2 --tool=learn --learn=1 --joy=1 --lang=en & run learn3 --tool=learn --learn=1 --joy=1 --lang=en --skip=5 & wait
+# живое прохождение: ходит ногами и касается экрана, как игрок; пять ночей с обычных сохранений, до рычага и моря
+walk() { local d="$O/walk$1" n; mkdir -p "$d"; for n in 0 1 2 3 4; do XDG_DATA_HOME="$d" timeout 150 "$G" --headless --path . --resolution 1280x720 --fixed-fps 30 --disable-render-loop -- --tool=run --joy=1 --lang=ru --night=$n --seed=$1 >> "$O/walk$1.log" 2>&1; grep -q "ИТОГ\|ЗАСТРЯЛ" "$O/walk$1.log" && break; done; }
+walk 30 & walk 32 & wait
 bad=0
+for n in 30 32; do l="$O/walk$n.log"; if grep -q "ИТОГ: sea" "$l" && grep -q "дело lever" "$l" && ! grep -q "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо кнопки" "$l"; then echo "живое прохождение $n: до моря, с рычагом"; else echo "ЖИВОЕ ПРОХОЖДЕНИЕ $n: не дошло"; grep "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо\|ИТОГ" "$l" | head -5; bad=1; fi; done
 for n in learn1 learn2 learn3; do grep -q "ОБУЧЕНИЕ: всё работает" "$O/$n.txt" && echo "обучение $n: проходит" || { echo "ОБУЧЕНИЕ $n: новичок застрял"; grep "НЕТ" "$O/$n.txt" | head -3; bad=1; }; done
 grep -q "всё чисто" "$O/check.txt" || { echo "ФИГУРЫ И СТЕНЫ: есть замечания"; grep -v "^$" "$O/check.txt" | head -20; bad=1; }
 for f in "$O"/*-*.txt; do

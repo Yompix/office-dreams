@@ -908,7 +908,10 @@ func _night_tick(dt: float) -> void:
 			if a.room != room or busy: continue
 			var v := Vector2(a.x - X, a.z - Z); var d := v.length(); var lit: bool = G.batt > 0 and absf(wrapf(atan2(v.x, v.y) - yaw, -PI, PI)) < 0.55; a.moving = not lit; a.lift = 0 # идёт ногами, а не едет
 			if not lit: var m := minf(d, (1.05 + N * 0.1) * sl * dt); a.x -= v.x / d * m; a.z -= v.y / d * m; a.dist = a.get("dist", 0.0) + m; if randf() < dt * 0.8: Snd.fx("step")
-			if not lit and d < 0.7: lurked(a)
+			if not lit and d < 0.7: lurked(a); continue
+			# посветил в упор — уходит до утра: иначе мимо него не пройти ни к пустому месту, ни к паровозу
+			a.lit = a.get("lit", 0.0) + dt if lit and d < 3.4 else 0.0
+			if a.lit > 0.6: act.erase(a); glitch = 0.09; Snd.fx("flick"); Snd.fx("breath", 0.12); ui.slip(D.t("СВЕТ В УПОР"), D.t("Лампа мигнула, и в проходе уже никого. Можно идти."))
 			continue
 		drive(a, dt)
 	if kills.size() and not busy: var k: Array = kills.pop_front(); kill(k[0], k[1], k[2])

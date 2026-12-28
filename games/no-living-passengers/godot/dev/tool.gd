@@ -16,6 +16,7 @@ func _ready() -> void:
 		"check": load("res://dev/check.gd").new().run(self)
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
+		"run": load("res://dev/run.gd").new().run(self)
 		"use": var us: Node = load("res://dev/use.gd").new(); add_child(us); us.run(self)
 		"perf": var pf: Node = load("res://dev/perf.gd").new(); add_child(pf); pf.run(self)
 		"hands": var hn: Node = load("res://dev/hands.gd").new(); add_child(hn); hn.run(self)
