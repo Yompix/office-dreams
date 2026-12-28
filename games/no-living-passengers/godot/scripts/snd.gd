@@ -150,7 +150,7 @@ func fetch(first := "") -> void:
 	var n := first if crowd.v.has(first) and not blob.has(first) else ""
 	if n == "": for v in crowd.v: if not blob.has(v): n = v; break
 	if n == "": return
-	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.timeout = 180.0; web.download_chunk_size = 1 << 20; add_child(web); web.request_completed.connect(_got)
+	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.timeout = 180.0; web.download_chunk_size = 1 << 20; web.accept_gzip = false; add_child(web); web.request_completed.connect(_got)
 	web_v = n; if web.request(str(JavaScriptBridge.eval("new URL('%s', location.href).href" % crowd.v[n][0], true))) != OK: _got(1, 0, PackedStringArray(), PackedByteArray())
 func _got(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
 	var n := web_v; if res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == int(crowd.v[n][1]): blob[n] = b; web_try = 0; JavaScriptBridge.eval("window.NLPV=%d" % blob.size(), true)
