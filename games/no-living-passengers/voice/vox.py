@@ -44,6 +44,7 @@ def gen(d, s, seed, ref=None): # программа держит модель в
     return np.zeros(0, np.float32)
 def hear(a48): a = np.interp(np.arange(0, len(a48), 3), np.arange(len(a48)), a48).astype(np.float32); return ' '.join(x.text for x in W.transcribe(a, language=lang, beam_size=1, suppress_tokens=DIG)[0]), f0(a)
 known = {}
+OK = float(os.environ.get('OK', '.86')); SEEDS = [int(x) for x in os.environ.get('SEEDS', '7,21,77,5,33,101').split(',')] # перезапись плохих: OK=.95 SEEDS=другие OUT=отдельная папка
 def ref(v):
     f = f'{SM}/{v}_{lang}.flac'
     if not os.path.exists(f) and V[v].get('old'):
@@ -81,15 +82,15 @@ for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
     s = s[0].upper() + s[1:]
     if re.search(r'\d', s): print(f'ЦИФРЫ НЕ ПРОПИСАНЫ СЛОВАМИ {v} | {t}', flush=True) # цифры модель читает по-английски: дописать в NUM
     best = None; w, h0 = known[v]
-    for n, seed in enumerate((7, 21, 77, 5, 33, 101)):
-        if n > 2 and best and best[0] >= .79: break # явно плохое (съедено начало) пробуем ещё трижды
+    for n, seed in enumerate(SEEDS):
+        if n > 2 and best and best[0] >= OK - .07: break # явно плохое (съедено начало) пробуем ещё трижды
         a = trim(gen(V[v]['d'], s, seed, w))
         if len(a) < 4800: continue
         got, h = hear(a); q = close(s, got); cps = len(s) / (len(a) / 48000)
         if cps < 6 and len(s) > 25: q -= .15
         if h and h0 and abs(np.log2(h / h0)) > .42: q -= .2 # ушёл больше чем на пять полутонов
         if best is None or q > best[0]: best = (q, a, got, seed, cps, h)
-        if q > .86: break
+        if q > OK: break
     if best is None: print(f'НЕ ВЫШЛО {v} | {t}', flush=True); continue
     q, a, got, seed, cps, h = best; f = 'highpass=f=350,lowpass=f=2900,acompressor=threshold=-24dB:ratio=8:makeup=6,volume=6dB,alimiter=limit=0.8,' if V[v].get('fx') == 'radio' else ''
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '48000', '-ac', '1', '-i', '-', '-af', f + 'loudnorm=I=-18:TP=-2:LRA=9', '-ar', str(SR), '-c:a', 'libvorbis', '-q:a', Q, f'{OUT}/{k}.ogg'], input=a.tobytes(), check=True)
