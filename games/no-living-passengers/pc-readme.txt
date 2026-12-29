@@ -1,4 +1,4 @@
-NO LIVING PASSENGERS 0.5 by Yompix Games
+NO LIVING PASSENGERS 0.17 by Yompix Games
 
 Unpack the folder and run NoLivingPassengers.exe. No installation needed.
 If Windows shows a blue "Windows protected your PC" window:

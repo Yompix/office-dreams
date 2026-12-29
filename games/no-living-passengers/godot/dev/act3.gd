@@ -18,7 +18,7 @@ func press(t: String) -> void:
 func run(t: Node) -> void:
 	T = t; g = T.game; g.clock_on = false; var part: String = D.args.get("part", "staal"); var o: Dictionary = g.FRESH.duplicate(true); seed(int(D.args.get("seed", 3)))
 	o.night = 5 if part in ["staal", "round", "nora"] else 6; o.money = 90; o.coal = 5; o.locks = 2; o.saved = 15; o.mercy = 20.0; o.vera = "vera7"; o.found = {"lever": 1, "crew": 1}; for q in str(D.args.get("home", "major,nina,singer,switcher,strongman,clerk,prof,miner")).split(","): if q != "": o.home[q] = 1; o.met[q] = 1
-	o.glass = int(D.args.get("glass", 1)); g.G = o; g.run += 1; g.menu.close(); g.save(); D.cfg.sound = 0
+	o.glass = int(D.args.get("glass", 0 if part == "staal" else 1)); g.G = o; g.run += 1; g.menu.close(); g.save(); D.cfg.sound = 0
 	if part == "staal":
 		g.go(false); var L := 0
 		while g.G.glass == 0 or L < 60 and not g.on: # интро

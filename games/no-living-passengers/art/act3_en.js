@@ -39,7 +39,7 @@ add(S.cast, {
     ok: "Thank you, colleague. We are in the same line of work.", no: "Would you refuse yourself as well? An interesting case.",
     talk: ["Night is good for listening. Everyone lies down. First they all breathe. Then fewer do.", "Your sister? I held her pulse. Hot and quick. I did not want to give it back."],
     nb: "Twenty breaths a minute. Rather a lot. I shall bring it down.", tea: "Not at bedtime. It warms." },
-  groom: { name: "Emil Fors", look: 'm15', g: 'm', rider: 1, kind: 1, signs: { breath: 1, eyes: 1 }, bag: ['photo', 'cloth', 'bread'], born: '31', until: '63', from: "Sudport", to: "The Sea", ticketDate: '24.11.57', year: "Fifty-seven. November. She said the day train.", dateYear: 57, flaw: 'date',
+  groom: { name: "Emil Fors", look: 'm16', g: 'm', rider: 1, kind: 1, signs: { breath: 1, eyes: 1 }, bag: ['photo', 'cloth', 'bread'], born: '31', until: '63', from: "Sudport", to: "The Sea", ticketDate: '24.11.57', year: "Fifty-seven. November. She said the day train.", dateYear: 57, flaw: 'date',
     hello: "Sorry. Has a girl in white come through? I promised I wouldn't miss her, and I think I have.",
     q: { name: "Fors. Emil. Sorry, I'm quiet. Lost my voice waiting.", to: "The sea. We've taken a room there. It's tiny, but the window's on the water.", date: "Twenty-fourth of November, today. She'd be on the day train. No?", photo: "That's a borrowed collar. Sorry. I was keeping mine for the wedding.", from: "Here. I work the quay. Went after a rope in the storm and got wet. I'll dry off." },
     check: { breath: "It won't come. Sorry. I can try again.", eyes: "Go on, shine it. She might see." },

@@ -1,7 +1,7 @@
 extends Control
 ## No Living Passengers. Ход игры: перрон (3 минуты) → купе → ночь (ходишь по поезду) → утро → следующая станция.
 const LANE := {"w7": 0.75, "w6": 1.0, "w5": 1.5, "w8": 1.5, "loco": 1.4}
-const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "look": {}, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {"m06": 1, "f05": 1, "m12": 1, "m15": 1, "f14": 1, "f04": 1, "m07": 1, "f10": 1, "m11": 1, "f17": 1}, "hunts": 0, "stows": 0, "guests": [], "shifts": [], "home": {}, "cold": 0, "tim": 0, "glass": 0, "coal8": 0, "timTruth": 0, "helpers": 0, "nora": -1}
+const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "look": {}, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {"m06": 1, "f05": 1, "m12": 1, "m16": 1, "f14": 1, "f04": 1, "m07": 1, "f10": 1, "m11": 1, "f17": 1}, "hunts": 0, "stows": 0, "guests": [], "shifts": [], "home": {}, "cold": 0, "tim": 0, "glass": 0, "coal8": 0, "timTruth": 0, "helpers": 0, "nora": -1}
 var sc := Scares.new() # ночные страшилки
 var a3 := Act3.new() # Нора в вагоне, Зюдпорт, последняя ночь
 const NIGHT := 190.0
