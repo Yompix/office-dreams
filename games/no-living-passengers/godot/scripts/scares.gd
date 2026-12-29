@@ -22,7 +22,7 @@ func ghost(look: String, x: float, z: float, e := {}) -> void:
 	a = {"p": {}, "key": "sc%d" % n, "sd": 6, "look": look, "x": x, "z": z, "pose": "stand", "still": true, "room": "w7", "odd": 0.0, "size": 1.0, "fz": 9}; a.merge(e, true); n += 1; g.act.append(a)
 func blink(s := 0.28) -> void: dark = s; Snd.fx("flick"); g.glitch = 0.05
 func gone() -> void: g.act.erase(a); a = {}; on = ""
-func calm() -> bool: return g.room == "w7" and not g.busy and not g.hunting and g.knock_d.is_empty() and g.line.is_empty() and g.kills.is_empty() and not g.resting and g.focus.is_empty() and lure.is_empty()
+func calm() -> bool: return g.room == "w7" and not g.busy and not g.hunting and g.knock_d.is_empty() and g.line.is_empty() and g.kills.is_empty() and not g.resting and g.focus.is_empty() and lure.is_empty() and g.a3.rnd.is_empty() and g.a3.wave.is_empty()
 func hall() -> bool: return Folk_cab() == -1
 func Folk_cab() -> int: return g.cab_of(g.X, g.Z)
 func empty(x: float, r := 1.5) -> bool: return not g.act.any(func(b): return b.room == "w7" and b.z < 1.4 and absf(b.x - x) < r)

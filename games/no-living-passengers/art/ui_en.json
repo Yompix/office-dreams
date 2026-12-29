@@ -494,5 +494,8 @@
 "стекло чистое, поручителей мало.": "clear glass, too few to vouch.",
 "фонарь сел": "lamp is dead",
 "чая нет": "no tea",
-  "• Эбба Альм сошла в порту и дальше не едет. Билет Тима остался у тебя.": "• Ebba Alm got off at the port and isn't going on. You still have Tim's ticket."
+  "• Эбба Альм сошла в порту и дальше не едет. Билет Тима остался у тебя.": "• Ebba Alm got off at the port and isn't going on. You still have Tim's ticket.",
+  "Прошли по вагону, подёргали двери и вышли.": "They walked the car, tried the doors and left.",
+  "Свои: %d. Попутчики: %d. К морю они не попадут.": "Your people: %d. Riders: %d. They won't get to the sea.",
+  "Стучат в седьмом. Беги назад!": "There's knocking in car seven. Run back!"
 }
