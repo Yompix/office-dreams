@@ -165,7 +165,7 @@ func seat() -> void:
 	await w(0.7); var L: Array = ui.desk.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Купе") and not b.disabled); var e := L.filter(func(b): return "пусто" in str(b.get_meta("small", "")))
 	if L.size(): mark("купе"); await click((e if e.size() else L)[0]); await w(0.4)
 func shop() -> void:
-	await w(0.5); var G: Dictionary = g.G; var keep := 60 if N == 3 else 28 if N == 2 else 6; var b: Button = null
+	await w(0.5); var G: Dictionary = g.G; var keep := 20 if N == 3 else 28 if N == 2 else 6; var b: Button = null
 	if bt("Поговорить") and first("shop talk"): b = bt("Поговорить")
 	elif G.strikes > 1 and G.money >= 25 + (keep if N == 2 else 0): b = bt("Снять выговор")
 	elif buy("batt", 8, keep): b = bt("Батарейка")
@@ -253,7 +253,7 @@ func night() -> void:
 const ROW := ["w8", "w7", "w6", "w5", "loco"]
 func want() -> String:
 	var k: String = {"crew": "w6", "w6": "w6", "key5": "w6", "w5": "w5", "key8": "w5", "w8": "w8", "keyL": "w8", "loco": "loco"}.get(g.task_k, "")
-	if k == "" or g.T > 0.74 or k != "w6" and g.G.batt < 1 or k == "w6" and not g.got("key6"): return ""
+	if k == "" or g.T > 0.74 or k != "w6" and k != "w8" and g.G.batt < 2 or k == "w6" and not g.got("key6"): return ""
 	return k
 func toward(k: String) -> void:
 	var a := ROW.find(g.room); var b := ROW.find(k); if a == b: return

@@ -212,8 +212,8 @@ func _card_fit() -> void:
 	if not is_instance_valid(card_s) or not card_s.is_inside_tree(): return
 	var rest := card_p.get_combined_minimum_size().y - card_s.custom_minimum_size.y; var h := minf(card_b.get_combined_minimum_size().y, maxf(120.0, safe.size.y - 16 - rest)); if absf(h - card_s.custom_minimum_size.y) > 1.0: card_s.custom_minimum_size.y = h; card_p.size.y = 0
 	more.queue_redraw()
-func _draw_more() -> void: # внизу листа есть ещё текст
-	if not is_instance_valid(card_s) or card_s.scroll_vertical + card_s.size.y > card_b.size.y - 6: return
+func _draw_more(m: Control) -> void: # внизу листа есть ещё текст
+	if m != more or not is_instance_valid(card_s) or card_s.scroll_vertical + card_s.size.y > card_b.size.y - 6: return
 	var c := card_s.global_position - more.global_position + Vector2(card_s.size.x / 2, card_s.size.y - 8 + sin(Time.get_ticks_msec() * 0.005) * 3); more.draw_colored_polygon(PackedVector2Array([c + Vector2(-16, -12), c + Vector2(16, -12), c]), RED)
 func slip_off() -> void:
 	if slip_tw: slip_tw.kill()
@@ -230,7 +230,7 @@ func card(title: String, body: String, opts: Array, cls := "", art: Control = nu
 	if art: side.add_child(art)
 	if body != "":
 		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); r.size_flags_horizontal = SIZE_EXPAND_FILL; side.add_child(r)
-	if side.get_child_count(): side.size_flags_horizontal = SIZE_EXPAND_FILL; card_b = side; card_s = ScrollContainer.new(); card_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; card_s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE; card_s.add_child(side); v.add_child(card_s); more = Control.new(); more.mouse_filter = MOUSE_FILTER_IGNORE; more.draw.connect(_draw_more); p.add_child(more)
+	if side.get_child_count(): side.size_flags_horizontal = SIZE_EXPAND_FILL; card_b = side; card_s = ScrollContainer.new(); card_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; card_s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE; card_s.add_child(side); v.add_child(card_s); more = Control.new(); more.mouse_filter = MOUSE_FILTER_IGNORE; more.draw.connect(_draw_more.bind(more)); p.add_child(more)
 	else: side.free()
 	var wt := Wait.new(); var gr: Container = v
 	if land and (opts.size() > 2 or opts.size() > 1 and body.length() > 300): gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)

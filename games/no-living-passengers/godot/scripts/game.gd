@@ -478,7 +478,7 @@ func station() -> void:
 	if N < S.sellers.size() and S.sellers[N]: # живой продавец за прилавком, на каждой станции свой
 		var c: Dictionary = S.sellers[N]; act.append(man({"key": c.key, "look": c.get("look", c.key), "name": c.name, "g": c.g, "id": "sell", "sd": 31 + N, "rider": N == 2, "kind": true, "st": "sell", "seen": true, "bye": 0}, sp.seller[0], sp.seller[1], {"room": "perron", "y": sp.seller[2], "face": PI, "puff": N != 2, "tracks": false}))
 	for a in act: a.home = Vector2(a.x, a.z)
-	mine = {}; mv = {}; room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона. Назовётся Норой, спроси про собаку.") if N == 4 else S.tasks["p%d" % N if N > 4 else "p"]; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
+	mine = {}; mv = {}; room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона. Назовётся Норой, спроси про собаку.") if N == 4 else S.tasks["p%d" % N if N > 4 else "p"]; low_batt = false; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
 	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("st%d" % [0, 1, 2, 3, 4, 0, 3][N]); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
 	if my != run: return
 	for t in S.nights[N].radio.slice(0, 1 if learn else 9): # остальное скажут, когда до этого дойдёт дело
@@ -515,6 +515,8 @@ func _station_end(out: Wait) -> void:
 	if cancel.is_valid(): cancel.call()
 	out.done()
 func _perron_tick(dt: float) -> void:
+	if not low_batt and not busy and clock_on and G.night in [1, 2, 3, 5] and G.batt < (6 if G.night == 3 else 3) and G.stock.batt > 0 and G.money >= price("batt") and not slip_busy():
+		low_batt = true; ui.slip(D.t("ФОНАРЬ"), D.t("В Стилле лавки нет. Купи батарейки здесь.") if G.night == 3 else D.t("Заряд: %d. Батарейки есть в лавке.") % G.batt)
 	sc.dark = maxf(0.0, sc.dark - dt); if G.night > 0 and closer_t > 0.0 and clock_on and not busy: closer_t -= dt; if closer_t <= 0.0: closer()
 	for a in act:
 		if a.has("climb"): climb(a, dt)
@@ -953,6 +955,7 @@ func night() -> void:
 	if N == 0 and not Guide.on(): await rules_n()
 	if my != run: return
 	night_end = Wait.new(); busy = false; if N == 0 and Guide.on(): guide.night()
+	if N and G.batt < 1: G.batt = 1; Snd.fx("paper"); ui.slip(D.t("ГУСТАВ"), D.t("Отдал тебе батарейку из своего фонаря: без света в коридор нельзя."))
 	await night_end.val()
 	if my != run or G.over: return
 	while busy or kills.size(): await wait_s(0.12); if my != run or G.over: return
@@ -1090,6 +1093,8 @@ func sees(a: Dictionary) -> bool:
 	var v := Vector2(a.x - X, a.z - Z); var ca := cab_of(a.x, a.z); var cw := cab_of(X, Z)
 	return v.length() < 6.5 and absf(wrapf(atan2(v.x, v.y) - yaw, -PI, PI)) < 0.42 and (ca == cw or ca == -1 and absf(mid_x(cw) - a.x) < 0.8 or cw == -1 and absf(mid_x(ca) - X) < 0.8)
 var extra := false; var lamp_told := false; var dark_told := ""
+func slip_busy() -> bool: return ui.slip_p.visible
+var low_batt := false # на перроне напомнили про батарейки
 var missed := false # первый промах заряда не стоит
 func shine() -> bool:
 	G.batt -= 1; if room != "w7": return false
