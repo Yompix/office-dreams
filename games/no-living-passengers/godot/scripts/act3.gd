@@ -370,8 +370,8 @@ func bucket() -> void:
 func morning() -> void:
 	var L := []; var on := {}; var more := []
 	for h in held: # на каждый пост по строчке, остальные помощники списком
-		if on.has(h[1]): if not more.has(h[0]): more.append(h[0])
-		else: on[h[1]] = 1; L.append(S.dawn7[h[1]] % h[0])
+		if not on.has(h[1]): on[h[1]] = 1; L.append(S.dawn7[h[1]] % h[0])
+		elif not more.has(h[0]): more.append(h[0])
 	if more.size(): L.append(S.dawn7.more % ", ".join(more))
 	if held.is_empty(): L.append(S.dawn7.solo)
 	for p in g.G.stat.killed.slice(0, 3): L.append(S.dawn7.lost % p.name)
@@ -380,6 +380,7 @@ func morning() -> void:
 func dawn() -> void:
 	var my: int = g.run; var G: Dictionary = g.G; if g.humans().size() or extra.size(): await morning(); if my != g.run: return
 	await g.ui.fade(true); if my != g.run: return
+	g.ui.slip_p.visible = false
 	if g.humans().is_empty() and extra.is_empty() and G.saved < 1: g.ending("empty"); return
 	var on: Array = g.humans().map(func(x): return x.p.get("key", "")) + extra.map(func(p): return p.get("key", ""))
 	for k in G.home.keys(): if not k in on: G.home.erase(k) # на берегу ждут только те, кто доехал
