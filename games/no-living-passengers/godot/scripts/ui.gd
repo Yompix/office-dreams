@@ -101,7 +101,7 @@ func layout() -> void:
 		else: var h := minf(need, s.size.y * 0.6); desk_p.size = Vector2(s.size.x, h); desk_p.position = Vector2(s.position.x, s.end.y - h + h * sl)
 	var fw := s.size.x - (dw() if land and desk_p.visible else 0.0)
 	if say_p.visible:
-		var w := minf(fw - 24, 640); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y - pad_h - (58 if info.visible and pad_h == 0 else 0); say_p.position = Vector2(s.position.x + (fw - w) / 2, b - say_p.size.y - 12)
+		var w := minf(minf(fw - 24, 640), act_r.position.x - s.position.x - 24.0 if land and act.show and not desk_p.visible else 9999.0); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y - pad_h - (58 if info.visible and pad_h == 0 else 0); say_p.position = Vector2(minf(s.position.x + (fw - w) / 2, act_r.position.x - w - 12.0 if land and act.show and not desk_p.visible else 9999.0), b - say_p.size.y - 12)
 	chips.position = s.position + Vector2(14, 78); chips.size = Vector2(fw - 28, 0)
 	var f := area(); var k := minf(f.size.x * 0.92 / 208.0, (f.size.y - 16) / 190.0); close.size = Vector2(208, 190) * k; close.position = f.get_center() - close.size / 2; close_fr.position = close.position - Vector2(5, 5); close_fr.size = close.size + Vector2(10, 10)
 	var q := maxf(size.x / 240.0, size.y / 290.0) * 1.1 if size.x < size.y else size.y / 290.0 * 1.5; full.size = Vector2(240, 290) * q; full.pivot_offset = full.size * Vector2(0.5, 0.45); full.position = size / 2 - full.pivot_offset
@@ -110,7 +110,7 @@ func layout() -> void:
 		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size
-	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0); card_p.size.x = 0 # экран повернули при открытой карточке
+	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0); card_p.size.x = 0; _card_low() # экран повернули при открытой карточке
 	pad_h = 258.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 198, 276, 76); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 134, s.end.y - 198, 118, 86); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
 	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 184, s.end.y - 142, 170, 60)  # под мышь — меньше
@@ -120,6 +120,7 @@ func _process(_d: float) -> void:
 	desk_k = minf(1, desk_k + _d * 4.5) if desk_p.visible and desk_m else 0.0 if not desk_p.visible else 1.0
 	if not desk_p.visible: desk_m = true
 	if desk_p.visible or say_p.visible: layout()
+	if slip_p.visible and not desk_p.visible and info.visible and not hud.task_r.size.is_zero_approx(): slip_p.position.y = maxf(slip_p.position.y, hud.task_r.end.y + 8) # листок с делом стал выше — записка подвинулась
 	if slip_p.visible: slip_p.size.y = 0
 	if modal.visible: _card_fit()
 	if say_p.visible: say_k += _d; say_p.queue_redraw()
@@ -203,7 +204,7 @@ func paper(kind: String, title: String, ns: Array) -> Paper:
 	var p := Paper.new(kind, 9); p.size_flags_horizontal = SIZE_EXPAND_FILL; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); p.add_child(v); var h := _lab(21, Color("#8c2415"), true); h.text = title; v.add_child(h); for n in ns: v.add_child(n)
 	return p
 
-var card_p: PanelContainer; var card_s: ScrollContainer; var card_b: Container; var card_w := 560.0; var more: Control
+var card_p: PanelContainer; var card_s: ScrollContainer; var card_b: Container; var card_w := 560.0; var card_h: VBoxContainer; var more: Control
 func card_close() -> void: # «назад» и Esc закрывают журнал
 	for b: Button in modal_c.find_children("*", "Button", true, false): b.pressed.emit(); return
 ## длинный текст листается внутри листа, а кнопки всегда видны
@@ -234,13 +235,19 @@ func card(title: String, body: String, opts: Array, cls := "", art: Control = nu
 	var wt := Wait.new(); var gr: Container = v
 	if land and (opts.size() > 2 or opts.size() > 1 and body.length() > 300): gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
 	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
-	modal_c.add_child(p); modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.modulate.a = 0; var ca := modal.color.a; modal.color.a = 0; var tw := create_tween().set_parallel(); tw.tween_property(modal, "color:a", ca, 0.25); tw.tween_property(p, "modulate:a", 1.0, 0.16); await get_tree().process_frame; _card_fit()
+	if "bottom" in cls: # сцена важнее листа: лица видны над ним или сбоку
+		card_w = 420.0; card_h = VBoxContainer.new(); card_h.mouse_filter = MOUSE_FILTER_IGNORE; card_h.alignment = BoxContainer.ALIGNMENT_END; card_h.add_child(p); modal_c.add_child(card_h); _card_low()
+	else: modal_c.add_child(p)
+	modal_s.scroll_vertical = 0; modal.color.a = 0.35 if "low" in cls else 0.66; modal.visible = true; modal.set_meta("w", wt); modal.set_meta("o", opts); p.modulate.a = 0; var ca := modal.color.a; modal.color.a = 0; var tw := create_tween().set_parallel(); tw.tween_property(modal, "color:a", ca, 0.25); tw.tween_property(p, "modulate:a", 1.0, 0.16); await get_tree().process_frame; _card_fit()
 	if is_instance_valid(p) and p.is_inside_tree(): p.pivot_offset = p.get_combined_minimum_size() / 2; p.scale = Vector2(1.07, 1.07); p.rotation = 0.035; tw = p.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(p, "scale", Vector2.ONE, 0.32); tw.tween_property(p, "rotation", 0.0, 0.32)
 	D.lg("КАРТОЧКА", title + " | " + body + " | кнопки: " + ", ".join(opts.map(func(o: Dictionary) -> String: return o.t)), 1.0 + body.length() / 18.0); var got: Variant = await wt.val(); D.lg("  ВЫБРАЛ", str(got), 1.0); return got
 
 ## закрытый лист соскальзывает вниз, пока игра уже идёт дальше
+func _card_low() -> void:
+	if not is_instance_valid(card_h) or card_h.is_queued_for_deletion(): return
+	card_h.custom_minimum_size = Vector2(safe.size.x - 24, safe.size.y - 24); card_p.size_flags_horizontal = SIZE_SHRINK_END if land else SIZE_SHRINK_CENTER; card_p.custom_minimum_size.x = minf(safe.size.x - 36, card_w if land else 560.0)
 func _leave(p: Control) -> void:
-	var at := p.global_position; modal_c.remove_child(p); p.process_mode = PROCESS_MODE_DISABLED; add_child(p); move_child(p, modal.get_index()); p.global_position = at; for c: Control in p.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
+	var at := p.global_position; p.get_parent().remove_child(p); p.process_mode = PROCESS_MODE_DISABLED; add_child(p); move_child(p, modal.get_index()); p.global_position = at; for c: Control in p.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
 	p.mouse_filter = MOUSE_FILTER_IGNORE; var t := create_tween().set_parallel(); t.tween_property(p, "position:y", at.y + 160, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN); t.tween_property(p, "modulate:a", 0.0, 0.22); t.tween_property(p, "rotation", -0.05, 0.24); t.chain().tween_callback(p.queue_free)
 func slip(t: String, x: String) -> void:
 	if not bar.visible: return # уже в меню: дело доделалось без игрока

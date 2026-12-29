@@ -41,7 +41,7 @@ func run(t: Node) -> void:
 			var s: Array = g.spots_c.filter(func(q): return str(q.id).begins_with("p") and q.get("mark", false)); print("точек ", g.spots_c.map(func(q): return q.t)); if s.size(): g.use(s[0]); await sn("call", 30); await tap(); await sn("in", 40)
 			get_tree().quit(); return
 		g.a3.g = g; g.a3.reset(); g.lit = false; g.sec = 999; g.G.cab = []; for i in 4: g.G.cab.append({"p": [], "lock": false})
-		g.G.merge({"heat": 1.5, "stat": {"left": [], "killed": [], "clean": true}, "stock": {}, "used": {}, "over": false, "shift": "", "box": {}}, true); var ks: Array = g.G.home.keys(); if part == "round": ks = ["doctor", "lightman", "groom", "ebba"]
+		g.G.merge({"heat": 1.5, "stat": {"left": [], "killed": [], "clean": true}, "stock": {}, "used": {}, "over": false, "shift": "", "box": {}}, true); var ks: Array = g.G.home.keys(); if part == "round": ks = ["doctor", "lightman", "groom", "ebba", "nina"]
 		if part == "nora": ks = ["ebba", "groom"]
 		for i in mini(8, ks.size()): var p: Dictionary = g.a3.own(ks[i], 6); p.st = "in"; p.seat = i / 4; p.req = ""; g.G.cab[i % 4].p.append(p)
 		if part in ["wave", "last", "dawn"]: var p := Folk.random("H", g.G); p.st = "in"; g.a3.extra.append(p)
@@ -68,7 +68,7 @@ func run(t: Node) -> void:
 		if part == "last":
 			g.busy = false; g.use({"go": g.a3.last}); await lines("l", 1, 50)
 			while not g.ui.modal.visible: await T.fr(2); await tap()
-			await sn("l0"); print("люди ", g.act.map(func(q): return [q.look, q.x, q.z, q.room])); await sn("card", 10); g.ui.modal.visible = false; g.ui.modal.get_meta("w").done(1); await sn("l_h", 10); await sn("l_h2", 24); await sn("l_z", 60)
+			await sn("l0"); print("люди ", g.act.map(func(q): return [q.look, q.x, q.z, q.room])); await sn("card", 10); g.ui.modal.visible = false; g.ui.modal.get_meta("w").done(1); await sn("l_h", 22); await sn("l_h2", 14); await sn("l_h3", 20); await sn("l_z", 80)
 		if part == "dawn":
 			g.on = false; g.a3.dawn(); await lines("d", 2, 50); await press(D.t("Дыхнуть на стекло")); await sn("d_b", 30); await sn("d_b2", 60); await T.fr(60)
 	get_tree().quit()

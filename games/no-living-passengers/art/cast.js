@@ -40,4 +40,5 @@ window.stranger = (seed, g) => { let s = (seed * 48271 + 11) % 2147483647; const
   else { o.hat = one(['fedora', 'cap', 'beanie', 'bowler', 'none', 'fedora', 'hood']); o.hair = o.hat === 'hood' ? 'none' : one(['crop', 'part', 'bald', 'wild', 'crop']); if (o.hat !== 'none' && o.hair === 'part') o.hair = 'crop'; o.beard = R() < .5 ? one(['full', 'mustache', 'goat']) : undefined; if (!o.beard && R() < .4) o.stubble = 1; if (R() < .4) o.browT = 'bush'; o.hatR = one([3, 3, 6]); o.collar = one(['fur', 'lapel', 'stand', 'scarf', 'stand']); o.tie = R() < .5; if (o.hat === 'hood') o.noEars = 1; }
   if (R() < .2) o.glasses = one(['round', 'sq']); if (R() < .25) o.frown = 1; if (R() < .3) o.collarR = one([4, 5, 6]); return o; };
 /* Концовки: Робин без фуражки; Нора, забравшая фуражку. */
+CAST_LOOK.vera7g = { ...CAST_LOOK.vera7, small: 'm' }; // подаёт стекло
 CAST_LOOK.me0 = { ...CAST_LOOK.me, hat: 'none' }; CAST_LOOK.vera1c = { ...CAST_LOOK.vera1, hat: 'peaked', hatR: undefined, hatR2: undefined };

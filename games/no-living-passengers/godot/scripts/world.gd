@@ -200,7 +200,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	for k in figs.keys(): if not seen.has(k): figs[k].queue_free(); figs.erase(k)
 	seen.clear()
 	for it: Dictionary in st.get("items", []):
-		var k := "%s_%.1f_%.1f" % [it.t, it.x, it.z]; seen[k] = 1; var m: Node3D = props.get(k)
+		var k: String = it.id if it.has("id") else "%s_%.1f_%.1f" % [it.t, it.x, it.z]; seen[k] = 1; var m: Node3D = props.get(k)
 		if m == null: var ms: Array[ShaderMaterial] = []; m = Solid.prop(it.t, ms); for q in ms: q.set_shader_parameter("amb", 1.3 if it.t == "mark" else 0.6)
 		if m.get_parent() == null: root.add_child(m); props[k] = m; m.rotation.y = it.ya if it.has("ya") else 0.0 if it.t == "mark" else PI + sin(it.x * 7.0 + it.z * 3.0) * 0.55   # вещь лежит, как упала, и не вертится за игроком
 		if it.t == "mark": m.position = Vector3(it.x, it.y + 0.13 + sin(time * 2.0 + it.x) * 0.02, it.z); m.rotation.y = time * 0.9
