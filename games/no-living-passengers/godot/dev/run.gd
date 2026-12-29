@@ -56,7 +56,7 @@ func run(tool: Node) -> void:
 		mark("меню"); await w(3.4)
 		for i in g.menu.list_f.rows.size(): if g.menu.list_f.rows[i].id == "new": await show_tap(g.menu.list_f.get_global_transform() * (g.menu.list_f.line(i) as Rect2).get_center())
 		g.menu.close(); g.play_new()
-	else: g.menu.close(); g.play_cont()
+	else: g.menu.close(); g.play_cont("save" if D.load_k("save") is Dictionary else "chk") # погиб — «Повторить эту ночь»
 	mark("старт %d" % N); var idle := 0.0
 	while true:
 		if ended: break
