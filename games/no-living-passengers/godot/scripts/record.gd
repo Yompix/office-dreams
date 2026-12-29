@@ -1,10 +1,10 @@
 class_name Record extends RefCounted
 ## «Личное дело проводника»: бланк после концовки. Строки впечатываются, потом ложатся звание-штамп и отметки.
-const MARKS := ["loaf", "nobody", "stove", "hand", "points"]
+const MARKS := ["loaf", "nobody", "stove", "hand", "points", "glass", "full", "warm"]
 static func rank(g: Node, k: String) -> int:
 	var s: float = g.score(); var n: int = g.G.saved
-	if k == "sea" and s >= 45 and g.G.left == 0: return 4
-	if k in ["sea", "keeper"] and s >= 28: return 3
+	if k == "sea" and s >= Act3.SEA + 14 and g.G.left == 0: return 4
+	if k in ["sea", "keeper"] and s >= Act3.SEA: return 3
 	if k in ["sea", "keeper"] and n >= 12: return 2
 	return 1 if n >= 6 else 0
 static func earned(g: Node, k: String) -> Array:
@@ -14,6 +14,10 @@ static func earned(g: Node, k: String) -> Array:
 	if end and G.cold == 0: L.append("stove")
 	if G.pages.size() >= 4: L.append("hand")
 	if g.got("lever"): L.append("points")
+	if k in ["sea", "keeper"]:
+		if G.glass == 1: L.append("glass")
+		if G.helpers >= 6: L.append("full")
+		if G.coal8: L.append("warm")
 	return L
 static func _row(ui: UI, a: String, b: String) -> Control:
 	var h := HBoxContainer.new(); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_theme_constant_override("separation", 8); var l: Label = ui._lab(19, UI.INK); l.text = a; h.add_child(l)
@@ -24,7 +28,7 @@ static func show(g: Node, k: String, title: String) -> void:
 	var box := VBoxContainer.new(); box.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; box.add_theme_constant_override("separation", 5); var steps := []; var art: Control = box; var side := box
 	if ui.land and not got.is_empty(): # широкий экран: отметки справа, без прокрутки
 		var hb := HBoxContainer.new(); hb.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hb.add_theme_constant_override("separation", 26); side = VBoxContainer.new(); side.mouse_filter = Control.MOUSE_FILTER_IGNORE; side.size_flags_horizontal = Control.SIZE_EXPAND_FILL; side.add_theme_constant_override("separation", 5); hb.add_child(box); hb.add_child(side); art = hb
-	for r: Array in [[D.t("Ночей в пути"), str(mini(int(G.night) + 1, 5))], [D.t("Довезено живых"), str(G.saved)], [D.t("Осталось на перронах"), str(G.left)], [D.t("Выговоров"), str(mini(G.strikes, 3))], [D.t("Концовка"), title]]: var c := _row(ui, r[0], r[1]); box.add_child(c); steps.append([c, "tick", 0.28])
+	for r: Array in [[D.t("Ночей в пути"), str(mini(int(G.night) + 1, 7))], [D.t("Довезено живых"), str(G.saved)], [D.t("Осталось на перронах"), str(G.left)], [D.t("Помогли в последнюю ночь"), str(G.helpers)] if k in ["sea", "keeper"] else [D.t("Выговоров"), str(mini(G.strikes, 3))], [D.t("Концовка"), title]]: var c := _row(ui, r[0], r[1]); box.add_child(c); steps.append([c, "tick", 0.28])
 	var st: Label = ui._lab(34, UI.RED, true); st.text = S.ranks[rk][0]; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; st.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; st.custom_minimum_size.x = minf(340 if side != box else 380, ui.safe.size.x - 110); st.add_theme_stylebox_override("normal", UI.sb(Color(0, 0, 0, 0), UI.RED, 5, 8)); var gap := Control.new(); gap.custom_minimum_size.y = 6; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; box.add_child(gap); box.add_child(st); steps.append([st, "stamp", 0.75])
 	var q: Label = ui._lab(17, UI.INK); q.text = S.ranks[rk][1]; q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; box.add_child(q); steps.append([q, "", 0.5])
 	for m: String in got: var l := VBoxContainer.new(); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_theme_constant_override("separation", -3); var a: Label = ui._lab(21, Color("#8c2415"), true); a.text = S.marks[m][0] + (" — " + D.t("новая отметка") if m in fresh else ""); l.add_child(a); var b: Label = ui._lab(16, UI.INK); b.text = S.marks[m][1]; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_child(b); side.add_child(l); steps.append([l, "pencil" if m in fresh else "tick", 0.45])

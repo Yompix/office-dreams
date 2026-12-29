@@ -7,8 +7,8 @@ const NIGHTLY := ["face", "hands", "steps", "turn", "wall", "double", "halt", "u
 func plan(N: int) -> void:
 	drop(); gap = 0.0; q = []; var L: Array = Folk.mix(NIGHTLY.filter(func(k): return not k in seen)); if N == 0: L = L.filter(func(k): return k in ["face", "hands", "steps"])
 	if L.size() < 5: seen = []; for k in Folk.mix(NIGHTLY): if not k in L: L.append(k)
-	var c: int = [1, 3, 3, 4, 0][N]; for i in c: q.append([(0.5 if N == 0 else 0.1 + (i + randf() * 0.6) * 0.84 / c), L[i]]); seen.append(L[i])
-	if N: q.append([randf_range(0.36, 0.7), "lure"])
+	var c: int = [1, 3, 3, 4, 3, 3, 0][N]; for i in c: q.append([(0.5 if N == 0 else 0.1 + (i + randf() * 0.6) * 0.84 / c), L[i]]); seen.append(L[i])
+	if N and N < 6: q.append([randf_range(0.36, 0.7), "lure"])
 	q.sort_custom(func(x, y): return x[0] < y[0])
 ## убрать всё со сцены: конец ночи, концовка, выход в меню
 func drop() -> void:

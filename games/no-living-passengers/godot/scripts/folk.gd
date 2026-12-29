@@ -1,10 +1,10 @@
 class_name Folk extends RefCounted
 ## Пассажиры: документы, странности, ответы. Всё о людях, без картинки.
-const PAL := ["night", "coal", "pine", "storm", "blood"]
+const PAL := ["night", "coal", "pine", "storm", "blood", "port", "quay"]
 const ALL := ["breath", "eyes", "teeth", "hands"]
 const GOOD := ["bread", "cloth", "book", "photo", "shoes", "tool"]
 const ODD := ["tickets", "earth", "buttons", "empty", "hats"]
-const PLAN := [["H", "zoya", "R", "F", "tolik", "H"], ["T", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"]]
+const PLAN := [["H", "zoya", "R", "F", "tolik", "H"], ["T", "singer", "R", "nina", "miner", "widow"], ["prof", "clerk", "R", "F", "boatman", "T"], ["major", "R", "T", "gleb4", "H", "F"], ["H", "T", "R", "vera1", "vera7"], ["ebba", "lightman", "doctor", "groom", "H", "T", "R"], []]
 static var uid := 1
 
 static func pick(a: Array) -> Variant: return a[randi() % a.size()]
@@ -14,7 +14,7 @@ static func deal(k: String, a: Array) -> Variant:
 	var b: Array = bags.get(k, []); b = b.filter(func(i): return i < a.size()); if b.is_empty(): b = mix(range(a.size())); if b.size() > 1 and b[-1] == bags.get(k + "!", -1): b.reverse()
 	var i: int = b.pop_back(); bags[k] = b; bags[k + "!"] = i; return a[i]
 ## порядок на перроне: каждую партию другой; первый пассажир первой ночи и обе Норы стоят на своих местах
-const GUESTS := [[], [0, 1], [2, 3], [4], []]
+const GUESTS := [[], [0, 1], [2, 3], [4], [], [], []]
 static func plan(N: int, G := []) -> Array:
 	var L: Array = PLAN[N].duplicate(); for i: int in GUESTS[N]: if i < G.size(): L.append(G[i])
 	if N == 0: return [L[0]] + mix(L.slice(1))
@@ -55,7 +55,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		sn = pick(names.s); nm = "%s %s" % [pick(names[g]), sn]
 		if not G.faces.has(nm): break
 	G.faces[nm] = 1; var look := face(g, G); var ag := int(D.PEOPLE.get(look, 0)); var age := randi_range(55, 74) if ag > 1 else randi_range(36, 51) if ag == 1 else randi_range(19, 32); var Y := int(D.S.year); uid += 1
-	var p := {"id": uid, "sd": uid, "g": g, "look": look, "name": nm, "rider": rider, "kind": false, "to": pick(D.S.route.slice(mini(N, 3))), "born": "%02d" % ((Y + 100 - age) % 100), "age": age, "from": pick(D.S.towns.filter(func(t): return not t in D.S.stations[N])), "until": str(Y + 1 + randi() % 6), "signs": {}, "q": {}, "check": {}, "bag": mix(GOOD).slice(0, 3), "flaw": ""}
+	var p := {"id": uid, "sd": uid, "g": g, "look": look, "name": nm, "rider": rider, "kind": false, "to": pick(D.S.route.slice(mini(N, 3) if N < 5 else 4)), "born": "%02d" % ((Y + 100 - age) % 100), "age": age, "from": D.S.stations[5] if N == 5 and randf() < 0.5 else pick(D.S.towns.filter(func(t): return not t in D.S.stations[N])), "until": str(Y + 1 + randi() % 6), "signs": {}, "q": {}, "check": {}, "bag": mix(GOOD).slice(0, 3), "flaw": ""}
 	if rider:
 		var s := mix(signs(N)); for k in s.slice(0, 1 if N < 1 else 2 if N < 3 else 3): p.signs[k] = 1
 		if randf() < 0.75: p.bag[randi() % 3] = pick(ODD)
@@ -68,7 +68,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		if N > 2: L.append_array(["photo", "photo"])
 		var f: String = pick(L); p.flaw = f
 		if f == "name": var o := names.s.filter(func(x): return x != sn) as Array; p.docs.ticket.name = "%s %s" % [pick(names[g]), pick(o)]
-		if f == "date": p.docs.ticket.date = "%02d.01.%d" % [9 + N, Y]
+		if f == "date": p.docs.ticket.date = "%02d.01.%d" % [9 + N + (0 if N < 5 else 2), Y]
 		if f == "to": p.to = pick(D.S.badStations); p.docs.ticket.to = p.to
 		if f == "until": p.docs["pass"].until = str(Y - 1 - randi() % 2)
 		if f == "photo": p.docs["pass"].photo = face(g, G)
@@ -88,4 +88,4 @@ static func answer(p: Dictionary, f: String) -> String:
 static func voice(p: Dictionary) -> Dictionary:
 	if not p.has("voice"): var s := int(p.sd) * 37 % 100 / 100.0; p.voice = {"g": p.g, "pitch": 0.9 + s * 0.28 - int(D.PEOPLE.get(p.look, 0)) * 0.03, "odd": p.rider and not p.kind, "old": int(p.get("age", 0)) >= 60 or int(D.PEOPLE.get(p.look, 0)) > 1 and p.get("key", "") != "vera7"}
 	p.voice.id = {"gleb4": "gleb", "vera1": "vera", "vera7": "vera"}.get(p.key, p.key) if p.has("key") else p.g + "4" if p.voice.old else "%s%d" % [p.g, int(p.sd) % 3 + 1]; return p.voice # чей записанный голос
-static func r0(p: Dictionary) -> bool: return p.rider and not p.kind  # «настоящий» попутчик
+static func r0(p: Dictionary) -> bool: return p.get("rider", false) and not p.get("kind", false)  # «настоящий» попутчик

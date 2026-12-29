@@ -5,7 +5,7 @@ const P := [Vector2(48, 96), Vector2(142, 62), Vector2(226, 118), Vector2(318, 8
 const ST := Vector2(322, 184) # Стилле: в стороне от линии
 var n := 0; var k := 0.0; var names := []; var font: Font; var big := 1.0
 func _init(night: int, stations: Array, route: Array, f: Font, b := 1.0) -> void:
-	n = clampi(night, 0, 4); font = f; big = b; names = [stations[0]] + route.slice(0, 5) + [stations[4]]; mouse_filter = MOUSE_FILTER_IGNORE; custom_minimum_size = Vector2(300, 300 * H / W); size_flags_horizontal = SIZE_EXPAND_FILL
+	n = clampi(night, 0, 6); font = f; big = b; names = [stations[0]] + route.slice(0, 5) + [stations[4]]; mouse_filter = MOUSE_FILTER_IGNORE; custom_minimum_size = Vector2(300, 300 * H / W); size_flags_horizontal = SIZE_EXPAND_FILL
 	resized.connect(func() -> void: custom_minimum_size.y = size.x * H / W)
 func _ready() -> void:
 	if n == 0: k = 1.0; return
@@ -42,18 +42,21 @@ func _draw() -> void:
 	for v: Vector2 in [Vector2(28, 82), Vector2(46, 80), Vector2(66, 84)]: _home(v, 7)
 	for v: Vector2 in [Vector2(382, 164), Vector2(400, 168)]: _home(v, 6)
 	_word("ЭЙСМАР" if D.lang == "ru" else "EISMAR", Vector2(74, 214), 24, K); draw_line(Vector2(24, 219), Vector2(124, 219), R, 2.0)
-	var on := n if n < 4 else 3; var L := []; for i in 5: L.append(leg(P[i], P[i + 1]))
+	var on := n if n < 4 else 3 if n == 4 else 4; var L := []; for i in 5: L.append(leg(P[i], P[i + 1]))
 	for i in 5: _rail(L[i], K if i < on or i == on and n < 4 else Color(K, 0.55), 2.0)
-	var way: PackedVector2Array = leg(P[3], ST) if n == 4 else (L[n - 1] if n else PackedVector2Array([P[0], P[0]])); var m := way.size() - 1; var f := k * m; var j := mini(int(f), m - 1); var at := way[j].lerp(way[j + 1], f - j)
-	for i in (3 if n == 4 else n - 1): draw_polyline(L[i], R, 3.4, true)
+	var way: PackedVector2Array = leg(P[3], ST) if n == 4 else leg(ST, P[4]) if n == 5 else L[4].slice(0, 6) if n == 6 else (L[n - 1] if n else PackedVector2Array([P[0], P[0]])); var m := way.size() - 1; var f := k * m; var j := mini(int(f), m - 1); var at := way[j].lerp(way[j + 1], f - j)
+	for i in (3 if n >= 4 else n - 1): draw_polyline(L[i], R, 3.4, true)
+	if n > 4: draw_polyline(leg(P[3], ST), R, 3.0, true)
+	if n == 6: draw_polyline(leg(ST, P[4]), R, 3.4, true)
 	var done := way.slice(0, j + 1); done.append(at)
 	if n == 4: # этой ветки на карте не было: её процарапали
 		for i in done.size() - 1: draw_line(done[i] + Vector2(rn.randf_range(-2, 2), rn.randf_range(-2, 2)), done[i + 1] + Vector2(rn.randf_range(-2, 2), rn.randf_range(-2, 2)), R, 3.0, true)
 	elif done[0] != at: draw_polyline(done, R, 3.4, true)
 	var sz := int(20 * minf(big, 1.15)); var off := [Vector2(8, 27), Vector2(-22, -28), Vector2(0, 28), Vector2(16, -28), Vector2(14, -14), Vector2(40, 6)]
 	for i in 6:
-		var here := i == n and n < 4; draw_circle(P[i], 7.0 if here else 5.0, K); draw_circle(P[i], 4.4 if here else 2.8, R if i <= on else PAPER)
-		_word(names[i], P[i] + off[i], sz, R if here else K)
+		var here := i == n and n < 4 or i == 4 and n > 4; draw_circle(P[i], 7.0 if here else 5.0, K); draw_circle(P[i], 4.4 if here else 2.8, R if i <= on else PAPER)
+		_word(names[i], P[i] + (off[i] if i != 4 or n < 5 else Vector2(-6, 40)), sz, R if here else K)
+	if n > 4: draw_circle(ST, 4.0, R); _word(names[6], ST + Vector2(0, 26), sz - 3, Color(K, 0.7))
 	if n == 4 and k > 0.97:
 		for i in 5: var a := i * 1.3; draw_line(ST + Vector2.from_angle(a) * 9, ST - Vector2.from_angle(a + 0.4) * 9, R, 2.2, true)
 		_word(names[6], ST + Vector2(0, 32), sz + 5, R)

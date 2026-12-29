@@ -187,7 +187,7 @@ func meet(k: String, n: int) -> bool:
 	if not await w(0.7): return false
 	a.end = 2.15 if k == "tolik" else PI + 0.25; if not await w(0.7): return false # обернулся на шаги
 	a.act = ACT.get(k, "")
-	if k == "tolik":
+	if k == "tolik" and g.G.timTruth != 3: # если они ещё не встретились в Зюдпорте
 		if not await says(p, "sea_tim", 0.3) or not await says(A[1].p, "sea_mum", 0.5): return false
 	g.say(p, g.S.fates[k]); var l: Dictionary = g.line
 	while ok() and is_same(g.line, l) and not l.is_empty() and not l.done: await get_tree().process_frame
@@ -307,9 +307,9 @@ func quote(p: Variant, txt: String, hold: float) -> bool: # старая зап�
 
 # ================= ТРЕТИЙ ВЫГОВОР =================
 func fired() -> void:
-	Snd.music("st4"); var N: int = clampi(g.G.night, 0, 4); var rm := "perron%d" % N
+	Snd.music("st4"); var N: int = clampi(g.G.night, 0, 6); var rm := "perron%d" % N
 	plan(rm, [], dolly(Vector3(4.6, 1.6, 2.7), Vector3(3.2, 1.6, 2.2), Vector3(2.0, 1.7, 0.0), Vector3(2.0, 1.8, -0.4), 4.0, 0.95)); g.ui.fade(false); Snd.fx("radio")
-	if not await w(0.5) or not await says(D.t("Радио"), "fired_radio", 0.4): return
+	if not await w(0.5) or not await says(D.t("Радио") if N != 5 else {"name": g.S.staal.name, "look": "f05", "g": "f", "key": "staal", "sd": 44, "rider": false, "kind": false}, "fired_radio" if N != 5 else "fired_staal", 0.4): return
 	var nw := who("me0", "nw", "m", D.t("Проводник")); nw.sd = 9; var a := man(nw, 2.25, 1.7, {"puff": false, "still": true, "face": 0.4, "fix": true}); plan(rm, [a], still(2.6, 1.55, 2.95, 2.25, 1.42, 1.7, 0.95)); if not await w(0.5): return
 	a.act = "ask"; if not await w(0.4): return
 	await g.reach_out(a, "x", 0.0, 1.0, 0.7); if not ok(): return
@@ -394,8 +394,8 @@ func empty() -> void:
 		if i == 3: g.buzz(120); var tw := create_tween(); for j in 6: tw.tween_method(func(k: float): my_d[3] = k, 0.0 if j % 2 == 0 else 0.03, 0.03 if j % 2 == 0 else 0.0, 0.07)
 		if not await w(1.15): return
 	var v := Folk.random("R", g.G); v.name = D.t("За дверью"); if not await says(v, "empty_warm", 1.2): return
-	var dr := who("m03", "dr", "m", D.t("Возница")); var a := man(dr, 3.6, 2.7, {"tracks": true, "face": -2.6, "fix": true}); a.erase("trail"); var N: int = clampi(g.G.night, 0, 4)
-	if not await dip(func(): plan("perron%d" % [1, 2, 3, 3, 4][N], [a], dolly(Vector3(5.6, 1.6, 4.8), Vector3(5.0, 1.6, 4.3), Vector3(2.8, 1.45, 1.4), Vector3(2.8, 1.45, 1.2), 7.0, 0.95)); Snd.music("sea")): return
+	var dr := who("m03", "dr", "m", D.t("Возница")); var a := man(dr, 3.6, 2.7, {"tracks": true, "face": -2.6, "fix": true}); a.erase("trail"); var N: int = clampi(g.G.night, 0, 6)
+	if not await dip(func(): plan("perron%d" % [1, 2, 3, 3, 5, 6, 6][N], [a], dolly(Vector3(5.6, 1.6, 4.8), Vector3(5.0, 1.6, 4.3), Vector3(2.8, 1.45, 1.4), Vector3(2.8, 1.45, 1.2), 7.0, 0.95)); Snd.music("sea")): return
 	if not await w(1.0): return
 	Snd.fx("door"); if not await says(dr, "empty_many", 2.6): return
 	to(a, [Vector2(9.0, 5.2)], 0.8); await w(3.6)

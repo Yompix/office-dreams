@@ -3,7 +3,13 @@ extends Node
 var hang := 0; var slip_h := 0; var g: Node; var how := "wise"; var n := 0; var quiet := 0; var said := {}; var hits := {}; var last := ""; var rooms := {}; var t0 := 0; var want := ""
 var slip_w := ""
 func play(tool: Node) -> void:
-	g = tool.game; how = D.args.get("how", "wise"); tool.add_child(self); D.save_k("save", null); seed(int(D.args.get("seed", "1"))); t0 = Time.get_ticks_msec(); await get_tree().process_frame; g.play_new()
+	g = tool.game; how = D.args.get("how", "wise"); tool.add_child(self); D.save_k("save", null); seed(int(D.args.get("seed", "1"))); t0 = Time.get_ticks_msec(); await get_tree().process_frame
+	if D.args.has("from"): # --from=5 --home=major,nina: сразу с этой ночи
+		var o: Dictionary = g.FRESH.duplicate(true); o.night = int(D.args.from); o.money = 90; o.coal = 5; o.locks = 2; o.saved = 15; o.mercy = 6.0; o.vera = "vera7"; o.found = {"lever": 1, "crew": 1, "key6": 1, "key5": 1, "key8": 1, "keyL": 1}
+		for k in str(D.args.get("home", "major,nina,singer")).split(","): if k != "": o.home[k] = 1; o.met[k] = 1
+		if o.home.has("tolik"): o.tim = 1
+		o.glass = int(D.args.get("glass", 1)); g.G = o; g.run += 1; g.save(); g.go(false); return
+	g.play_new()
 func fin(t: String) -> void:
 	print("БОТ %s семя %s: %s | ночь %s, счёт %.1f, спасено %s, деньги %s, штрафы %s | места %s | находки %s | за %.0f с" % [how, D.args.get("seed", "1"), t, g.G.get("night"), g.score() if not g.G.is_empty() else 0.0, g.G.get("saved"), g.G.get("money"), g.G.get("strikes"), ",".join(rooms.keys()), ",".join(g.G.get("found", {}).keys()), (Time.get_ticks_msec() - t0) / 1000.0]); print("дела: ", hits); set_process(false); get_tree().quit()
 func hit(k: String) -> void: hits[k] = hits.get(k, 0) + 1
@@ -56,6 +62,7 @@ func _desk() -> void:
 		var fin_k: String = {"fake": "vera1", "loop": "-"}.get(how, "vera7"); var yes: bool = p.key == fin_k if p.get("final", false) else {"fake": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "loop": p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse")), "keeper": p.key == "vera7" if p.get("final", false) else not p.rider and p.get("flaw", "") == "" and randf() < 0.8, "wise": p.get("key", "") == "vera7" if p.get("final", false) else p.kind or not p.rider and (p.get("flaw", "") == "" or p.has("excuse") or p.get("key", "") == "tolik"), "kind": true if not p.get("final", false) else p.key == "vera7", "cruel": false, "sloppy": not p.rider and p.get("key", "") != "major", "random": randf() < 0.5}.get(how, true); hit("впустил" if yes else "отказал"); press(by.call(D.t("Впустить") if yes else D.t("Отказать"))); return
 	var free: Array = L.filter(func(b): return b.text.begins_with(D.t("Купе %d").left(4)) and D.t("пусто") in b.get_meta("small", "")); if free.size(): press(free[0]); hit("посадил"); return
 	if by.call(D.t("Высадить")) and how in ["wise", "fake", "loop", "keeper"] and Folk.r0(g.talk_p): press(by.call(D.t("Высадить"))); hit("высадил"); return
+	if not g.a3.wave.is_empty() and how != "cruel": press(L[0] if randf() < 0.8 or L.size() < 3 else L[1]); hit("помощь"); return
 	var no := L.filter(func(b): return not b.text.begins_with(D.t("Высадить")) or how == "cruel"); var b: Button = no.pick_random(); if randf() < 0.3 and by.call(D.t("Уйти")): b = by.call(D.t("Уйти"))
 	if b: hit("разговор"); press(b)
 func _walk() -> void:
@@ -89,6 +96,9 @@ func _walk() -> void:
 		if g.G.heat < 0.8 and g.G.coal > 0:
 			if g.room == "w7": s = S.filter(func(q): return q.id == "stove").front() if S.any(func(q): return q.id == "stove") else s
 		elif g.G.heat < 0.8 and S.any(func(q): return q.id == "back"): s = S.filter(func(q): return q.id == "back")[0]
+	if g.room != "perron" and (not g.a3.wave.is_empty() or not g.a3.rnd.is_empty()) and how != "cruel": # осада и обход доктора ждать не будут
+		var u := S.filter(func(q): return q.id in ["post", "round"]); if u.size(): s = u[0]
+		elif g.room != "w7": var bk := S.filter(func(q): return q.id == "back"); if bk.size(): s = bk[0]
 	if s == null or s.is_empty(): return
 	hit("дело " + str(s.id).rstrip("0123456789")); g.X = s.x if g.walkable(s.x, s.z) else g.X; g.Z = s.z if g.walkable(s.x, s.z) else g.Z; g.use(s)
 ## английская версия: любая кириллица на экране — пропущенный перевод

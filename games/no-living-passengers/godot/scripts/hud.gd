@@ -13,6 +13,7 @@ func _process(dt: float) -> void:
 	if live or tk <= 0: tk = 0.2; queue_redraw()
 func set_task(t: String) -> void:
 	if t == task: return
+	if ": " in t and t.get_slice(": ", 0) == task.get_slice(": ", 0) and t.get_slice(": ", 1).is_valid_int(): task = t; return # идёт отсчёт: меняется только число
 	old = task; task = t; task_t = 0.0 if old != "" else 0.9
 func set_kit(d: Dictionary) -> void:
 	for k in d: if was.has(k) and k != "fire" and was[k] != d[k]: pop[k] = 0.7

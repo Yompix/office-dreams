@@ -35,8 +35,8 @@ func rows() -> Array:
 	if mode == "pause": return [{"t": D.t("Продолжить"), "id": "resume"}, {"t": D.t("Журнал"), "id": "book"}, {"t": D.t("Настройки"), "id": "set"}, {"t": D.t("Выйти в меню"), "id": "quit"}]
 	if mode == "sure": return [{"t": D.t("Да, начать"), "id": "wipe"}, {"t": D.t("Нет, назад"), "id": "back"}]
 	var ck: Variant = D.load_k("chk")
-	if sv is Dictionary and int(sv.get("night", 9)) < 5: R.append({"t": D.t("Продолжить"), "id": "cont"})
-	elif ck is Dictionary and int(ck.get("night", 9)) < 5: R.append({"t": D.t("Повторить ночь %d") % (int(ck.night) + 1), "id": "retry"})
+	if sv is Dictionary and int(sv.get("night", 9)) < 7: R.append({"t": D.t("Продолжить"), "id": "cont"})
+	elif ck is Dictionary and int(ck.get("night", 9)) < 7: R.append({"t": D.t("Повторить ночь %d") % (int(ck.night) + 1), "id": "retry"})
 	R.append({"t": D.t("Новая игра"), "id": "new"}); R.append({"t": D.t("Настройки"), "id": "set"}); R.append({"t": D.t("Концовки %d из 7") % n, "id": "ends"}); R.append({"t": D.t("Об игре"), "id": "about"}); R.append({"t": "English" if D.lang == "ru" else "Русский", "id": "lang"}); if not D.mob and not D.web: R.append({"t": D.t("Выход"), "id": "exit"})
 	return R
 func fit() -> void:

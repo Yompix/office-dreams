@@ -1,8 +1,9 @@
 extends Control
 ## No Living Passengers. Ход игры: перрон (3 минуты) → купе → ночь (ходишь по поезду) → утро → следующая станция.
 const LANE := {"w7": 0.75, "w6": 1.0, "w5": 1.5, "w8": 1.5, "loco": 1.4}
-const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "look": {}, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {"f04": 1, "m07": 1, "f10": 1, "m11": 1, "f17": 1}, "hunts": 0, "stows": 0, "guests": [], "shifts": [], "home": {}, "cold": 0, "tim": 0}
+const FRESH := {"night": 0, "money": 20, "strikes": 0, "coal": 2, "tea": 3, "batt": 5, "locks": 1, "found": {}, "pages": {}, "poster": -1, "look": {}, "mir": -1, "glebN": -1, "glove": 0, "dark": 0, "saved": 0, "left": 0, "died": 0, "thrown": 0, "kept": 0, "mercy": 0.0, "tele": 0, "met": {}, "vera": "", "faces": {"m06": 1, "f05": 1, "m12": 1, "m15": 1, "f14": 1, "f04": 1, "m07": 1, "f10": 1, "m11": 1, "f17": 1}, "hunts": 0, "stows": 0, "guests": [], "shifts": [], "home": {}, "cold": 0, "tim": 0, "glass": 0, "coal8": 0, "timTruth": 0, "helpers": 0, "nora": -1}
 var sc := Scares.new() # ночные страшилки
+var a3 := Act3.new() # Нора в вагоне, Зюдпорт, последняя ночь
 const NIGHT := 190.0
 var S: Dictionary
 var w3: World
@@ -115,7 +116,7 @@ func ambient(dt: float) -> void:  # стук колёс, ветер — чтоб
 # ---------- время
 func alive_run(my: int) -> bool: return my == run
 func wait_s(s: float) -> void: await get_tree().create_timer(s, false).timeout
-func rate() -> float: return [0.55, 0.65, 0.7, 0.7, 0.65][G.night] * (0.5 if D.cfg.slow else 1.0) * (0.5 if not line.is_empty() and not line.done else 1.0)
+func rate() -> float: return [0.55, 0.65, 0.7, 0.7, 0.65, 0.7, 0.75][G.night] * (0.5 if D.cfg.slow else 1.0) * (0.5 if not line.is_empty() and not line.done else 1.0)
 func clock_ui() -> void:
 	var s := maxi(0, ceili(sec)); ui.hud.ck = "%d:%02d" % [s / 60, s % 60]; ui.hud.sec = sec; ui.hud.tot = maxf(ui.hud.tot, sec)
 	if sec < 30 and not warned: warned = true; Snd.fx("whistle")
@@ -446,22 +447,22 @@ func step(a: Dictionary, v: float, dt: float) -> bool:
 
 # ================= ПЕРРОН =================
 var ps: Array = []; var st_out: Wait; var coal_left := false
-const TOOLS := ["breath", "eyes", "teeth", "hands", "bag"]
-const TI := {"breath": "glass", "eyes": "lamp", "teeth": "teeth", "hands": "hands", "bag": "bag"}
-const TN := {"breath": "Стекло", "eyes": "Фонарь", "teeth": "Зубы", "hands": "Руки", "bag": "Багаж"}
-func has_tool(t: String) -> bool: return {"breath": 0, "eyes": 1, "teeth": 2, "bag": 2, "hands": 3}[t] <= G.night
+const TOOLS := ["breath", "eyes", "teeth", "hands", "bag", "vouch"]
+const TI := {"breath": "glass", "eyes": "lamp", "teeth": "teeth", "hands": "hands", "bag": "bag", "vouch": "talk"}
+const TN := {"breath": "Стекло", "eyes": "Фонарь", "teeth": "Зубы", "hands": "Руки", "bag": "Багаж", "vouch": "Поручитель"}
+func has_tool(t: String) -> bool: return G.night == 5 if t == "vouch" else {"breath": 0, "eyes": 1, "teeth": 2, "bag": 2, "hands": 3}[t] <= G.night
 func act_of(p: Dictionary) -> Dictionary:
 	for a in act: if a.p.get("id", -1) == p.id: return a
 	return {}
 func station() -> void:
 	if w3.level > 0 and not D.cfg.gfx and not pf.off: pf.was = 0.0; pf.bad = 0; gfx(w3.level - 1) # вдруг тормозило не у нас: каждую ночь пробуем на шаг красивее
 	lit = false; dim = false; w3.no_prints(); sc.drop(); var my := run; var N: int = G.night; G.cab = []; for i in 4: G.cab.append({"p": [], "lock": false})
-	G.heat = 2.0 if N == 0 else 1.5; G.stat = {"left": [], "killed": [], "clean": true}; G.stock = {"tea": 3, "batt": 2, "coal": 2, "locks": 2}; G.used = {}; G.over = false; sec = 180 if N < 4 or got("lever") else 115; warned = false; st_out = Wait.new(); coal_left = N < 4; var out := st_out
+	G.heat = 2.0 if N == 0 else 1.5; G.stat = {"left": [], "killed": [], "clean": true}; G.stock = {"tea": 3, "batt": 2, "coal": 2, "locks": 2}; G.used = {}; G.over = false; sec = 90 if N == 6 else 180 if N != 4 or got("lever") else 115; a3.g = self; a3.reset(); warned = false; st_out = Wait.new(); coal_left = N < 4 or N == 5; var out := st_out
 	if G.guests.size() < 5: G.guests = Folk.mix(S.guests).slice(0, 5) # из десяти гостей в эту партию едут пятеро
 	G.shift = "" # приказ на смену: каждую ночь что-то по-другому
 	if N > 0 and N < 4: var sh := Folk.mix(S.shifts.keys()).filter(func(k): return not k in G.shifts and (k != "extra" or N == 3) and (k != "dark" or N != 2) and (k != "short" or N > 1) and (k != "pricey" or N != 2)); G.shift = sh[0]; G.shifts.append(sh[0])
-	ps = []; for k: String in Folk.plan(N, G.guests) + (["H"] if G.shift == "extra" else []): var p := Folk.story(k, N) if k.length() > 2 else Folk.random(k, G); p.st = "wait"; ps.append(p)
-	if N < 4: sec += 22 * maxi(0, ps.size() - 6)
+	ps = a3.quay() if N == 6 else []; for k: String in Folk.plan(N, G.guests) + (["H"] if G.shift == "extra" else []): var p := Folk.story(k, N) if k.length() > 2 else Folk.random(k, G); p.st = "wait"; ps.append(p)
+	if N < 4 or N == 5: sec += 22 * maxi(0, ps.size() - 6)
 	if G.shift == "short": sec -= 20
 	var learn: bool = N == 0 and Guide.on()
 	if learn: # первый пассажир для обучения: живой и с верными бумагами
@@ -472,11 +473,12 @@ func station() -> void:
 	var sp: Dictionary = D.W.rooms["perron%d" % N].spots; var cr: Array = D.W.rooms["perron%d" % N].crowd; act = []; for i in ps.size(): var p: Dictionary = ps[i]; var v7: bool = p.get("key", "") == "vera7"; act.append(man(p, 22.0 if v7 else cr[i % cr.size()][0], 3.6 if v7 else cr[i % cr.size()][1], {"room": "perron", "still": Folk.r0(p), "puff": not p.signs.has("breath"), "tracks": not p.rider or randf() < 0.4}))
 	if N == 4 and got("lever"): # рычаг повёрнут: восьмой вагон наконец выходит
 		var fz := ["zoya", "m07", "f10", "gleb", "m11"]; for i in 5: act.append(man({"look": fz[i], "sd": 20 + i, "id": "fz%d" % i, "st": "fz", "g": "m", "rider": true, "seen": true}, 9.4 + i * 1.75, 5.2 - (i % 2) * 0.5, {"room": "perron", "still": true, "tracks": false}))
-	if N < S.sellers.size(): # живой продавец за прилавком, на каждой станции свой
-		var c: Dictionary = S.sellers[N]; act.append(man({"key": c.key, "look": c.key, "name": c.name, "g": c.g, "id": "sell", "sd": 31 + N, "rider": N == 2, "kind": true, "st": "sell", "seen": true, "bye": 0}, sp.seller[0], sp.seller[1], {"room": "perron", "y": sp.seller[2], "face": PI, "puff": N != 2, "tracks": false}))
+	if N == 5: a3.locals()
+	if N < S.sellers.size() and S.sellers[N]: # живой продавец за прилавком, на каждой станции свой
+		var c: Dictionary = S.sellers[N]; act.append(man({"key": c.key, "look": c.get("look", c.key), "name": c.name, "g": c.g, "id": "sell", "sd": 31 + N, "rider": N == 2, "kind": true, "st": "sell", "seen": true, "bye": 0}, sp.seller[0], sp.seller[1], {"room": "perron", "y": sp.seller[2], "face": PI, "puff": N != 2, "tracks": false}))
 	for a in act: a.home = Vector2(a.x, a.z)
-	mine = {}; mv = {}; room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона. Назовётся Норой, спроси про собаку.") if N == 4 else S.tasks.p; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
-	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("st%d" % mini(N, 4)); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
+	mine = {}; mv = {}; room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона. Назовётся Норой, спроси про собаку.") if N == 4 else S.tasks["p%d" % N if N > 4 else "p"]; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
+	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("st%d" % [0, 1, 2, 3, 4, 0, 3][N]); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
 	if my != run: return
 	for t in S.nights[N].radio.slice(0, 1 if learn else 9): # остальное скажут, когда до этого дойдёт дело
 		await say(D.t("Радио"), t, true)
@@ -487,13 +489,16 @@ func station() -> void:
 			await say(gl, t, true)
 			if my != run: return
 		walk_view()
+	if N == 5:
+		await a3.staal()
+		if my != run or G.over: return
 	var how := D.t("\n\n%s в документе, чтобы спросить о ней. У живых изо рта идёт пар.") % (D.t("Слева внизу — ходьба, справа — осмотр. Коснись человека, чтобы подойти. Коснись строки") if D.mob else D.t("WASD — идти, мышь — смотреть, E или левая кнопка — действие, F или правая кнопка — фонарь. Esc — пауза. Геймпад тоже работает. Щёлкни по строке")) if N == 0 else ""
-	await ui.card(D.t("НОЧЬ %d. %s") % [N + 1, S.stations[N].to_upper()], D.t("[b]Сегодня %s[/b]\n\nПервого пассажира проверим вместе. Подсказки на экране скажут, что делать.") % today() if learn else D.t("[b]Сегодня %s[/b]\n\n• %s%s") % [today(), "\n• ".join(S.nights[N].news + ([S.shifts[G.shift][1]] if G.shift != "" else []) + ([S.stille[1 if got("lever") else 0]] if N == 4 else [D.t("Дальше по маршруту: %s.") % ", ".join(S.route.slice(N))] if N else []) + ([D.t("Дальше ларьков нет. Билет до Моря подорожал до 60 лютов. Придержи их: он понадобится Норе.")] if N == 3 else [])), how], [{"t": D.t("Выйти на перрон"), "c": "go"}], "", route_map())
+	await ui.card(D.t("НОЧЬ %d. %s") % [N + 1, S.stations[N].to_upper()], D.t("[b]Сегодня %s[/b]\n\nПервого пассажира проверим вместе. Подсказки на экране скажут, что делать.") % today() if learn else D.t("[b]Сегодня %s[/b]\n\n• %s%s") % [today(), "\n• ".join(S.nights[N].news + ([S.shifts[G.shift][1]] if G.shift != "" else []) + ([S.stille[1 if got("lever") else 0], S.stille[2]] if N == 4 else [D.t("Дальше по маршруту: %s.") % ", ".join(S.route.slice(N if N < 5 else 4))] if N and N < 6 else []) + ([D.t("У Стилле ларька нет, уголь и батарейки бери здесь. Билет до Моря подорожал до 60 лютов. Придержи их: он понадобится Норе.")] if N == 3 else [])), how], [{"t": D.t("Выйти на перрон"), "c": "go"}], "", route_map())
 	if my != run: return
 	if N == 3 and G.tele == 1:
 		G.tele = 2; G.mercy += 1; Snd.fx("paper"); await ui.card(D.t("ТЕЛЕГРАММА"), S.tele.back, [{"t": D.t("Спрятать в карман"), "c": "go"}], "paper")
 		if my != run: return
-	Snd.fx("door"); clock_on = true; closer_t = randf_range(14, 60) if N and N < 4 else 0.0; time_up = func(): _station_end(out)
+	Snd.fx("door"); clock_on = true; closer_t = randf_range(14, 60) if N and N != 4 else 0.0; time_up = func(): _station_end(out)
 	busy = false; if learn: guide.station(ps[0])
 	await out.val()
 	if my != run: return
@@ -532,12 +537,13 @@ func climb(a: Dictionary, dt: float) -> void:
 	a.z = lerpf(0.5, -0.45, smoothstep(0.1, 1.0, c)); a.y = 0.27 * smoothstep(0.12, 0.4, c) + 0.27 * smoothstep(0.48, 0.76, c); if c >= 1.0: a.erase("climb"); a.y = 0.0; a.moving = false; a.lift = 0; a.room = "-"
 func _perron_spots() -> Array:
 	var o := []; var N: int = G.night; var left := false
-	for a in act: if a.room == "perron" and a.p.st == "wait" and (guide.only < 0 or a.p.id == guide.only): left = true; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": D.t("Проверить: ") + a.p.name if a.p.get("seen") else D.t("Проверить"), "s": "" if a.p.get("seen") else D.t("посмотреть документы"), "my": 2.0, "r": 1.9, "mark": not a.p.get("seen", false), "go": meet.bind(a)})
+	for a in act: if a.room == "perron" and a.p.st == "wait" and (guide.only < 0 or a.p.id == guide.only): left = true; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": S.quay.call, "s": a.p.name if a.p.has("key") else S.quay.some, "my": 2.0, "r": 1.9, "mark": a.p.has("key"), "go": a3.call_in.bind(a)} if N == 6 else {"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": D.t("Проверить: ") + a.p.name if a.p.get("seen") else D.t("Проверить"), "s": "" if a.p.get("seen") else D.t("посмотреть документы"), "my": 2.0, "r": 1.9, "mark": not a.p.get("seen", false), "go": meet.bind(a)})
 	if guide.only >= 0: return o
-	o.append({"id": "door", "x": 2.0, "z": 0.0, "y": 1.4, "t": D.t("Отправить поезд"), "s": D.t("не все проверены") if left else D.t("все проверены"), "pri": 0.3, "go": _send_train.bind(left)})
+	o.append({"id": "door", "x": 2.0, "z": 0.0, "y": 1.4, "t": D.t("Отправить поезд"), "s": (S.quay.wait if a3.ours_left() else S.quay.aboard) if N == 6 else D.t("не все проверены") if left else D.t("все проверены"), "pri": 0.3, "go": _send_train.bind(a3.ours_left() if N == 6 else left)})
+	if N == 6: return o
 	var sp: Dictionary = rm().spots; o.append({"id": "board", "x": sp.board[0], "z": sp.board[1], "y": 1.4, "t": D.t("Доска объявлений"), "s": D.t("прочитано") if G.poster == N else "", "mark": G.poster != N, "my": 2.1, "go": func(): G.poster = N; await look_still("poster%d" % N, "night", S.posters[N])})
 	if coal_left: o.append({"id": "coal", "x": sp.coal[0], "z": sp.coal[1], "y": 0.5, "t": D.t("Набрать угля"), "s": D.t("займёт 8 с"), "go": _dig.bind(Vector3(sp.coal[0], 0.42, sp.coal[1]))})
-	if N < S.sellers.size(): o.append({"id": "shop", "x": sp.shop[0], "z": sp.shop[1], "y": 1.5, "t": S.sellers[N].place, "s": D.t("чай, батарейки, замки"), "go": shop})
+	if N < S.sellers.size() and S.sellers[N]: o.append({"id": "shop", "x": sp.shop[0], "z": sp.shop[1], "y": 1.5, "t": S.sellers[N].place, "s": D.t("чай, батарейки, замки"), "go": shop})
 	o.append({"id": "det", "x": sp.det[0], "z": sp.det[1], "y": sp.det[2], "t": S.spots[N][0], "s": D.t("осмотрено") if G.look.has(N) else D.t("осмотреть"), "pri": 0.2, "go": _look_det})
 	return o
 func _look_det() -> void: # мелочь, которую можно не заметить: на каждой станции своя
@@ -554,7 +560,7 @@ func _dig(at: Vector3) -> void:
 	G.coal += 1; await hand("s", at + Vector3(0, 0.12, 0), 1.0, 0.0, 0.34); if my == run: ui.slip(D.t("УГОЛЬ"), D.t("+1. Хватит на одну топку."))
 func _send_train(left: bool) -> void:
 	var my := run; var out := st_out; var v: Variant = 1
-	if left or G.night == 4: v = await ui.card(D.t("ОТПРАВИТЬ ПОЕЗД?"), (D.t("Это последняя станция. Решение уже не изменить.") if G.night == 4 else "") + ("\n\n" if left and G.night == 4 else "") + (D.t("Все, кто ещё ждёт, останутся на перроне.") if left else ""), [{"t": D.t("Отправить"), "c": "no", "v": 1}, {"t": D.t("Остаться"), "c": "go", "v": 0}])
+	if left or G.night == 4: v = await ui.card(D.t("ОТПРАВИТЬ ПОЕЗД?"), (S.stille[2] if G.night == 4 else "") + ("\n\n" if left and G.night == 4 else "") + (D.t("Все, кто ещё ждёт, останутся на перроне.") if left else ""), [{"t": D.t("Отправить"), "c": "no", "v": 1}, {"t": D.t("Остаться"), "c": "go", "v": 0}])
 	if v and my == run: out.done()
 func look_still(n: String, p: String, text: String) -> void:
 	zoom = func(): ui.show_close(load("res://still/%s.png" % n), 0, 1, 1, p)
@@ -562,6 +568,7 @@ func look_still(n: String, p: String, text: String) -> void:
 func meet(a: Dictionary) -> void:
 	var my := run; var p: Dictionary = a.p; p.seen = true; look_at_p(a); ui.clr(); mine = {}; var was_ck := clock_on; clock_on = false
 	if not p.has("greet"): var hk := "helloR" if p.rider and randf() < 0.6 else "hello"; p.greet = p.get("hello", "") if p.get("hello", "") != "" else Folk.fem(Folk.deal(hk, S[hk]), p.g)
+	if G.night == 5: await a3.reunion(a); if my != run: return
 	say(p, p.greet); await pass_docs(a, false)
 	if my != run: return
 	clock_on = was_ck; var v: String = await serve(p, a)
@@ -675,7 +682,7 @@ func serve(p: Dictionary, a: Dictionary) -> String:
 	ui.add(ui.grid(tr, 3)); var fin := ui.row(end + two); fin.add_theme_constant_override("separation", 18); ui.add(fin)
 	_slip_face(p); return await w.val()
 ## выписать билет за свои: имя, станция и число станут верными; паспорт это не исправит
-func fare() -> int: return [12, 12, 16, 20, 60][G.night]
+func fare() -> int: return [12, 12, 16, 20, 60, 24, 24][G.night]
 func _new_ticket(me: Dictionary) -> void:
 	if me.busy or me.over or G.money < fare(): return
 	var p: Dictionary = me.p; G.money -= fare(); p.newt = 1; Snd.fx("coin"); Snd.fx("stamp", 0.15); var t: Dictionary = p.docs.ticket; t.name = p.docs["pass"].name; t.date = today(); t.num = randi_range(1000, 9998)
@@ -715,6 +722,9 @@ func _check(me: Dictionary, t: String, b: Button) -> void:
 	if me.busy or me.over: return
 	var p: Dictionary = me.p; var own: bool = G.get("shift", "") != "eyes"; if t == "eyes" and own and G.batt < 1: return
 	if t == "eyes" and own: G.batt -= 1
+	if t == "vouch":
+		me.busy = true; p.used[t] = 1; b.disabled = true; sec -= 10; ui.hud.lose(10); hush(); var od: bool = await a3.vouch(p, me.a); if me.over or me.my != run: return
+		var vt: String = D.t("Поручитель: не сошлось") if od else D.t("Поручитель: сошлось"); p.chips.append([vt, od]); ui.chip(vt, od); Snd.fx("tick"); me.busy = false; return
 	me.busy = true; p.used[t] = 1; b.disabled = true; sec -= 5 if t == "eyes" else 10; ui.hud.lose(5 if t == "eyes" else 10); hush(); var bad: bool = p.signs.has(t); Snd.fx({"bag": "paper", "breath": "breath", "eyes": "click"}.get(t, "tick"))
 	var act_w: String = {"hands": "show", "bag": "bag", "eyes": "shield"}.get(t, ""); me.a.act = act_w; if t in ["breath", "teeth"]: me.a.lean = 0.16
 	if t == "eyes": aim_l = true
@@ -776,12 +786,13 @@ func seat(p: Dictionary) -> void:
 	if late: for q in 4: if G.cab[q].p.size() < 2: i = q; break
 	var c: Dictionary = G.cab[i]; p.seat = 1 if c.p.any(func(x): return x.seat == 0) else 0; c.p.append(p); Snd.fx("door"); ui.clr(); if late and old.is_valid(): old.call()
 func depart() -> void:
-	var my := run; Snd.fx("whistle"); Snd.fx("door", 0.4); if G.night == 4: on = false; finale(); return
-	var L: Array = G.stat.left; for p in L: if Folk.r0(p): G.kept += 1
+	var my := run; Snd.fx("whistle"); Snd.fx("door", 0.4); if G.night == 4 and G.vera != "vera7": on = false; finale(); return
+	var L: Array = G.stat.left.filter(func(p): return not p.get("final", false)); if G.night == 6: L = L.filter(Folk.r0) # своих на причале не бросаешь: они просто не поедут
+	for p in L: if Folk.r0(p): G.kept += 1
 	for p in L: if not p.rider: G.left += 1
 	if L.size():
-		var as_ := act.filter(func(a): return a.p.st != "in"); var A := 99.0; var B := -9.0
-		for a in as_: a.moving = false; a.lift = 0; a.way = []; a.home = Vector2.ZERO; a.act = ""; A = A if a.p.st == "sell" else minf(A, a.x - 2.2); B = B if a.p.st == "sell" else maxf(B, a.x + 1); if Folk.r0(a.p): a.odd = 1.0; a.puff = false
+		var as_ := act.filter(func(a): return a.p.st != "in" and (G.night != 6 or Folk.r0(a.p))); var A := 99.0; var B := -9.0
+		for a in as_: a.moving = false; a.lift = 0; a.way = []; a.home = Vector2.ZERO; a.act = ""; A = A if a.p.st in ["sell", "loc"] else minf(A, a.x - 2.2); B = B if a.p.st in ["sell", "loc"] else maxf(B, a.x + 1); if Folk.r0(a.p): a.odd = 1.0; a.puff = false
 		on = false; tick_f = Callable(); set_shot({"room": "perron%d" % G.night, "actors": as_, "wide": true, "st": {}, "cam": func(t): var k := minf(1, t / 4.3); shot.st.gain = 1 - k * 0.5; return {"x": A + (B - A) * k * (0.4 + 0.6 * k), "y": 1.9, "z": 0.5, "yaw": 0.25, "pitch": -0.03, "fov": 1.0}})
 		var rs := L.filter(func(p): return Folk.r0(p)).size(); ui.slip(D.t("ОСТАЛИСЬ НА ПЕРРОНЕ"), D.t("Люди: %d. Попутчики: %d.") % [L.size() - rs, rs]); if rs: Snd.fx("wind")
 		await wait_s(4.4)
@@ -869,6 +880,7 @@ func got(k: String) -> bool: return G.found.has(k)
 func find(k: String) -> void: G.found[k] = 1
 var task_k := ""
 func set_task() -> void:
+	if G.night > 3: task_k = "wait"; task = S.tasks.wait; return # всё, что искали, позади
 	var N: int = G.night; var L := [["key6", "key6"], ["crew", "w6"], ["", 1], ["key5", "key5"], ["suit", "w5"], ["", 2], ["key8", "key8"], ["seat", "w8"], ["", 3], ["keyL", "keyL"], ["lever", "loco"]]
 	for q in L:
 		if q[0] == "": if N < q[1]: break
@@ -876,10 +888,15 @@ func set_task() -> void:
 	task_k = "wait"; task = S.tasks.wait
 ## записка на сейчас: дошёл до вагона — что в нём сделать; всё нашёл — кто о чём просит
 func can_help(p: Dictionary, c: Dictionary) -> bool: # просьба, которую сейчас можно исполнить
-	return p.req != "" and not c.lock and (p.req != "tea" or G.tea > 0 or hold == "tea") and (p.req != "look" or c.p.size() > 1)
+	return p.get("ask", 0) == 1 and not c.lock or p.req != "" and not c.lock and (p.req != "tea" or G.tea > 0 or hold == "tea") and (p.req != "look" or c.p.size() > 1)
 func task_now() -> String:
+	if not a3.wave.is_empty(): return a3.task()
+	if not a3.rnd.is_empty(): return D.t("Останови доктора. Купе %d.") % (a3.rnd.i + 1)
+	if G.night > 3 and G.nora != G.night: return S.tasks.wait4
+	if G.night == 6: return S.tasks.wait6
 	if task_k == room: return S.tasks.get(task_k + "i", task)
 	if task_k != "wait": return task
+	for x in alive(): if x.p.get("ask", 0) == 1 and not x.c.lock: return S.ebba.t % (x.i + 1)
 	for x in alive(): if can_help(x.p, x.c): return D.t({"tea": "%s просит чаю. Купе %d.", "lost": "%s ищет варежку. Купе %d.", "sit": "%s просит посидеть рядом. Купе %d.", "look": "%s боится, что рядом мертвец. Купе %d.", "lamp": "%s просит погасить лампы. Купе %d.", "door": "%s просит открыть тамбур. Купе %d."}[x.p.req]) % [x.p.name.split(" ")[0], x.i + 1]
 	return D.t("Обойди купе. Всё спокойно? Присядь у печки и жди рассвета.")
 func gain(k: String, n := 1) -> void:
@@ -895,9 +912,10 @@ func rules_p() -> void:
 func night() -> void:
 	var my := run; var N: int = G.night; await ui.fade(true); hush(); Snd.music("night")
 	if my != run: return
-	if alive().is_empty(): top(D.t("НОЧЬ")); dark_car(); await ui.fade(false); await ui.card(D.t("НИКОГО"), D.t("В вагоне ни одного пассажира. Только печка гудит."), [{"t": D.t("Ждать утра"), "c": "go"}], "dark"); if my == run: ending("empty")
-	if my != run or alive().is_empty(): return
-	var gl := Folk.story("gleb", N); gl.rider = false; act = [man(gl, 3.12, 1.05, {"gleb": true, "room": "w7", "key": "gleb"})]
+	if alive().is_empty() and N < 4: top(D.t("НОЧЬ")); dark_car(); await ui.fade(false); await ui.card(D.t("НИКОГО"), D.t("В вагоне ни одного пассажира. Только печка гудит."), [{"t": D.t("Ждать утра"), "c": "go"}], "dark"); if my == run: ending("empty")
+	if my != run or alive().is_empty() and N < 4: return
+	var gl := Folk.story("gleb", N); gl.rider = false; a3.g = self; act = [man(gl, 3.12, 1.05, {"gleb": true, "room": "w7", "key": "gleb"})]
+	if N > 3: act.append(a3.nora())
 	for x in alive(): var p: Dictionary = x.p; p.out = false; p.next = 0.06 + randf() * 0.5; p.req = ""; p.done = {}; var a := man(p, 0, 0, {"room": "w7", "cab": x.i, "seat": p.seat, "still": Folk.r0(p)}); sit_down(a); act.append(a)
 	var fz := ["zoya", "m07", "f10", "gleb", "m11"]; for i in 5: act.append({"fz": i, "p": {"g": "m"}, "key": "fz%d" % i, "sd": 20 + i, "look": fz[i], "room": "w8", "x": 2.36 + i * 2, "z": 2.5 if i % 2 else 0.5, "pose": "sit", "shut": true, "still": true, "size": 1.0})
 	var hs := Folk.mix(humans()); var rs := Folk.mix(riders()); var kinds := ["tea", "lost", "sit"]; if N: kinds.append("look")
@@ -907,7 +925,9 @@ func night() -> void:
 		if x.p.req == "lost" and got("key6") and randf() < 0.5: put("glove", "w6", 3 + randf() * 6, 1.4, "glove")
 		elif x.p.req == "lost": put("glove", "w7", Folk.pick([1.0, 7.0, 11.0, 14.6]), 0.5, "glove")
 	items = items.filter(func(q): return hs.slice(0, 2).any(func(x): return x.p.req == "lost"))
-	if rs.size() and N and randf() < 0.7: rs[0].p.req = Folk.pick(["lamp", "door"])
+	if N == 6: for x in alive(): x.p.req = ""
+	if N == 5 and G.timTruth == 0: for x in alive(): if x.p.get("key", "") == "ebba": x.p.ask = 1
+	if N < 6 and rs.size() and N and randf() < 0.7: rs[0].p.req = Folk.pick(["lamp", "door"])
 	if not got("key6"): put("key6", "w7", 10, 1.1, "key6")
 	if not G.pages.has(0): put("pg0", "w7", 4.5, 3.05, 0, 0.8)
 	if not G.pages.has(1): put("pg1", "w6", 9.3, 2.35, 1, 0.78)
@@ -923,7 +943,8 @@ func night() -> void:
 	if N == 2: ev.append([randf_range(0.34, 0.4), "dark"])
 	ev.append([randf_range(0.5, 0.6) if N == 1 else randf_range(0.3, 0.38), "stow"])
 	if N > 1: ev.append([randf_range(0.58, 0.66), "stow"])
-	ev.sort_custom(func(a, b): return a[0] < b[0]); sc.plan(N); set_task(); spots_f = _night_spots; tick_f = _night_tick; walk_view(); ui.clr(); clock_n(); await ui.fade(false)
+	if N == 6: ev = [[0.63, "hunt"]] if riders().size() else [] # здесь ломятся по очереди, остальное не мешает
+	a3.plan(N, ev); ev.sort_custom(func(a, b): return a[0] < b[0]); sc.plan(N); set_task(); spots_f = _night_spots; tick_f = _night_tick; walk_view(); ui.clr(); clock_n(); await ui.fade(false)
 	if my != run: return
 	if N == 0 and not Guide.on(): await rules_n()
 	if my != run: return
@@ -932,13 +953,16 @@ func night() -> void:
 	if my != run or G.over: return
 	while busy or kills.size(): await wait_s(0.12); if my != run or G.over: return
 	if N == 0 and Guide.on(): guide.off()
-	guide.stop(); sc.drop(); on = false; hush(); ui.info.visible = false; ui.clr(); await morning()
+	guide.stop(); sc.drop(); on = false; hush(); ui.info.visible = false; ui.clr(); G.dark = 0; dim = false
+	if N == 6: await a3.dawn(); return
+	await a3.nora_must()
+	if my == run: await morning()
 func clock_n() -> void:
 	var m := 23 * 60 + int(T * 420); var c := "%s. %02d:%d0" % [{"w7": D.t("Вагон 7"), "w6": D.t("Ресторан"), "w5": D.t("Багажный"), "w8": D.t("Вагон 8"), "loco": D.t("Паровоз")}[room], m / 60 % 24, m % 60 / 10]; if c != clock_s: clock_s = c; top(c)
 func _night_tick(dt: float) -> void:
-	var N: int = G.night; var sl := 0.6 if D.cfg.slow else 1.0; T = minf(1.0, T + dt / NIGHT * sl); var was: float = G.heat; G.heat = maxf(0, G.heat - dt / 66 * sl); if was > 0 and G.heat <= 0: G.cold += 1
+	var N: int = G.night; var sl := 0.6 if D.cfg.slow else 1.0; T = minf(1.0, T + dt / NIGHT * sl * (0.6 if N == 6 else 1.0)); var was: float = G.heat; G.heat = maxf(0, G.heat - dt / 66 * sl * (0.65 if N == 6 else 1.0)); if was > 0 and G.heat <= 0: G.cold += 1
 	if was > 0 and G.heat <= 0 and humans().size(): ui.slip(D.t("ПЕЧКА ПОГАСЛА"), D.t("%s стучит зубами. Не подбросишь угля, к утру кто-то замёрзнет.") % Folk.pick(humans()).p.name.split(" ")[0]); buzz(150)
-	beam = maxf(0, beam - dt); clock_n(); sc.tick(dt)
+	beam = maxf(0, beam - dt); clock_n(); sc.tick(dt); a3.tick(dt)
 	if rm().dark and G.batt > 0: drain += dt * sl; if drain > 28: drain = 0; G.batt -= 1
 	while ev.size() and T >= ev[0][0]:
 		var e: String = ev.pop_front()[1]
@@ -948,6 +972,7 @@ func _night_tick(dt: float) -> void:
 		elif e == "dark2":
 			if G.dark == 2 and not hunting: hunt()
 		elif e == "stow": stow()
+		elif e != "piano": a3.event(e)
 		elif room != "w6": for q in [[69, 0.0], [72, 0.5], [70, 1.0], [65, 1.7]]: Snd.note(q[0], q[1])
 		if e == "piano" and room != "w6": ui.slip(D.t("РЕСТОРАН"), D.t("Там кто-то играет на пианино."))
 	if not knock_d.is_empty() and T > knock_d.till: var kr: bool = knock_d.r; knock_d = {}; ui.slip(D.t("ТАМБУР"), D.t("Кто-то провёл ногтем по двери сверху донизу.") if kr else D.t("За дверью больше никого."))
@@ -965,9 +990,9 @@ func _night_tick(dt: float) -> void:
 		drive(a, dt)
 	if kills.size() and not busy: var k: Array = kills.pop_front(); kill(k[0], k[1], k[2])
 	for x in alive():
-		var p: Dictionary = x.p; var a := act_of(p); if a.is_empty() or p.out or x.c.lock or hunting or a.get("hunt") or talk_p.get("id", -1) == p.id or p.req != "" or T <= p.next or T >= 0.75: continue
+		var p: Dictionary = x.p; var a := act_of(p); if a.is_empty() or p.out or x.c.lock or hunting or a.get("hunt") or talk_p.get("id", -1) == p.id or p.req != "" or N == 6 or not a3.rnd.is_empty() or T <= p.next or T >= 0.75: continue
 		if act.filter(func(q): return q.p.get("out", false)).size() < 2: var to: Array = Folk.pick(([[4.9, 0.42], [14.6, 0.42], [6 + x.i * 2, 0.42]] if Folk.r0(p) else [[1.5, 0.42], [6.8, 0.42], [9.0, 0.42], [11.2, 0.42], [13.2, 0.42]]).filter(func(s): return not act.any(func(q): return q.p.get("out", false) and Vector2(q.x - s[0], q.z - s[1]).length() < 1.3 or q.has("spot") and q.p.get("out", false) and absf(q.spot - s[0]) < 1.3)) + [[7.9, 0.42]]); get_up(a, to[0], to[1]); a.spot = to[0]; a.back = T + 0.1 + randf() * 0.1
-	if T >= 1 and night_end: night_end.done()
+	if T >= 1 and night_end and a3.wave.is_empty() and a3.pend.is_empty(): night_end.done()
 func drive(a: Dictionary, dt: float) -> void:
 	var p: Dictionary = a.p; if talk_p.get("id", -1) == p.id: a.moving = false; a.lift = 0; return
 	if a.get("hunt", false): stalk(a, dt); return
@@ -1013,6 +1038,7 @@ func _fuse() -> void: # щелчок, поворот в темноте, вспы
 	if my != run: return
 	await say("", S.dark3on, true); lit = false; walk_view()
 func hunt() -> void:
+	if not a3.rnd.is_empty(): ev.append([T + 0.03, "hunt"]); ev.sort_custom(func(a, b): return a[0] < b[0]); return
 	if not riders().any(func(x): return not x.c.lock or x.c.p.any(func(v): return not v.rider and not v.out)): # выходить некому: заперты или высажены
 		if riders().size() and room == "w7": Snd.fx("lock"); ui.slip(D.t("КУПЕ %d") % (riders()[0].i + 1), D.t("Кто-то скребёт дверь изнутри. Замок держит."))
 		elif riders().is_empty() and not extra and T < 0.9: extra = true; stow(); if riders().size(): ev.append([T + 0.05, "hunt"]); ev.sort_custom(func(a, b): return a[0] < b[0]) # всех чужих отсеял: один ещё прыгнет на подножку
@@ -1084,7 +1110,7 @@ func lurked(a: Dictionary) -> void:
 func knock() -> void:
 	var my := run; var N: int = G.night; var r := randf() < 0.5; var who := {}
 	if randf() < 0.65 and G.cab.any(func(c): return c.p.size() < 2 and not c.lock): # стучит тот, кого оставили на перроне
-		var L: Array = G.stat.left.filter(func(p): return not p.has("came")); if L.size(): who = Folk.pick(L); who.came = 1; r = Folk.r0(who)
+		var L: Array = G.stat.left.filter(func(p): return not p.has("came") and not p.get("final", false)); if L.size(): who = Folk.pick(L); who.came = 1; r = Folk.r0(who)
 	var n: int = (3 if N < 3 else Folk.pick([2, 3])) if r else 2 if N < 3 else 1; knock_d = {"r": r, "n": n, "till": T + (0.09 if r else 0.16), "p": who}; Snd.duck(0.3)
 	for i in n:
 		Snd.fx("knock"); buzz(70); await wait_s(0.62)
@@ -1092,6 +1118,7 @@ func knock() -> void:
 	if knock_d.is_empty(): Snd.duck(1); return
 	Snd.duck(1); ui.slip(D.t("СТУЧАТ"), D.t("Дверь в конце вагона, справа. Два удара: люди. Три: не люди.") if N == 0 else D.t("Дверь в конце вагона, справа. Теперь люди стучат один раз.") if N == 3 else D.t("Дверь в конце вагона, справа. Сколько раз стучали?")); guide.once("knock", D.t("В дверь стучат. Два удара: это люди, иди в конец вагона и открой. Три удара: не люди. Не открывай, просто жди, пока стихнет."), Callable(), func(): return not knock_d.is_empty())
 func open_door() -> void:
+	if knock_d.has("patrol"): knock_d = {}; await a3.patrol_open(); return
 	var my := run; var r: bool = knock_d.r; var who: Dictionary = knock_d.get("p", {}); knock_d = {}; var g: Array = ["", ""] if r or not who.is_empty() else Folk.deal("knockH", S.knockH); var t: String = (Folk.deal("knockR", S.knockR) if r else g[0]) if who.is_empty() else S.leftBy.get(who.get("key", "") + ("R" if r else ""), Folk.deal("leftR", S.leftR) if r else Folk.deal("leftH", S.leftH)); t = Folk.fem(t, who.get("g", "m")); await say(D.t("За дверью"), t, true, Folk.voice(who) if not who.is_empty() else {})
 	if my != run: return
 	var v: int = await ui.card(D.t("ОТКРЫТЬ?"), t, [{"t": D.t("Не открывать"), "v": 0}, {"t": D.t("Открыть"), "c": "go", "v": 1}], "dark")
@@ -1162,8 +1189,12 @@ func _night_spots() -> Array:
 		for a in act:
 			if a.room != "w7" or a.has("fz") or a.get("hunt", false): continue
 			var ac := cab_of(a.x, a.z); if ac != -1 and ac != ic and doors.get(ac, 0.0) < 0.6: continue
-			if a.has("gleb"): o.append({"id": "gleb", "x": a.x, "z": a.z, "t": D.t("Поговорить: Густав"), "mark": G.glebN != N, "my": 2.0, "go": gleb_talk.bind(a)})
-			else: var sit: bool = a.pose == "sit"; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.1 if sit else 1.4, "t": D.t("Поговорить: ") + a.p.name, "s": D.t("есть просьба") if a.p.req != "" else "", "mark": a.p.req != "", "my": 1.65 if sit else 2.0, "r": 1.7, "go": talk.bind(a)})
+			if a.has("helper") or a.get("round", 0): continue
+			if a.has("nora"): o.append({"id": "nora", "x": a.x, "z": a.z, "t": D.t("Поговорить: Нора"), "mark": G.nora != N, "my": 2.0, "go": a3.nora_talk.bind(a)})
+			elif a.has("gleb"): o.append({"id": "gleb", "x": a.x, "z": a.z, "t": D.t("Поговорить: Густав"), "mark": G.glebN != N, "my": 2.0, "go": gleb_talk.bind(a)})
+			else: var sit: bool = a.pose == "sit"; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.1 if sit else 1.4, "t": D.t("Поговорить: ") + a.p.name, "s": D.t("есть просьба") if a.p.req != "" or a.p.get("ask", 0) else "", "mark": a.p.req != "" or a.p.get("ask", 0) == 1, "my": 1.65 if sit else 2.0, "r": 1.7, "go": talk.bind(a)})
+		var ps3 := a3.spot(); if not ps3.is_empty(): o.append(ps3)
+		if not a3.rnd.is_empty(): var ra: Dictionary = a3.rnd.a; o.append({"id": "round", "x": ra.x, "z": ra.z, "y": 1.4, "r": 1.9, "pri": -0.4, "t": D.t("Остановить доктора"), "s": D.t("осталось %d с") % ceili(a3.rnd.left), "mark": true, "my": 2.0, "go": a3.round_stop})
 		var un := sc.spot(); if not un.is_empty() and (ic == -1 or ic == cab_of(un.x, un.z)) and not G.cab[cab_of(un.x, un.z)].lock: o.append(un)
 		if Z > 1.25: pass # из закутка с чаем печку не достать: между ними стенка
 		elif not G.coal and G.heat < 0.3 and not G.used.has("crate"): o.append({"id": "stove", "x": 2.2, "z": 1.66, "y": 0.9, "t": D.t("Сжечь ящик"), "s": D.t("спишут лютов: %d") % mini(5, G.money), "mark": true, "my": 1.75, "go": burn})
@@ -1189,7 +1220,7 @@ func _night_spots() -> Array:
 		o.append({"id": "back", "x": 12.9, "z": 1.5, "y": 1.4, "t": D.t("В вагон 7"), "go": go_room("w7", 0.8, 0.75, 1.57)}); o.append({"id": "seat", "x": 0.4, "z": 1.5, "y": 0.7, "t": D.t("Пустое место"), "mark": not got("seat") or N > 2 and not got("keyL"), "my": 1.45, "go": _empty_seat})
 		for a in act: if a.has("fz"): var k := "fz%d" % a.fz; o.append({"id": k, "x": a.x, "z": a.z, "y": 1.1, "t": D.t("Стряхнуть снег с лица"), "off": G.box.has(k), "s": D.t("уже осмотрено") if G.box.has(k) else "", "go": _frozen.bind(a, k)})
 	if r == "loco":
-		o.append({"id": "back", "x": 0.1, "z": 1.5, "y": 1.4, "t": D.t("В багажный"), "go": go_room("w5", 11.2, 1.5, -1.57)}); o.append({"id": "fire", "x": 5.5, "z": 1.5, "y": 0.9, "t": D.t("Заглянуть в топку"), "go": _fire}); o.append({"id": "chief", "x": 2.9, "z": 2.85, "y": 1.5, "t": D.t("Начальник поезда"), "mark": not got("chief"), "my": 2.2, "go": _chief}); o.append({"id": "lever", "x": 4.6, "z": 2.5, "y": 1.0, "t": D.t("Повернуть рычаг"), "s": D.t("«Стилле»"), "off": got("lever"), "mark": not got("lever"), "my": 1.5, "go": _lever})
+		o.append({"id": "back", "x": 0.1, "z": 1.5, "y": 1.4, "t": D.t("В багажный"), "go": go_room("w5", 11.2, 1.5, -1.57)}); o.append({"id": "fire", "x": 5.5, "z": 1.5, "y": 0.9, "t": D.t("Заглянуть в топку"), "go": _fire}); o.append({"id": "chief", "x": 2.9, "z": 2.85, "y": 1.5, "t": D.t("Начальник поезда"), "mark": not got("chief"), "my": 2.2, "go": _chief}); o.append({"id": "lever", "x": 4.6, "z": 2.5, "y": 1.0, "t": D.t("Повернуть рычаг"), "s": D.t("«Стилле»"), "off": got("lever") or N > 3, "mark": not got("lever") and N < 4, "my": 1.5, "go": _lever})
 	return o
 ## всё сделано — присел у печки, и время летит до первого же события
 static func rest_cam() -> Callable: return still(2.42, 1.14, 0.3, atan2(-0.2, 1.3), -0.14, 1.12)
@@ -1265,7 +1296,7 @@ func _lever() -> void:
 	G.mercy += 1; Snd.fx("stamp"); Snd.fx("steam"); buzz(200); w3.burst(Vector3(5.2, 1.4, 2.2), "snowt", false, Vector3(-1, 0.6, -0.4), 40, 0.02); await hand("q", kn.call(), 1.0, 0.0, 0.35); if my == run: await _tell("lever", S.finds.lever)
 func _chief() -> void: Snd.fx("radio"); await _tell("chief", S.finds.chief); await say(D.t("Радио"), D.t("Говорит… Робин. Говорит Робин. Конец связи."), true)
 func gleb_talk(a: Dictionary) -> void:
-	var my := run; var g: Dictionary = a.p; var c: Dictionary = S.cast.gleb; var N: int = G.night; look_at_p(a); ui.clr(); var L: Array = c.talk[str(mini(3, N))]
+	var my := run; var g: Dictionary = a.p; var c: Dictionary = S.cast.gleb; var N: int = G.night; look_at_p(a); ui.clr(); var L: Array = c.talk[str(N)]
 	if G.glebN != N:
 		G.glebN = N; for t in L:
 			await say(g, t, true)
@@ -1276,6 +1307,7 @@ func gleb_talk(a: Dictionary) -> void:
 		if my != run: return
 ## Густав отвечает по делу: что ищем сейчас, про то и говорит
 func hint(t: Dictionary) -> String:
+	if G.night > 3: return t["h%d" % G.night]
 	for q: Array in [["key6", "0", 0, 0], ["key5", "1", 1, 1], ["suit", "h", 0, 1], ["key8", "2", 1, 2], ["seat", "h", 1, 2], ["keyL", "h", 2, 3], ["lever", "3", 0, 3]]:
 		if G.night >= q[3] and not got(q[0]): return t[q[1]][q[2]]
 	return t["0"][1]
@@ -1285,6 +1317,7 @@ func topics(L: Array, done: Dictionary) -> String:
 	return v
 func talk(a: Dictionary) -> void:
 	var my := run; var p: Dictionary = a.p; var c: Dictionary = G.cab[a.cab]; if not p.has("done"): p.done = {}
+	if p.get("ask", 0) == 1: look_at_p(a); await a3.ebba(a); if my != run: return
 	var done: Dictionary = p.done; talk_p = p; look_at_p(a); ui.clr(); hush(); var nb := {}; for x in c.p: if x.id != p.id: nb = x
 	if p.req == "look" and nb.is_empty(): p.req = "" # бояться больше некого
 	var r0 := Folk.r0(p); var Q: Dictionary = S.req; var again: bool = p.req != "" and p.get("askd", "") == p.req; p.askd = p.req; var nl: Array = S.nightR if r0 else S.nightH; var nk := "nightR" if r0 else "nightH"
@@ -1379,6 +1412,7 @@ func morning() -> void:
 	var hs := humans(); var rs := alive().filter(func(x): return x.p.rider); var pay := hs.size() * 9; G.saved += hs.size(); G.money += pay; var cut_s := false; if G.stat.clean and G.strikes: G.strikes -= 1; cut_s = true
 	for x in rs: if x.p.kind: G.mercy += 1
 	for x in hs: if x.p.has("key"): G.home[x.p.key] = 1
+	if G.timTruth == 1: G.home.erase("ebba") # узнала правду и дальше не поехала
 	Snd.music("menu"); hunting = false; Snd.duck(1); set_shot({"room": "w7", "wide": true, "st": {"view": 1, "amb": 0.2}, "cam": func(t): return {"x": 3 + minf(5, t * 0.15), "y": 1.6, "z": 0.75, "yaw": 1.5, "pitch": 0.0, "fov": 1.1}}); top(D.t("Утро")); await ui.fade(false)
 	if my != run: return
 	var li := []; for x in hs: li.append(D.t("• %s: на месте, %s.") % [x.p.name, D.t("жива") if x.p.g == "f" else D.t("жив")])
@@ -1386,9 +1420,9 @@ func morning() -> void:
 	if not fr.is_empty(): li.append(D.t("• %s: %s. Печка остыла.") % [fr.name, D.t("замёрзла") if fr.g == "f" else D.t("замёрз")])
 	for x in rs: li.append("• %s %s." % [x.p.name, x.p.gone] if x.p.get("gone", "") != "" else D.t("• %s сошла до рассвета. На полке одна варежка с буквой «Р».") % x.p.name if x.p.kind else D.t("• %s: полка пуста, на ней иней. Это был не человек.") % x.p.name)
 	if hs.any(func(x): return x.p.has("helped")): li.append("• " + Folk.deal("kindN", S.kindN))
-	await ui.card(D.t("УТРО"), D.t("%s\n\nДовезено: %d. Оплата: %s.%s") % ["\n".join(li), hs.size(), D.money(pay), (D.t("\nСмена без ошибок: один выговор снят.") if cut_s else "") + ("\n\n" + S.sled if hs.size() else "")], [{"t": D.t("Дальше"), "c": "go"}])
+	await ui.card(D.t("УТРО"), D.t("%s\n\nДовезено: %d. Оплата: %s.%s") % ["\n".join(li), hs.size(), D.money(pay), (D.t("\nСмена без ошибок: один выговор снят.") if cut_s else "") + ("\n\n" + (S.quay.morn if G.night == 5 else S.sled) if hs.size() else "")], [{"t": D.t("Дальше"), "c": "go"}])
 	if my != run: return
-	if hs.is_empty(): ending("empty"); return
+	if hs.is_empty() and G.night < 4: ending("empty"); return # дальше с тобой Нора: вагон уже не пустой
 	G.night += 1; G.dark = 0; save(); await ui.fade(true); if my == run: station()
 
 # ================= ФИНАЛ =================
@@ -1399,14 +1433,6 @@ func finale() -> void:
 	for p in G.stat.left: if not p.rider and not p.get("final", false): G.left += 1
 	if G.vera == "vera1": await scare("vera1"); if my == run: ending("fake")
 	if G.vera != "vera7": if my == run and G.vera == "": ending("loop")
-	if my != run or G.vera != "vera7": return
-	var v := Folk.story("vera7", 4); Snd.music("sea"); var s: Vector2 = World.seat(0)[0]; set_shot({"room": "w7", "wide": false, "actors": [man(v, s.x, s.y, {"pose": "sit"})], "st": {"doors": {0: 1.0}}, "cam": still(6.25, 1.35, 1.75, atan2(s.x - 6.25, s.y - 1.75), -0.02, 0.72)}); ui.clr()
-	for t in S.final.mirror:
-		await say(v, t, true)
-		if my != run: return
-	var good := score() >= 28; var B := {"t0": -1.0}; zoom = func(): var k: float = 0.0 if B.t0 < 0 else (tick_t - B.t0) / 3.2; ui.show_close(load("res://still/mirror%d.png" % ((3 if k > 0.75 else 2 if k > 0.4 else 1 if k > 0.05 else 0) if good else 1 if k > 0.05 and k < 0.6 else 0)), 0, 1, 1, "night")
-	var w := Wait.new(); ui.add(ui.btn(D.t("Дыхнуть на стекло"), "go", func(): B.t0 = tick_t; Snd.fx("breath"); w.done())); await w.val(); ui.clr(); await wait_s(4.2)
-	if my == run: ending("sea" if good else "keeper")
 func ending(k: String) -> void:
 	lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
 	Snd.music("sea" if k in ["sea", "keeper"] else "st4"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
@@ -1417,22 +1443,23 @@ func ending(k: String) -> void:
 	elif k == "keeper": set_shot({"room": "perron0", "wide": true, "actors": [], "cam": still(6.0, 1.65, 3.0, 1.45, -0.02, 1.0)})
 	else: dark_car()
 	ui.fade(false)
-	var chk: Variant = D.load_k("chk"); var retry: bool = chk is Dictionary; var last := k in ["sea", "keeper", "loop", "fake"]; var e: Array = S.caught if by_hunt and k == "knock" else S.ends[k]; by_hunt = false; await Record.show(self, k, e[0])
+	var chk: Variant = D.load_k("chk"); var retry: bool = chk is Dictionary; var last := k in ["sea", "keeper", "loop", "fake"]; var st: Variant = D.load_k("stille"); var two: bool = k in ["sea", "keeper"] and st is Dictionary; var e: Array = S.caught if by_hunt and k == "knock" else S.ends[k]; by_hunt = false; await Record.show(self, k, e[0])
 	if my != run: return
-	var L := []; if retry: L.append({"t": S.back if last else D.t("Повторить эту ночь"), "c": "" if last else "go", "v": 1})
+	var L := []; if two: L.append({"t": S.backs, "c": "", "v": 2})
+	if retry: L.append({"t": S.again if two else S.back if last else D.t("Повторить эту ночь"), "c": "" if last else "go", "v": 1})
 	L.append({"t": D.t("В главное меню"), "c": "" if retry and not last else "go", "v": 0}); var v: int = await ui.card(e[0], D.t("%s\n\n[b]%s[/b]\n\nДовезено людей: %d. Осталось на перронах: %d. Концовок открыто: %d из 7.") % [e[1], e[2], G.saved, G.left, seen.size()], L, "dark low")
 	if my != run: return
 	if v:
-		G = revive(chk); run += 1; my = run; save(); await ui.fade(true); if my == run: station()
+		G = revive(st if int(v) == 2 else chk); run += 1; my = run; save(); await ui.fade(true); if my == run: station()
 	else: title()
 
 # ================= НАЧАЛО =================
 func save() -> void:
 	var o := {}; for k in FRESH: o[k] = G[k]
-	D.save_k("save", o); D.save_k("chk", o)
+	D.save_k("save", o); D.save_k("chk", o); if G.night == 4: D.save_k("stille", o)
 func revive(o: Dictionary) -> Dictionary:  # JSON превращает целые в дробные, а ключи страниц — в строки
 	var g := FRESH.duplicate(true); g.merge(o, true); if not o.has("cold"): g.cold = 1 # сохранение до 0.16: гасла ли печка, неизвестно
-	for k in ["night", "money", "strikes", "coal", "tea", "batt", "locks", "poster", "mir", "glebN", "glove", "dark", "saved", "left", "died", "thrown", "kept", "tele", "hunts", "stows", "cold", "tim"]: g[k] = int(g[k])
+	for k in ["night", "money", "strikes", "coal", "tea", "batt", "locks", "poster", "mir", "glebN", "glove", "dark", "saved", "left", "died", "thrown", "kept", "tele", "hunts", "stows", "cold", "tim", "glass", "coal8", "timTruth", "helpers", "nora"]: g[k] = int(g[k])
 	var pg := {}; for k in g.pages: pg[int(k)] = 1
 	g.pages = pg; var lk := {}; for k in g.look: lk[int(k)] = 1
 	g.look = lk; return g
@@ -1471,7 +1498,7 @@ func title() -> void:
 	lit = false; dim = false; reading = false; Snd.hold = false; scaring = false; scare_t = -1.0; ui.show_full("", 0); ui.slip_off(); w3.no_prints()
 	Snd.gen += 1; run += 1; G = {}; sv = {}; mine = {}; on = false; busy = false; talk_p = {}; hunting = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.modal.visible = false; ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.info.visible = false; ui.stamp_l.visible = false; ui.set_shut(1); ui.fade(false); zoom = Callable(); Snd.duck(1); var L := []; var q := [["zoya", 4.4, 2.5], ["miner", 6.0, 3.0], ["singer", 7.6, 2.5], ["prof", 9.4, 3.2], ["gleb", 11.0, 2.6]]
 	for i in 5: L.append({"key": "t%d" % i, "look": q[i][0], "sd": i + 2, "x": q[i][1], "z": q[i][2], "pose": "stand", "puff": i != 2, "still": i == 2, "tracks": i != 2, "size": 1.0, "p": {}})
-	var sv: Variant = D.load_k("save"); var at: int = clampi(int(sv.get("night", 0)), 0, 4) if sv is Dictionary else 0 # в меню — та станция, до которой доехали
+	var sv: Variant = D.load_k("save"); var at: int = clampi(int(sv.get("night", 0)), 0, 6) if sv is Dictionary else 0 # в меню — та станция, до которой доехали
 	set_shot({"room": "perron%d" % at, "wide": true, "actors": L, "cam": func(t): var mc: Dictionary = menu.cam; var wide := ui.size.x > ui.size.y; return {"x": 1.9 + sin(t * 0.09) * 0.35 + mc.x, "y": 1.55, "z": 1.9, "yaw": (1.55 if wide else 1.36) + sin(t * 0.13) * 0.04 + mc.yaw, "pitch": 0.06 + mc.pitch, "fov": 0.98 + mc.fov}}); Snd.music("menu"); menu.open("main")
 func play_new() -> void: G = FRESH.duplicate(true); run += 1; save(); go(true)
 func play_cont(from := "save") -> void: var o: Variant = D.load_k(from); if o is Dictionary: G = revive(o); run += 1; save(); go(false)
