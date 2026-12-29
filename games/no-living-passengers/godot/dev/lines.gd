@@ -20,8 +20,8 @@ func run(tool: Node) -> void:
 		var own: Array = S.cast.keys().filter(func(k): return not k in ["gleb", "gleb4", "vera1", "vera7", "zoya", "widow", "doctor", "insurer", "groom"]) # кого можно довезти
 		for k in ["hi", "clear", "many", "few", "fog"]: deep("staal", S.staal[k])
 		for k: String in own: add(k, S.staal.by.get(k, S.staal.any)); if k == "tolik": add(k, S.staal.paid)
-		for k: String in own: add(k, S.quay.first); add(k, S.quay.know)
-		for k: String in S.help: if k != "": add(k, S.help[k][1])
+		for k: String in own: add(k, S.quay.hi.get(k, S.quay.know)); add(k, S.quay.full); if S.quay.me.has(k): add(k, S.quay.me[k]); add(k, S.veraN[absi(hash(k)) % S.veraN.size()])
+		for k: String in S.help: if k != "": add({"vera7": "vera"}.get(k, k), S.help[k][1])
 		add("vera", S.staal.nora); for n in ["4", "5", "6"]: for k: String in S.nora[n]: for t: String in S.nora[n][k]: if not t.begins_with("@"): add("vera", t)
 		for k in ["say", "me"]: add("doctor", S.round[k])
 		add("groom", S.emil); for k in ["ask", "truth", "lie"]: add("ebba", S.ebba[k])
@@ -41,7 +41,7 @@ func run(tool: Node) -> void:
 					for t: String in S[src][k]:
 						for to: String in (S.route if "{to}" in t else S.towns if "{from}" in t else S.days if "{d}" in t else [""]): f.call(t.replace("{to}", to).replace("{from}", to).replace("{d}", to))
 			for k: String in S.check: for t: String in S.check[k]: f.call(t)
-			for t: String in S.quay.stranger + [S.quay.anon, S.help[""][1], S.fates.get("", "")] + S.veraN + S.veraRN + S.fromPort: f.call(t)
+			for t: String in S.quay.stranger + [S.quay.twin, S.quay.anon, S.help[""][1], S.fates.get("", "")] + S.veraN + S.veraRN + S.fromPort: f.call(t)
 			for V: Array in S.vouchH + S.vouchR: f.call(V[0])
 			for k: String in S.flawSay: f.call(S.flawSay[k])
 			for k: String in S.trap: f.call(S.trap[k][1])

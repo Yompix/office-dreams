@@ -540,7 +540,7 @@ func climb(a: Dictionary, dt: float) -> void:
 	a.z = lerpf(0.5, -0.45, smoothstep(0.1, 1.0, c)); a.y = 0.27 * smoothstep(0.12, 0.4, c) + 0.27 * smoothstep(0.48, 0.76, c); if c >= 1.0: a.erase("climb"); a.y = 0.0; a.moving = false; a.lift = 0; a.room = "-"
 func _perron_spots() -> Array:
 	var o := []; var N: int = G.night; var left := false
-	for a in act: if a.room == "perron" and a.p.st == "wait" and (guide.only < 0 or a.p.id == guide.only): left = true; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": S.quay.call, "s": a.p.name if a.p.has("key") else S.quay.some, "my": 2.0, "r": 1.9, "mark": a.p.has("key"), "go": a3.call_in.bind(a)} if N == 6 else {"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": D.t("Проверить: ") + a.p.name if a.p.get("seen") else D.t("Проверить"), "s": "" if a.p.get("seen") else D.t("посмотреть документы"), "my": 2.0, "r": 1.9, "mark": not a.p.get("seen", false), "go": meet.bind(a)})
+	for a in act: if a.room == "perron" and a.p.st == "wait" and (guide.only < 0 or a.p.id == guide.only): left = true; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": S.quay.call, "s": a.p.name if a.p.has("key") or a.p.has("tw") else S.quay.some, "my": 2.0, "r": 1.9, "mark": a.p.has("key") or a.p.has("tw"), "go": a3.call_in.bind(a)} if N == 6 else {"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": D.t("Проверить: ") + a.p.name if a.p.get("seen") else D.t("Проверить"), "s": "" if a.p.get("seen") else D.t("посмотреть документы"), "my": 2.0, "r": 1.9, "mark": not a.p.get("seen", false), "go": meet.bind(a)})
 	if guide.only >= 0: return o
 	o.append({"id": "door", "x": 2.0, "z": 0.0, "y": 1.4, "t": D.t("Отправить поезд"), "s": (S.quay.wait if a3.ours_left() else S.quay.aboard) if N == 6 else D.t("не все проверены") if left else D.t("все проверены"), "pri": 0.3, "go": _send_train.bind(a3.ours_left() if N == 6 else left)})
 	if N == 6: return o
@@ -898,6 +898,7 @@ func task_now() -> String:
 	if not a3.rnd.is_empty(): return D.t("Останови доктора. Купе %d.") % (a3.rnd.i + 1)
 	if G.night == 6 and room != "w7" and a3.pend.size(): return D.t("Стучат в седьмом. Беги назад!")
 	if G.night > 3 and G.nora != G.night: return S.tasks.wait4
+	if G.night == 5 and T < 0.4 and on: return S.tasks.wait5
 	if G.night == 6: return S.tasks.wait6
 	if task_k == room: return S.tasks.get(task_k + "i", task)
 	if task_k != "wait": return task

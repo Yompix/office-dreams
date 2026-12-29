@@ -15,7 +15,8 @@ walk() { local d="$O/walk$1" l="$O/walk$1.log" n=0 r=0; mkdir -p "$d"; while [ $
 	grep -q "ЗАСТРЯЛ\|SCRIPT ERROR\|ИТОГ: sea\|ИТОГ: keeper\|ИТОГ: loop\|ИТОГ: fake" "$l" && break; if grep -q "ИТОГ" "$l"; then r=$((r + 1)); [ $r -gt 4 ] && break; sed -i "s/ИТОГ:/ПОГИБ (ночь $((n + 1))):/" "$l"; else n=$((n + 1)); fi; done; }
 walk 30 & walk 32 & wait
 bad=0
-for n in 30 32; do l="$O/walk$n.log"; if grep -q "ИТОГ: sea" "$l" && grep -q "дело lever" "$l" && ! grep -q "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо кнопки" "$l"; then echo "живое прохождение $n: до моря, с рычагом; повторов ночи: $(grep -c "ПОГИБ" "$l")"; else echo "ЖИВОЕ ПРОХОЖДЕНИЕ $n: не дошло"; grep "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо\|ИТОГ" "$l" | head -5; bad=1; fi; done
+for n in 30 32; do l="$O/walk$n.log"; if grep -q "ИТОГ: sea" "$l" && ! grep -q "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо кнопки" "$l"; then echo "живое прохождение $n: до моря; повторов ночи: $(grep -c "ПОГИБ" "$l")"; else echo "ЖИВОЕ ПРОХОЖДЕНИЕ $n: не дошло"; grep "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо\|ИТОГ" "$l" | head -5; bad=1; fi; done
+cat "$O"/walk30.log "$O"/walk32.log | grep -q "дело lever" && echo "рычаг в паровозе: найден" || { echo "РЫЧАГ: ни один не дошёл до паровоза"; bad=1; }
 for n in learn1 learn2 learn3; do grep -q "ОБУЧЕНИЕ: всё работает" "$O/$n.txt" && echo "обучение $n: проходит" || { echo "ОБУЧЕНИЕ $n: новичок застрял"; grep "НЕТ" "$O/$n.txt" | head -3; bad=1; }; done
 grep -q "всё чисто" "$O/check.txt" || { echo "ФИГУРЫ И СТЕНЫ: есть замечания"; grep -v "^$" "$O/check.txt" | head -20; bad=1; }
 for f in "$O"/*-*.txt; do

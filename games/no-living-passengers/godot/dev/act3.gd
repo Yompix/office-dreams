@@ -44,7 +44,7 @@ func run(t: Node) -> void:
 		g.G.merge({"heat": 1.5, "stat": {"left": [], "killed": [], "clean": true}, "stock": {}, "used": {}, "over": false, "shift": "", "box": {}}, true); var ks: Array = g.G.home.keys(); if part == "round": ks = ["doctor", "lightman", "groom", "ebba", "nina"]
 		if part == "nora": ks = ["ebba", "groom"]
 		for i in mini(8, ks.size()): var p: Dictionary = g.a3.own(ks[i], 6); p.st = "in"; p.seat = i / 4; p.req = ""; g.G.cab[i % 4].p.append(p)
-		if part in ["wave", "last", "dawn"]: var p := Folk.random("H", g.G); p.st = "in"; g.a3.extra.append(p)
+		if part in ["wave", "last", "dawn"] and not D.args.has("bare"): var p := Folk.random("H", g.G); p.st = "in"; g.a3.extra.append(p)
 		g.night()
 		while not g.on: await get_tree().process_frame; await clr()
 		g.guide.stop(); g.ev = []; await T.fr(5)
@@ -54,14 +54,17 @@ func run(t: Node) -> void:
 			g.run += 1; g.busy = false; g.ui.clr(); g.walk_view(); await T.fr(10)
 			for x in g.alive(): if x.p.key == "ebba": g.busy = true; g.look_at_p(g.act_of(x.p)); g.a3.ebba(g.act_of(x.p)); await lines("eb", 1, 40); await sn("eb_m", 20)
 		if part == "round":
+			if D.args.has("jump"): var d: Dictionary = g.a3.key("doctor"); d.c.p.erase(d.p); g.act.erase(g.act_of(d.p)); g.G.stat.left.append(d.p); g.X = 7.0; g.yaw = 1.57; g.a3.round_go(); for i in 6: await sn("j%d" % i, 40)
 			g.X = 5.0; g.Z = 0.75; g.yaw = 1.57; g.a3.round_go(); for i in 5: await sn("r%d" % i, 40); await tap()
 			var a: Dictionary = g.a3.rnd.a; g.X = a.x; g.Z = 0.7; g.yaw = 0.0; await sn("r_door", 20); g.use({"go": g.a3.round_stop}); await sn("r_ask", 20)
 			await press(D.S.round.b[1]); await sn("r_hand", 14); await sn("r_hand2", 30); await tap(); await sn("r_end", 30); g.a3.patrol(); await sn("pat", 20)
 		if part == "wave":
 			for w in str(D.args.get("w", "0,1,2,3")).split(","):
-				var i := int(w); g.X = 9.0; g.Z = 0.75; g.G.heat = 1.6; g.a3.begin(i); var P: Array = g.a3.POST[g.a3.wave.post]; g.yaw = atan2(P[0] - g.X, P[1] - g.Z); await sn("w%d_a" % i, 24); await tap(); g.X = {"door": 12.6, "stove": 4.2, "light": 7.0, "people": 7.4}[g.a3.wave.post]; g.yaw = atan2(P[0] - g.X, P[1] - g.Z); await sn("w%d_b" % i, 40); await tap()
+				var i := int(w); g.X = 9.0; g.Z = 0.75; g.G.heat = 1.6; g.a3.begin(i); var P: Array = g.a3.POST[g.a3.wave.post]; g.yaw = atan2(P[0] - g.X, P[1] - g.Z); await sn("w%d_a" % i, 24); await tap(); if D.args.has("bare"): g.G.locks = 0
+				if i == 5: for q in 3: g.X = [9.6, 6.0, 9.0][q]; g.Z = 0.9; g.yaw = [-2.5, PI, 2.4][q]; await sn("w5_win%d" % q, 16)
+				g.X = {"door": 12.6, "stove": 4.2, "light": 7.0, "people": 7.4}[g.a3.wave.post]; g.yaw = atan2(P[0] - g.X, P[1] - g.Z); await sn("w%d_b" % i, 40); await tap()
 				var sp: Dictionary = g.a3.spot(); g.X = clampf(P[0] - (0.9 if g.a3.wave.post == "door" else 0.4), 0.6, 15); g.Z = 0.7; await T.fr(4); g.use(sp); await sn("w%d_p" % i, 46)
-				var B: Array = g.ui.desk.find_children("*", "Button", true, false); print(i, " ", g.a3.wave.post, " ", B.map(func(b): return b.text + "|" + str(b.get_meta("small", "")))); if D.args.has("pay"): await press(D.S.post.pay[g.a3.wave.post][0]); await sn("w%d_h" % i, 14); await sn("w%d_h2" % i, 26)
+				var B: Array = g.ui.desk.find_children("*", "Button", true, false); print(i, " ", g.a3.wave.post, " ", B.map(func(b): return b.text + "|" + str(b.get_meta("small", "")))); if D.args.has("pay"): await press(D.S.post.pay[g.a3.wave.post][0]); for q in 5: await sn("w%d_h%d" % [i, q], 9)
 				else:
 					B[0].pressed.emit(); await sn("w%d_h" % i, 44); await tap()
 				await T.fr(8); await tap(); await sn("w%d_z" % i, 20); await tap(); await T.fr(60)
@@ -70,7 +73,7 @@ func run(t: Node) -> void:
 			while not g.ui.modal.visible: await T.fr(2); await tap()
 			await sn("l0"); print("люди ", g.act.map(func(q): return [q.look, q.x, q.z, q.room])); await sn("card", 10); g.ui.modal.visible = false; g.ui.modal.get_meta("w").done(1); await sn("l_h", 22); await sn("l_h2", 14); await sn("l_h3", 20); await sn("l_z", 80)
 		if part == "dawn":
-			g.on = false; g.a3.dawn(); await lines("d", 2, 50); await press(D.t("Дыхнуть на стекло")); await sn("d_b", 30); await sn("d_b2", 60); await T.fr(60)
+			g.on = false; g.G.coal8 = 1; g.a3.held = [["Гуннар", "door"], ["Стефан", "stove"], ["Тора", "light"], ["Нина", "people"], ["Густав", "stove"], ["Нора", "door"]]; g.a3.dawn(); await sn("card", 20); g.ui.modal.visible = false; g.ui.modal.get_meta("w").done(1); await lines("d", 2, 50); await press(D.t("Дыхнуть на стекло")); await sn("d_b", 30); await sn("d_b2", 60); await T.fr(60)
 	get_tree().quit()
 func meet(a: Dictionary) -> void:
 	g.X = a.x; g.Z = a.z - 1.6; g.ui.clr(); g.use({"go": g.serve.bind(a.p, a)}); await T.fr(3)
