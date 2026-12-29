@@ -153,5 +153,10 @@
  "ebba": {
   "g": "f",
   "d": "Woman, about 40, worn-out mother. Quiet, warm, slightly hoarse, dry humour, speaks low and short, close to tears but holding on."
- }
+ },
+  "staal": {"g": "f", "d": "Woman, about 50, strict harbour commandant with a head cold. Low, dry, nasal voice, clipped official tone, tired and unimpressed, faint dark humour."},
+  "jorun": {"g": "f", "d": "Woman, about 45, fishing boat trader. Loud, hearty, rough windburnt low voice, cheeky and quick, half laughing."},
+  "lightman": {"g": "m", "d": "Old lighthouse keeper, 68 years old. Deep, slow, gravelly old man's voice, long pauses, calm and kind, used to being alone.", "old": 1},
+  "doctor": {"g": "m", "d": "Man, about 50, doctor. Soft, smooth, even baritone, very quiet and polite, unnaturally calm, no warmth, speaks slowly."},
+  "groom": {"g": "m", "d": "Young man, about 27, shy bridegroom. Light gentle tenor, apologetic, hushed, a little breathless and sad."}
 }

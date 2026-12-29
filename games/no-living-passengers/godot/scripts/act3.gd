@@ -1,6 +1,6 @@
 class_name Act3 extends RefCounted
 ## Третье действие: Нора в вагоне, комендант Зюдпорта, обход доктора, причал и осада последней ночи. g — игра, S — тексты (art/act3.js).
-const SEA := 38.0 # сколько очков нужно, чтобы стекло запотело
+const SEA := 42.0 # сколько очков нужно, чтобы стекло запотело
 const ROPE := [[4.8, 6.3], [9.9, 6.4], [3.0, 6.6], [1.9, 6.35], [6.1, 6.6], [8.65, 6.5]] # места за верёвкой оцепления
 const GATE := Vector2(7.35, 5.1)
 const POST := {"door": [15.25, 0.75, 1.4], "stove": [2.35, 1.5, 0.95], "light": [4.85, 1.45, 1.42], "people": [9.0, 0.75, 1.3]}
@@ -72,7 +72,7 @@ func staal() -> void:
 	await g._hand_over(a, "hp", "p", false); if my != g.run: return
 	await g.say(p, c.hi[2], true); if my != g.run: return
 	var n: int = G.home.size(); var w: Wait = Wait.new(); g.ui.clr(); g.ui.add(g.ui.note(D.t("Комендант ждёт. Пара изо рта у тебя нет.")))
-	g.ui.add(g.ui.grid([g.ui.btn(D.t("Дыхнуть честно"), "go", func(): w.done(1), D.t("за тебя поручатся: %d") % n if n > 2 else D.t("поручителей мало, будет выговор"), false, "glass"), g.ui.btn(D.t("Пар из термоса"), "", func(): w.done(2), D.t("минус чай, на причал пустят троих") if G.tea else D.t("чая нет"), G.tea < 1, "tea")]))
+	g.ui.add(g.ui.grid([g.ui.btn(D.t("Дыхнуть честно"), "go", func(): w.done(1), D.t("за тебя поручатся: %d") % n if n > 2 else D.t("мало людей, будет выговор"), false, "glass"), g.ui.btn(D.t("Пар из термоса"), "", func(): w.done(2), D.t("минус чай, возьмёшь троих") if G.tea else D.t("чая нет"), G.tea < 1, "tea")]))
 	var v: int = await w.val(); if my != g.run: return
 	g.ui.clr(); G.glass = v; breath(v == 1); await g.wait_s(2.6); if my != g.run: return
 	if v == 2:

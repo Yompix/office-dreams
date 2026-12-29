@@ -8,7 +8,9 @@ func play(tool: Node) -> void:
 		var o: Dictionary = g.FRESH.duplicate(true); o.night = int(D.args.from); o.money = 90; o.coal = 5; o.locks = 2; o.saved = 15; o.mercy = 6.0; o.vera = "vera7"; o.found = {"lever": 1, "crew": 1, "key6": 1, "key5": 1, "key8": 1, "keyL": 1}
 		for k in str(D.args.get("home", "major,nina,singer")).split(","): if k != "": o.home[k] = 1; o.met[k] = 1
 		if o.home.has("tolik"): o.tim = 1
-		o.glass = int(D.args.get("glass", 1)); g.G = o; g.run += 1; g.save(); g.go(false); return
+		o.glass = int(D.args.get("glass", 1)); g.G = o; g.run += 1; g.save()
+		if D.args.has("stop"): get_tree().quit(); return
+		g.go(false); return
 	g.play_new()
 func fin(t: String) -> void:
 	print("БОТ %s семя %s: %s | ночь %s, счёт %.1f, спасено %s, деньги %s, штрафы %s | места %s | находки %s | за %.0f с" % [how, D.args.get("seed", "1"), t, g.G.get("night"), g.score() if not g.G.is_empty() else 0.0, g.G.get("saved"), g.G.get("money"), g.G.get("strikes"), ",".join(rooms.keys()), ",".join(g.G.get("found", {}).keys()), (Time.get_ticks_msec() - t0) / 1000.0]); print("дела: ", hits); set_process(false); get_tree().quit()

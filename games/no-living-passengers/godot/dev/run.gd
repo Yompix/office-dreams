@@ -1,5 +1,5 @@
 extends Node
-## Прохождение для видео: --tool=run --joy=1 --night=0…4 [--seed=N]. Играет как живой человек: ходит, читает, касается экрана настоящими касаниями.
+## Прохождение для видео: --tool=run --joy=1 --night=0…6 [--seed=N]. Играет как живой человек: ходит, читает, касается экрана настоящими касаниями.
 ## Каждая ночь — отдельный запуск с обычного сохранения игры (user://save.json), в конце ночи игра сохраняется сама. Метки времени для монтажа: строки «МЕТКА кадр что».
 var g: Node; var ui: UI; var N := 0; var top := CanvasLayer.new(); var fin := Control.new(); var P := Vector2(-99, -99); var pa := 0.0; var down := false
 var once := {}; var tool_n := 0; var last := ""; var last_n := 0; var ended := false; var fall := 0; var quietf := 0
@@ -65,6 +65,9 @@ func run(tool: Node) -> void:
 		if ui.modal.visible: await card()
 		elif not g.line.is_empty() and not (serving() and g.line.done): await speech()
 		elif serving(): await inspect()
+		elif ui.desk_p.visible and not g.a3.wave.is_empty() and bt("Отойти"): await w(1.4); var hb: Array = ui.desk.find_children("*", "Button", true, false).filter(func(x): return not x.disabled); mark("помощь " + hb[0].text); await click(hb[0]); await w(0.4)
+		elif ui.desk_p.visible and bt(D.S.ebba.b[0]): await w(2.0); await click(bt(D.S.ebba.b[0])); await w(0.4)
+		elif ui.desk_p.visible and bt(D.S.round.b[1]): await w(1.4); await click(bt(D.S.round.b[1])); await w(0.4)
 		elif ui.desk_p.visible and bt("Дыхнуть"): await w(1.2); mark("зеркало"); await click(bt("Дыхнуть"))
 		elif ui.desk_p.visible and bt("Купе"): await seat()
 		elif ui.desk_p.visible and ui.desk.find_children("*", "Button", true, false).any(func(x): return x.text.begins_with("Чай с сахаром")): await shop()
@@ -119,7 +122,10 @@ func hear(mx := 9.0) -> void: # дослушать ответ за столом
 func check(t: String) -> void:
 	var b: Button = null; for x in ui.desk.find_children("*", "Button", true, false): if x.has_meta("t") and x.get_meta("t") == t and not x.disabled: b = x
 	if b == null: return
-	mark("проверка " + t); await click(b); await w(0.3); while g.sv.busy: await w(0.1)
+	mark("проверка " + t); await click(b); await w(0.3)
+	while g.sv.busy:
+		if t == "vouch" and not g.line.is_empty(): await speech()
+		await w(0.1)
 	await hear()
 func second(bad: Array, p: Dictionary, me: Dictionary) -> void: # на попутчике раз за ночь показать и вторую примету
 	if not Folk.r0(p) or bad.size() < 2 or me.over or not first("два %d" % N): return
@@ -138,7 +144,7 @@ func inspect() -> void:
 		elif not p.docs.has("ticket"): await ask("СПРОСИТЬ")
 		elif p.docs.has("paper"): pass
 		if me.over: return
-		var T: Array = ["breath", "eyes", "teeth", "bag", "hands"].filter(func(x): return g.has_tool(x) and (x != "eyes" or g.G.batt > 7 or N == 1 and first("глаза"))); var bad := T.filter(func(x): return S.has(x))
+		var T: Array = ["breath", "eyes", "teeth", "bag", "hands", "vouch"].filter(func(x): return g.has_tool(x) and (x != "eyes" or g.G.batt > 7 or N == 1 and first("глаза"))); var bad := T.filter(func(x): return S.has(x))
 		if p.get("final", false):
 			var qb := bt("Спросить")
 			if qb: await click(qb); await w(0.4)
@@ -207,6 +213,10 @@ func night() -> void:
 		if r == "w7": await fight()
 		elif ok("back"): await go("back")
 		return
+	if not g.a3.wave.is_empty() or not g.a3.rnd.is_empty():
+		if r != "w7": await go("back"); return
+		for q in ["post", "round"]: if spot(q).size(): await go(q); return
+		await w(0.1); return
 	if not g.knock_d.is_empty(): kn_r = g.knock_d.r
 	if r == "w7":
 		if G.dark == 2 and ok("fuse"): await go("fuse"); return
@@ -217,7 +227,7 @@ func night() -> void:
 		# просьбы
 		for x in g.alive():
 			var p: Dictionary = x.p; var id := "p%d" % p.id; if skip.has(id) and T - skip[id] < 0.12: continue
-			var need: bool = p.req != "" and not Folk.r0(p) and (p.req != "look" or x.c.p.size() > 1 and not x.c.p.any(func(q): return q.out)) and (p.req != "lost" or G.glove) and (p.req != "tea" or G.tea > 0 or g.hold == "tea")
+			var need: bool = p.get("ask", 0) == 1 or p.req != "" and not Folk.r0(p) and (p.req != "look" or x.c.p.size() > 1 and not x.c.p.any(func(q): return q.out)) and (p.req != "lost" or G.glove) and (p.req != "tea" or G.tea > 0 or g.hold == "tea")
 			if Folk.r0(p) and (N in [1, 3] and g.act_of(p).get("going", false) == false or susp.has(str(p.id))) and T > 0.12 and T < 0.7 and G.hunts > 0 and riders_n() > 0: susp[str(p.id)] = 1; need = true
 			if p.has("key") and not need and not asked.has(str(p.id)) and T < 0.85 and asked.size() < 3: need = true
 			if x.c.lock or not need: continue
