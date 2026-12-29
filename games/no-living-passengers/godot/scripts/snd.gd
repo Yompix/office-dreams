@@ -120,7 +120,11 @@ var rec := {}; var rec_l := ""
 static func vkey(id: String, text: String) -> String: return (id + "|" + text).md5_text().left(12)
 func recorded(text: String, v: Dictionary) -> Dictionary:
 	if rec_l != D.lang: rec_l = D.lang; var p := "res://voices/%s.json" % D.lang; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else {}; rec = j if j is Dictionary else {}
-	var k := vkey(v.get("id", ""), text); if not rec.has(k): return _crowd(k, v)
+	var k := vkey(v.get("id", ""), text); if not rec.has(k):
+		if D.args.has("tool") and D.lang == "ru": # проверочный прогон: что прозвучало бы слогами
+			if crowd.is_empty(): _crowd_list()
+			if not crowd.k.has(k): print("НЕМО ", k, " ", v.get("id", "?"), "|", text)
+		return _crowd(k, v)
 	var w: AudioStream = load("res://voices/%s/%s.ogg" % [D.lang, k]); if w == null: return {}
 	return {"w": w, "dur": float(rec[k][0]), "env": str(rec[k][1]), "pp": 1.0}
 
@@ -139,7 +143,7 @@ func _crowd(k: String, v: Dictionary) -> Dictionary:
 		f.seek(int(c[3])); b = f.get_buffer(int(c[4]))
 	var w := AudioStreamOggVorbis.load_from_buffer(b); if w == null: return {}
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.NLPS=(window.NLPS||0)+1", true)
-	return {"w": w, "dur": float(c[0]), "env": str(c[1]), "pp": clampf(0.955 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.09, 0.95, 1.05)}
+	return {"w": w, "dur": float(c[0]), "env": str(c[1]), "pp": 1.0 if str(c[2]).length() != 2 else clampf(0.955 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.09, 0.95, 1.05)}
 func _crowd_list() -> void: var p := "res://voices/ru_crowd.json"; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else null; crowd = j if j is Dictionary else {"v": {}, "k": {}}
 ## в браузере голоса догружаются по одному, пока человек уже играет; не вышло — ещё раз, с паузой. Пока голоса нет, пассажир говорит слогами
 func fetch(first := "") -> void:

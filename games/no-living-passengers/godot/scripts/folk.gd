@@ -13,6 +13,12 @@ static var bags := {}
 static func deal(k: String, a: Array) -> Variant:
 	var b: Array = bags.get(k, []); b = b.filter(func(i): return i < a.size()); if b.is_empty(): b = mix(range(a.size())); if b.size() > 1 and b[-1] == bags.get(k + "!", -1): b.reverse()
 	var i: int = b.pop_back(); bags[k] = b; bags[k + "!"] = i; return a[i]
+## именной пассажир берёт общие реплики не все подряд, а свои одну-две: для них записан его голос (dev/lines.gd --tool=lines пишет их в lines_cast.json)
+const TWICE := ["nightH", "nightR", "nightHo", "nightRo", "roadH", "roadH5", "roadR", "aboutH", "aboutR", "veraN", "veraH"]
+static func own_lines(key: String, k: String, a: Array) -> Array:
+	var b := a.filter(func(t): return not t is String or not ["{n}", "{d}", "{b}", "{u}", "{age}", "{to}", "{from}"].any(func(x): return x in t)); if b.is_empty(): return a
+	b.sort_custom(func(x, y): return hash(key + str(x)) < hash(key + str(y))); return b.slice(0, 2 if k in TWICE else 1)
+static func dealp(p: Dictionary, k: String, a: Array) -> Variant: return deal(k + " " + p.key, own_lines(p.key, k, a)) if D.lang == "ru" and p.has("key") else deal(k, a)
 ## порядок на перроне: каждую партию другой; первый пассажир первой ночи и обе Норы стоят на своих местах
 const GUESTS := [[], [0, 1], [2, 3], [4], [], [], []]
 static func plan(N: int, G := []) -> Array:
@@ -83,8 +89,8 @@ static func face(g: String, G: Dictionary) -> String:  # 40 незнакомце
 
 static func answer(p: Dictionary, f: String) -> String:
 	if p.q.has(f): return p.q[f]
-	var odd: bool = p.rider and not p.has("key") and randf() < 0.55; var src: Dictionary = D.S.qR if odd else D.S.q; var t: String = deal(("qR " if odd else "q ") + f, src.get(f, D.S.q.none)); var d: Dictionary = p.docs; var tk: Dictionary = d.get("ticket", {})
-	return fem(t.replace("{n}", p.name).replace("{to}", tk.get("to", p.to)).replace("{d}", tk.get("date", "")).replace("{b}", str(p.get("born", ""))).replace("{from}", p.get("from", "")).replace("{u}", d.get("pass", {}).get("until", "")).replace("{age}", str(int(p.get("age", 40)))), p.g)
+	var odd: bool = p.rider and not p.has("key") and randf() < 0.55; var src: Dictionary = D.S.qR if odd else D.S.q; var t: String = dealp(p, ("qR " if odd else "q ") + f, src.get(f, D.S.q.none).filter(func(x): return D.lang != "ru" or not ["{n}", "{b}", "{u}", "{age}"].any(func(y): return y in x)) if src.has(f) else D.S.q.none); var d: Dictionary = p.docs; var tk: Dictionary = d.get("ticket", {})
+	return fem(t.replace("{n}", p.name).replace("{to}", tk.get("to", p.to)).replace("{d}", str(tk.get("date", "")).left(5)).replace("{b}", str(p.get("born", ""))).replace("{from}", p.get("from", "")).replace("{u}", d.get("pass", {}).get("until", "")).replace("{age}", str(int(p.get("age", 40)))), p.g)
 
 static func voice(p: Dictionary) -> Dictionary:
 	if not p.has("voice"): var s := int(p.sd) * 37 % 100 / 100.0; p.voice = {"g": p.g, "pitch": 0.9 + s * 0.28 - int(D.PEOPLE.get(p.look, 0)) * 0.03, "odd": p.rider and not p.kind, "old": int(p.get("age", 0)) >= 60 or int(D.PEOPLE.get(p.look, 0)) > 1 and p.get("key", "") != "vera7"}

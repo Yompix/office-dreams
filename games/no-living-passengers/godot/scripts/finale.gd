@@ -109,14 +109,14 @@ func sea() -> void:
 	Snd.fx("steam"); for z: float in [-2.2, 0.4]: steam(Vector3(-17.4, 0.7, z), 18, Vector3(-0.6, 0.4, signf(z)), 1.2)
 	if not await w(2.6): return
 	# сходят
-	var L: Array = g.alive().filter(func(x): return not x.p.rider and not x.p.has("key")).map(func(x): return x.p).slice(0, 3)
-	while L.size() < 2: L.append(Folk.random("H", g.G))
+	var H: Array = g.alive().filter(func(x): return not x.p.rider).map(func(x): return x.p); var L: Array = (H.filter(func(p): return not p.has("key")) + H.filter(func(p): return p.has("key"))).slice(0, 3) # только те, кто ехал
 	var A := []; for i in L.size(): var a := inside(L[i], 0.05 + i * 1.7); a.way = [Vector2(2.2 + i * 0.5, 1.6), Vector2(3.4 + i * 1.5, 5.6 + i * 0.4)]; a.end = 0.0; a.spd = 0.85; A.append(a)
-	plan("sea", A, dolly(Vector3(-1.6, 1.35, 4.3), Vector3(0.2, 1.5, 4.9), Vector3(2.0, 1.25, 0.0), Vector3(3.0, 1.1, 2.6), 9.0, 0.95)); tick = surf; Snd.fx("door")
-	if not await w(3.1): return
-	var hat := who(L[0].look, "hat", L[0].g, L[0].name); if home.is_empty():
-		if not await says(L[0], "sea_hat"): return
-	if not await w(4.6): return
+	if L.size():
+		plan("sea", A, dolly(Vector3(-1.6, 1.35, 4.3), Vector3(0.2, 1.5, 4.9), Vector3(2.0, 1.25, 0.0), Vector3(3.0, 1.1, 2.6), 9.0, 0.95)); tick = surf; Snd.fx("door")
+		if not await w(3.1): return
+		var hat := who(L[0].look, "hat", L[0].g, L[0].name); if home.is_empty():
+			if not await says(L[0], "sea_hat"): return
+		if not await w(4.6): return
 	# те, кого довёз, уже здесь: сани привезли их к морю
 	var n := 0
 	for k: String in home.slice(0, 4):
@@ -177,26 +177,30 @@ func dog_prints() -> void:
 ## человек у моря: свой жест и своя строка
 const ACT := {"singer": "show", "clerk": "show", "photog": "show", "beekeeper": "none", "operator": "shield", "barber": "none", "boatman": "ask", "sweep": "shield", "insurer": "none", "strongman": "none"}
 const AT := [Vector2(3.4, 4.6), Vector2(8.9, 4.2), Vector2(12.2, 5.4), Vector2(1.2, 5.8)]
+func mum() -> bool: return g.G.timTruth in [0, 2] or g.G.timTruth == 3 and g.G.home.has("ebba") # мать Тима стоит с ним у моря
+func fate(k: String) -> String:
+	if k == "tolik" and not mum(): return g.S.cast.tolik.no
+	return g.S.ebba.truth if k == "ebba" and g.G.timTruth == 5 else g.S.fates[k]
 func meet(k: String, n: int) -> bool:
 	var p := hero(k); var at: Vector2 = AT[n % 4]; if k in ["swimmer", "bride"]: at.y = 8.6 if k == "swimmer" else 7.3
 	var a := man(p, at.x, at.y, {"tracks": true, "y": -0.32 if k == "swimmer" else 0.0, "face": 0.0, "fix": true, "act": ""}); a.erase("trail"); if k == "swimmer": a.tracks = false
-	var A := [a]; var st := {}; if k == "tolik" and g.G.timTruth != 4: A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
+	var A := [a]; var st := {}; if k == "tolik" and mum(): A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
 	if not ok(): return false
 	var off := 1.9 if n % 4 == 1 else 0.0 # солнце не за самой головой
 	plan("sea", A, dolly(Vector3(at.x - 0.75 - off, 1.5, at.y - 2.3), Vector3(at.x - 0.3 - off, 1.5, at.y - 1.75), Vector3(at.x + 0.05, 1.3, at.y), Vector3(at.x + (0.3 if k == "tolik" else 0.05), 1.34, at.y), 3.0, 0.95), st); tick = surf
 	if not await w(0.7): return false
 	a.end = 2.15 if k == "tolik" else PI + 0.25; if not await w(0.7): return false # обернулся на шаги
 	a.act = ACT.get(k, "")
-	if k == "tolik" and not g.G.timTruth in [3, 4]: # если они ещё не встретились в Зюдпорте
+	if k == "tolik" and g.G.timTruth in [0, 2]: # если они ещё не встретились в Зюдпорте
 		if not await says(p, "sea_tim", 0.3) or not await says(A[1].p, "sea_mum", 0.5): return false
-	g.say(p, g.S.fates[k]); var l: Dictionary = g.line
+	g.say(p, fate(k)); var l: Dictionary = g.line
 	while ok() and is_same(g.line, l) and not l.is_empty() and not l.done: await get_tree().process_frame
 	return await w(1.2)
 ## титры на фоне моря: все, кого довёз
 func credits() -> void:
 	var L: Array = g.home_list().slice(4); if not ok(): return # первых четырёх уже видели на берегу
 	plan("sea", [], dolly(Vector3(5.8, 1.6, 2.5), Vector3(5.8, 2.4, 4.5), Vector3(5.8, 1.6, 20.0), Vector3(5.8, 4.0, 20.0), 14.0, 1.0)); tick = surf
-	var rows := []; for k: String in L: rows.append([g.S.cast[k].name, g.S.fates[k]])
+	var rows := []; for k: String in L: rows.append([g.S.cast[k].name, fate(k)])
 	if g.got("lever"): for k: String in ["zoya", "gleb"]: rows.append([g.S.cast[k].name, g.S.fates[k]])
 	rows.append([D.t("Довезено людей: %d") % g.G.saved, D.t("Спасибо, что топили печку.")]); rows.append(["NO LIVING PASSENGERS", "Yompix Games"])
 	for r: Array in rows:
