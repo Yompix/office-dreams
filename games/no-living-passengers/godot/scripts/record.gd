@@ -8,7 +8,7 @@ static func rank(g: Node, k: String) -> int:
 	if k in ["sea", "keeper"] and n >= 12: return 2
 	return 1 if n >= 6 else 0
 static func earned(g: Node, k: String) -> Array:
-	var G: Dictionary = g.G; var end := k in ["sea", "keeper", "fake", "loop"]; var L := [] # дошёл до пятой ночи
+	var G: Dictionary = g.G; var end := k in ["sea", "keeper"]; var L := []
 	if G.tim and "tolik" in g.home_list(): L.append("loaf")
 	if end and G.left == 0: L.append("nobody")
 	if end and G.cold == 0: L.append("stove")

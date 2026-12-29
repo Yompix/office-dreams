@@ -73,6 +73,7 @@ static func random(kind: String, G: Dictionary) -> Dictionary:
 		if f == "until": p.docs["pass"].until = str(Y - 1 - randi() % 2)
 		if f == "photo": p.docs["pass"].photo = face(g, G)
 		p.q[f] = D.S.flawSay[f]
+	if p.from == D.S.stations[5]: p.q["from"] = fem(deal("fromPort", D.S.fromPort), g) # местный
 	return p
 
 static func face(g: String, G: Dictionary) -> String:  # 40 незнакомцев, за игру лица не повторяются

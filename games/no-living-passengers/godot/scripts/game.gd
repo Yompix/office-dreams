@@ -862,6 +862,7 @@ func alive() -> Array:
 func humans() -> Array: return alive().filter(func(x): return not x.p.rider)
 func riders() -> Array: return alive().filter(func(x): return Folk.r0(x.p))
 func drop(p: Dictionary) -> void:
+	if p.get("key", "") == "ebba": G.timTruth = 4 # не доехала: у моря Тим один
 	for c in G.cab: c.p = c.p.filter(func(x): return x.id != p.id)
 	act = act.filter(func(a): return a.p.get("id", -1) != p.id)
 	if hunting and not act.any(func(a): return a.get("hunt", false)): hunting = false; Snd.music("night")
@@ -1094,7 +1095,8 @@ func shine() -> bool:
 func scare(look: String) -> void: Snd.fx("scare", 0, 0.0 if D.cfg.scare else -12.0); buzz(500); scare_look = look; scare_n += 1; var late: bool = scare_n % 3 == 1 and D.cfg.scare; scare_t = -0.55 if late else 0.0; scaring = true; await wait_s(1.65 if late else 1.1)
 func kill(p: Dictionary, v: Dictionary, i: int) -> void:
 	var my := run; if G.over or not alive().any(func(x): return x.p.id == v.id) or not alive().any(func(x): return x.p.id == p.id): return
-	busy = true; drop(v); G.stat.killed.append(v); G.died += 1; await scare(p.look)
+	busy = true; drop(v); G.stat.killed.append(v); G.died += 1; if G.night == 6: G.saved = maxi(0, G.saved - 1)
+	await scare(p.look)
 	if my != run: return
 	walk_view(); await say("", D.t("Купе %d. %s: пустое место, ещё тёплое.") % [i + 1, v.name], true); if my == run: busy = false
 func caught(a: Dictionary) -> void:
@@ -1303,7 +1305,7 @@ func gleb_talk(a: Dictionary) -> void:
 			if my != run: return
 	while true:
 		var v: String = await topics([["self", S.ask.self, "", ""], ["vera", S.ask.vera, "", ""], ["year", S.ask.year, "", ""], ["hint", D.t("Что делать?"), "", ""]], {}); if my != run or v == "": return
-		ui.clr(); await say(g, hint(c.talk) if v == "hint" else c.get(v + "2", c[v]) if N > 1 else c[v], true)
+		ui.clr(); await say(g, hint(c.talk) if v == "hint" else c.vera3 if v == "vera" and N > 3 else c.get(v + "2", c[v]) if N > 1 else c[v], true)
 		if my != run: return
 ## Густав отвечает по делу: что ищем сейчас, про то и говорит
 func hint(t: Dictionary) -> String:
@@ -1370,8 +1372,8 @@ func talk(a: Dictionary) -> void:
 			if not p.ans.has(v):
 				match v:
 					"self": t = Folk.deal("twinS", S.twinS) if p.get("twin", false) else tk[0] if tk.size() else Folk.deal("talkR" if r0 else "talk", S.talkR if r0 else S.talk)
-					"vera": t = tk[1] if tk.size() > 1 else Folk.deal("veraR" if r0 else "veraH", S.veraR if r0 else S.veraH)
-					"road": var rk := "roadR" if r0 and randf() < 0.7 else "roadH"; t = Folk.deal(rk, S[rk])
+					"vera": t = tk[1] if tk.size() > 1 else Folk.deal("veraRN" if r0 else "veraN", S.veraRN if r0 else S.veraN) if G.night > 3 else Folk.deal("veraR" if r0 else "veraH", S.veraR if r0 else S.veraH)
+					"road": var rk := "roadR" if r0 and randf() < 0.7 else "roadH"; t = Folk.deal(rk + "5", S.roadH.slice(0, -1)) if rk == "roadH" and G.night > 4 else Folk.deal(rk, S[rk]) # Зюдпорт уже позади
 					"year": t = p.year if p.get("year", "") != "" else S.yearR[0] if p.kind else Folk.deal("yearR" if r0 else "yearH", S.yearR if r0 else S.yearH)
 					"nb": t = nb_say(p, nb)
 				p.ans[v] = t
@@ -1405,7 +1407,7 @@ func expel(p: Dictionary) -> bool:
 	drop(p); focus = {}; cut = true; Snd.fx("door", 0.5); await wait_s(0.5); await ui.fade(false)
 	if my != run: return false
 	if Folk.r0(p): G.kept += 1; ui.slip(D.t("ЗА ДВЕРЬЮ"), Folk.deal("offR", [D.t("Никто не упал. Кто-то пошёл рядом с поездом."), D.t("Ни крика, ни удара. На стекле снаружи остался след ладони."), D.t("Стоит между рельсов и машет. Всё дальше и дальше.")]))
-	else: G.thrown += 1; ui.slip(D.t("ЗА ДВЕРЬЮ"), p.offk if p.get("offk", "") != "" else D.t("Тихо. На снегу осталась варежка.") if p.kind else D.t("Крик. Потом только ветер."))
+	else: G.thrown += 1; G.saved = maxi(0, G.saved - (1 if G.night == 6 else 0)); ui.slip(D.t("ЗА ДВЕРЬЮ"), p.offk if p.get("offk", "") != "" else D.t("Тихо. На снегу осталась варежка.") if p.kind else D.t("Крик. Потом только ветер."))
 	return true
 func morning() -> void:
 	var my := run; await ui.fade(true); var fr := {}; if G.heat <= 0 and humans().size(): var h: Dictionary = Folk.pick(humans()); fr = h.p; drop(fr); G.died += 1
@@ -1418,6 +1420,7 @@ func morning() -> void:
 	var li := []; for x in hs: li.append(D.t("• %s: на месте, %s.") % [x.p.name, D.t("жива") if x.p.g == "f" else D.t("жив")])
 	for p in G.stat.killed: li.append(D.t("• %s: пустое место.") % p.name)
 	if not fr.is_empty(): li.append(D.t("• %s: %s. Печка остыла.") % [fr.name, D.t("замёрзла") if fr.g == "f" else D.t("замёрз")])
+	if G.timTruth == 1 and hs.any(func(x): return x.p.get("key", "") == "ebba"): li.append(D.t("• Эбба Альм сошла в порту и дальше не едет. Билет Тима остался у тебя."))
 	for x in rs: li.append("• %s %s." % [x.p.name, x.p.gone] if x.p.get("gone", "") != "" else D.t("• %s сошла до рассвета. На полке одна варежка с буквой «Р».") % x.p.name if x.p.kind else D.t("• %s: полка пуста, на ней иней. Это был не человек.") % x.p.name)
 	if hs.any(func(x): return x.p.has("helped")): li.append("• " + Folk.deal("kindN", S.kindN))
 	await ui.card(D.t("УТРО"), D.t("%s\n\nДовезено: %d. Оплата: %s.%s") % ["\n".join(li), hs.size(), D.money(pay), (D.t("\nСмена без ошибок: один выговор снят.") if cut_s else "") + ("\n\n" + (S.quay.morn if G.night == 5 else S.sled) if hs.size() else "")], [{"t": D.t("Дальше"), "c": "go"}])
@@ -1443,7 +1446,8 @@ func ending(k: String) -> void:
 	elif k == "keeper": set_shot({"room": "perron0", "wide": true, "actors": [], "cam": still(6.0, 1.65, 3.0, 1.45, -0.02, 1.0)})
 	else: dark_car()
 	ui.fade(false)
-	var chk: Variant = D.load_k("chk"); var retry: bool = chk is Dictionary; var last := k in ["sea", "keeper", "loop", "fake"]; var st: Variant = D.load_k("stille"); var two: bool = k in ["sea", "keeper"] and st is Dictionary; var e: Array = S.caught if by_hunt and k == "knock" else S.ends[k]; by_hunt = false; await Record.show(self, k, e[0])
+	var chk: Variant = D.load_k("chk"); var retry: bool = chk is Dictionary; var last := k in ["sea", "keeper", "loop", "fake"]; var st: Variant = D.load_k("stille"); var two: bool = k in ["sea", "keeper"] and st is Dictionary; var e: Array = S.caught if by_hunt and k == "knock" else S.ends[k]; if k == "knock" and not by_hunt and G.night == 6: e = [e[0], e[1], S.siege]
+	by_hunt = false; await Record.show(self, k, e[0])
 	if my != run: return
 	var L := []; if two: L.append({"t": S.backs, "c": "", "v": 2})
 	if retry: L.append({"t": S.again if two else S.back if last else D.t("Повторить эту ночь"), "c": "" if last else "go", "v": 1})
@@ -1468,6 +1472,7 @@ var splash_on := false; var by_hunt := false; var hunter := ""; var fin: Finale
 ## кого из именных довёз: сани отвезли их к морю. Первыми — те, с кем больше связано
 func home_list() -> Array:
 	var L: Array = G.home.keys(); for x in alive(): if not x.p.rider and x.p.has("key") and not L.has(x.p.key): L.append(x.p.key)
+	if L.has("tolik"): L.erase("ebba") # они у моря вместе
 	L = L.filter(func(k): return S.fates.has(k) and S.cast.has(k)); var A: Array = ["tolik", "nina", "singer", "prof"].filter(func(k): return L.has(k)); for k in Folk.mix(L): if not A.has(k): A.append(k)
 	return A
 var pc: Pc # только на компьютере

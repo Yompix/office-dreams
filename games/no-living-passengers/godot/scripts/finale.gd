@@ -180,14 +180,14 @@ const AT := [Vector2(3.4, 4.6), Vector2(8.9, 4.2), Vector2(12.2, 5.4), Vector2(1
 func meet(k: String, n: int) -> bool:
 	var p := hero(k); var at: Vector2 = AT[n % 4]; if k in ["swimmer", "bride"]: at.y = 8.6 if k == "swimmer" else 7.3
 	var a := man(p, at.x, at.y, {"tracks": true, "y": -0.32 if k == "swimmer" else 0.0, "face": 0.0, "fix": true, "act": ""}); a.erase("trail"); if k == "swimmer": a.tracks = false
-	var A := [a]; var st := {}; if k == "tolik": A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
+	var A := [a]; var st := {}; if k == "tolik" and g.G.timTruth != 4: A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
 	if not ok(): return false
 	var off := 1.9 if n % 4 == 1 else 0.0 # солнце не за самой головой
 	plan("sea", A, dolly(Vector3(at.x - 0.75 - off, 1.5, at.y - 2.3), Vector3(at.x - 0.3 - off, 1.5, at.y - 1.75), Vector3(at.x + 0.05, 1.3, at.y), Vector3(at.x + (0.3 if k == "tolik" else 0.05), 1.34, at.y), 3.0, 0.95), st); tick = surf
 	if not await w(0.7): return false
 	a.end = 2.15 if k == "tolik" else PI + 0.25; if not await w(0.7): return false # обернулся на шаги
 	a.act = ACT.get(k, "")
-	if k == "tolik" and g.G.timTruth != 3: # если они ещё не встретились в Зюдпорте
+	if k == "tolik" and not g.G.timTruth in [3, 4]: # если они ещё не встретились в Зюдпорте
 		if not await says(p, "sea_tim", 0.3) or not await says(A[1].p, "sea_mum", 0.5): return false
 	g.say(p, g.S.fates[k]); var l: Dictionary = g.line
 	while ok() and is_same(g.line, l) and not l.is_empty() and not l.done: await get_tree().process_frame

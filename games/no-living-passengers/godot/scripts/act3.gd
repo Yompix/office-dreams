@@ -82,7 +82,7 @@ func staal() -> void:
 	g.zoom = Callable(); var L: Array = by_order().slice(0, 4)
 	for k: String in L: # выходят к верёвке по одному
 		var q := locl(k); if q.is_empty(): continue
-		g.X = q.x + 0.1; g.Z = 4.6; g.look_at_p(q); q.act = "show"; await g.say(q.p, c.by.get(k, c.any), true); if my != g.run: return
+		g.X = q.x + 0.1; g.Z = 4.6; g.look_at_p(q); q.act = "show"; await g.say(q.p, c.paid if k == "tolik" and G.tim else c.by.get(k, c.any), true); if my != g.run: return
 		q.act = ""
 	if L.is_empty():
 		var v7 := Folk.story("vera7", 4); v7.st = "loc"; var q: Dictionary = g.man(v7, 5.9, 4.3, {"room": "perron", "face": 1.2, "puff": true}); g.act.append(q); g.X = 6.9; g.Z = 3.4; g.look_at_p(q); await g.say(v7, c.nora, true); if my != g.run: return
@@ -102,14 +102,14 @@ func reunion(a: Dictionary) -> void:
 		g.X = o.x; g.Z = 4.7; g.look_at_p(o); await g.say(o.p, S.meet.bride2, true); if my != g.run: return
 		g.X = x; g.Z = z; g.look_at_p(a)
 	else: g.G.timTruth = 3
-	g.G.mercy += 1
+	g.G.mercy += 1; a.p.merge(S.met[k], true) # нашли друг друга: больше не ищут
 ## поручитель: слова пассажира, потом ответ из-за верёвки. true — странность
 func vouch(p: Dictionary, a: Dictionary) -> bool:
 	if not p.has("vouch") or not p.vouch is Array: var bad := Folk.r0(p) and randf() < 0.75; p.vouch = Folk.deal("vouchR" if bad else "vouchH", S.vouchR if bad else S.vouchH); p.vodd = bad
 	var my: int = g.run; var V: Array = p.vouch; var odd: bool = p.get("vodd", p.get("key", "") in ["doctor", "groom"]); await g.say(p, V[0], true); if my != g.run: return odd
 	var gen: String = str(V[2]).left(1) if V.size() > 2 else "m"; var L: Array = g.act.filter(func(q): return q.p.get("st", "") == "loc" and q.p.get("key", "") != "staal" and q.p.g == gen and not q.p.has("key"))
 	if V[1] == "": Snd.fx("wind"); await g.wait_s(1.0); await g.say("", D.t("За верёвкой никто не отзывается."), true); return true
-	if L.size(): var q: Dictionary = L[0]; var x: float = g.X; var z: float = g.Z; g.X = q.x; g.Z = 4.7; g.look_at_p(q); q.act = "show"; await g.say(q.p, Folk.fem(V[1], p.g), true, vo(V[2] if V.size() > 2 else Folk.voice(q.p).id, q.p.g)); q.act = ""; g.X = x; g.Z = z; if my == g.run: g.look_at_p(a)
+	if L.size(): var q: Dictionary = L[0]; var x: float = g.X; var z: float = g.Z; g.X = q.x; g.Z = 4.7; g.look_at_p(q); q.act = "show"; var nm: String = q.p.name; q.p.name = D.t("Из-за верёвки"); await g.say(q.p, Folk.fem(V[1], p.g), true, vo(V[2] if V.size() > 2 else Folk.voice(q.p).id, q.p.g)); q.p.name = nm; q.act = ""; g.X = x; g.Z = z; if my == g.run: g.look_at_p(a)
 	else: await g.say(D.t("Из-за верёвки"), Folk.fem(V[1], p.g), true, vo(V[2] if V.size() > 2 else gen + "2", gen))
 	return odd
 
@@ -141,7 +141,7 @@ func emil() -> void:
 	var x := key("groom"); if x.is_empty() or x.c.lock: return
 	var a: Dictionary = g.act_of(x.p); if a.is_empty(): return
 	if not x.p.out: g.get_up(a, 9.0, 0.42); a.back = 9.0
-	g.say(x.p, S.emil)
+	g.say(x.p, x.p.get("late", S.emil))
 func ebba(a: Dictionary) -> void:
 	var my: int = g.run; var p: Dictionary = a.p; p.ask = 0; g.ui.clr(); await g.say(p, S.ebba.ask, true); if my != g.run: return
 	var w: Wait = Wait.new(); g.ui.clr(); g.ui.add(g.ui.grid([g.ui.btn(S.ebba.b[0], "", func(): w.done(1), "", false, "talk"), g.ui.btn(S.ebba.b[1], "", func(): w.done(2), "", false, "talk")])); var v: int = await w.val(); if my != g.run: return
@@ -172,8 +172,8 @@ func quay() -> Array: # свои, пара безымянных, которых 
 	reset(); extra = []; first = true; called = 0; var G: Dictionary = g.G; var L: Array = by_order().filter(func(k): return k != "ebba" or G.timTruth != 1); if G.glass == 2: L = L.slice(0, 3)
 	var o := []; for k: String in L: var p := own(k, 6); p.st = "wait"; p.seen = true; if o.size() < 8: o.append(p)
 	else: extra.append(p)
-	for i in clampi(int(G.saved) - G.home.size(), 0, 2): var p := Folk.random("H", G); p.st = "wait"; o.append(p)
-	for i in 2: var p := Folk.random("R", G); p.st = "wait"; o.append(p)
+	for i in clampi(int(G.saved) - G.home.size(), 0, 2 if G.glass != 2 else 3 - o.size()): var p := Folk.random("H", G); p.st = "wait"; o.append(p)
+	for i in 2: var p := Folk.random("R", G); p.signs["breath"] = 1; p.st = "wait"; o.append(p)
 	return Folk.mix(o)
 func aboard() -> int: return g.humans().size() + extra.size()
 func call_in(a: Dictionary) -> void:
@@ -294,8 +294,8 @@ func last() -> void:
 	for i in 5: var p: Dictionary = Folk.story("zoya", 0) if i == 0 else {"g": "m", "rider": true, "look": who[i], "id": "ls%d" % i}; A.append(g.man(p, 14.2 if i == 0 else 14.75 + (i - 1) / 2 * 0.55, 0.75 + (0.0 if i == 0 else 0.27 if i % 2 else -0.27), {"room": "w7", "gleb": true, "fz": 9, "still": true, "fix": true, "face": -PI / 2, "lit": 0.35, "size": 0.95}))
 	g.act.append_array(A); g.look_at_p(A[0]); await g.ui.fade(false); if my != g.run: return
 	Snd.fx("wind"); await g.say(A[0].p, L.say, true); if my != g.run: return
-	var v: int = await g.ui.card(L.t, L.d, [{"t": L.b[0], "s": L.bs[0], "c": "", "v": 1}, {"t": L.b[1], "s": L.bs[1], "c": "", "v": 0}], "dark low"); if my != g.run: return
-	if v: G.coal8 = 1; G.coal = 0; G.heat = minf(G.heat, 0.5); G.mercy += 1.5; await g.hand("s", Vector3(15.5, 1.0, 0.75), 0.0, 1.0, 0.4); if my != g.run: return
+	var v: int = await g.ui.card(L.t, L.d, [{"t": L.b[0], "s": L.bs[0] if G.coal else L.none, "c": "", "v": 1}, {"t": L.b[1], "s": L.bs[1], "c": "", "v": 0}], "dark low"); if my != g.run: return
+	if v: G.coal8 = 1; G.heat = minf(G.heat, 0.5) if G.coal else 0.1; G.coal = 0; G.mercy += 1.5; await g.hand("s", Vector3(15.5, 1.0, 0.75), 0.0, 1.0, 0.4); if my != g.run: return
 	if v: Snd.fx("coal"); await g.hand("r", Vector3(15.5, 1.0, 0.75), 1.0, 0.0, 0.4); if my != g.run: return
 	await g.ui.fade(true); if my != g.run: return
 	for a in A: g.act.erase(a)
@@ -304,6 +304,8 @@ func last() -> void:
 func dawn() -> void:
 	var my: int = g.run; var G: Dictionary = g.G; await g.ui.fade(true); if my != g.run: return
 	if g.humans().is_empty() and extra.is_empty() and G.saved < 1: g.ending("empty"); return
+	var on: Array = g.humans().map(func(x): return x.p.get("key", "")) + extra.map(func(p): return p.get("key", ""))
+	for k in G.home.keys(): if not k in on: G.home.erase(k) # на берегу ждут только те, кто доехал
 	var v := Folk.story("vera7", 4); Snd.music("sea"); var s: Vector2 = World.seat(0)[0]; g.set_shot({"room": "w7", "wide": false, "actors": [g.man(v, s.x, s.y, {"pose": "sit"})], "st": {"doors": {0: 1.0}, "amb": 0.14}, "cam": g.still(6.25, 1.35, 1.75, atan2(s.x - 6.25, s.y - 1.75), -0.2, 0.66)}); g.ui.clr(); g.top(D.t("Утро")); await g.ui.fade(false); if my != g.run: return
 	await g.say("", S.last.dawn, true); if my != g.run: return
 	await g.say(v, S.final.mirror[2], true); if my != g.run: return

@@ -1,7 +1,7 @@
 extends Node
 ## --tool=lines --out=папка: список всех фраз для озвучки: lines_ru.json и lines_en.json = [[голос, текст, ключ файла, попутчик]]
 const ANY := ["hello", "helloR", "talk", "talkR", "aboutH", "aboutR", "nbR", "teaH", "teaR", "outH", "outR", "veraH", "veraR", "roadH", "roadR", "yearH", "yearR", "nightH", "nightR", "leftH", "leftR", "leftTy", "twinS"]
-const NOT := ["name", "g", "born", "until", "from", "to", "look", "ticketName", "full", "flaw", "paper", "bag", "signs", "excuse", "bagSay", "photo", "offk", "gone", "ticketDate"]
+const NOT := ["name", "g", "born", "until", "from", "to", "look", "ticketName", "full", "flaw", "paper", "bag", "signs", "excuse", "bagSay", "photo", "offk", "gone", "ticketDate", "vouch"]
 var L := []; var seen := {}
 func add(id: String, t: String) -> void:
 	if t.length() < 2 or "{" in t: return
@@ -19,7 +19,8 @@ func run(tool: Node) -> void:
 		for k: String in S.leftBy: add(k.trim_suffix("R"), S.leftBy[k])
 		var own: Array = S.cast.keys().filter(func(k): return not k in ["gleb", "gleb4", "vera1", "vera7", "zoya", "widow", "doctor", "insurer", "groom"]) # кого можно довезти
 		for k in ["hi", "clear", "many", "few", "fog"]: deep("staal", S.staal[k])
-		for k: String in own: add(k, S.staal.by.get(k, S.staal.any)); add(k, S.quay.first); add(k, S.quay.know)
+		for k: String in own: add(k, S.staal.by.get(k, S.staal.any)); if k == "tolik": add(k, S.staal.paid)
+		for k: String in own: add(k, S.quay.first); add(k, S.quay.know)
 		for k: String in S.help: if k != "": add(k, S.help[k][1])
 		add("vera", S.staal.nora); for n in ["4", "5", "6"]: for k: String in S.nora[n]: for t: String in S.nora[n][k]: if not t.begins_with("@"): add("vera", t)
 		for k in ["say", "me"]: add("doctor", S.round[k])
@@ -40,12 +41,14 @@ func run(tool: Node) -> void:
 					for t: String in S[src][k]:
 						for to: String in (S.route if "{to}" in t else S.towns if "{from}" in t else S.days if "{d}" in t else [""]): f.call(t.replace("{to}", to).replace("{from}", to).replace("{d}", to))
 			for k: String in S.check: for t: String in S.check[k]: f.call(t)
-			for t: String in S.quay.stranger + [S.quay.anon, S.help[""][1], S.fates.get("", "")]: f.call(t)
+			for t: String in S.quay.stranger + [S.quay.anon, S.help[""][1], S.fates.get("", "")] + S.veraN + S.veraRN + S.fromPort: f.call(t)
 			for V: Array in S.vouchH + S.vouchR: f.call(V[0])
 			for k: String in S.flawSay: f.call(S.flawSay[k])
 			for k: String in S.trap: f.call(S.trap[k][1])
 			for k: String in S.req: for t in S.req[k]: f.call(t)
 			for k: String in S.req2: for a in S.req2[k]: for t in a: f.call(t)
+		for k: String in S.cast: if S.cast[k].has("vouch"): add(k, S.cast[k].vouch[0]); add(S.cast[k].vouch[2], S.cast[k].vouch[1])
+		for k: String in S.met: deep(k, S.met[k])
 		for V: Array in S.vouchH + S.vouchR: if V[1] != "": add(V[2], V[1])
 		var n := 0; for a in L: n += a[1].length()
 		FileAccess.open("%s/lines_%s.json" % [tool.out, l], FileAccess.WRITE).store_string(JSON.stringify(L)); print("фраз ", l, ": сюжет ", story, ", всего ", L.size(), ", знаков ", n)
