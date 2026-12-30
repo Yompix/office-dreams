@@ -65,7 +65,7 @@ func run(tool: Node) -> void:
 		for c in S.sellers: if c: for k in ["hi", "first", "buy", "poor", "out", "bye", "fine", "tele", "seen", "talk"]: if c.has(k): deep(c.key, c[k])
 		for k: String in S.fin: if not S.fin[k][0].substr(1).is_valid_int(): add(S.fin[k][0], S.fin[k][1])
 		for k: String in S.fates: if not k in ["zoya", "gleb", "switcher", "insurer"]: add(k, S.fates[k])
-		var story := L.size(); for k: String in S.fin: add(S.fin[k][0], S.fin[k][1]); if S.fin[k][0].substr(1).is_valid_int(): add("f" + S.fin[k][0][1], S.fin[k][1])
+		var story := L.size(); for k: String in S.fin: add(S.fin[k][0], S.fin[k][1]); if S.fin[k][0].substr(1).is_valid_int(): for q: String in ["f", "m"]: add(q + S.fin[k][0][1], S.fin[k][1])
 		for i in 4: for g: String in ["m", "f"]:
 			var id := "%s%d" % [g, i + 1]; var f := func(t: String) -> void: for q in ["m", "f"] if "[[" in t else ["m"]: add(id, Folk.fem(t, g, q))
 			for k: String in ANY: for t: String in S[k]: f.call(t)
