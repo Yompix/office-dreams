@@ -23,5 +23,15 @@ func _draw() -> void:
 	P.append(P[0]); draw_polyline(P, edge, 2.0)
 	var dk := base.darkened(0.08)   # волокна и тень сгиба
 	for i in range(4 if kind == "wire" else 0, int(h / 9.0)): var y := i * 9.0 + 6; var x := fmod(i * 73.7, maxf(1, w - 60)); draw_line(Vector2(x + 8, y), Vector2(x + 8 + fmod(i * 31.3, 46), y), dk, 1.0)
+	if kind in ["sheet", "book"]: # гравюрная рамка: штриховка гуще к правому нижнему углу, двойная линейка, уголки
+		var a := 3.0; var ink := Color(edge, 0.5); var x0 := 7.0
+		while x0 < w + h: # косые штрихи только по кромке
+			var m := 6.0 if int(x0 / 7.0) % 3 else 11.0; var b := h - 8.0; if x0 < w - 8: draw_line(Vector2(x0, b), Vector2(minf(w - 8, x0 + m), b - minf(m, w - 8 - x0)), ink, 2.0)
+			else: var yy := b - (x0 - w + 8); if yy > 26: draw_line(Vector2(w - 8, yy), Vector2(w - 8 - m, yy + m) if yy + m < b else Vector2(w - 8 - (b - yy), b), ink, 2.0)
+			x0 += 7.0
+		draw_rect(Rect2(8, 8, w - 16, h - 16), edge, false, a); draw_rect(Rect2(13, 13, w - 26, h - 26), Color(edge, 0.7), false, 1.0)
+		for q: Vector2 in [Vector2(8, 8), Vector2(w - 8, 8), Vector2(8, h - 8), Vector2(w - 8, h - 8)]: draw_rect(Rect2(q - Vector2(7, 7), Vector2(14, 14)), edge); draw_rect(Rect2(q - Vector2(3, 3), Vector2(6, 6)), UI.RED)
+	if kind == "book": # переплёт: корешок и край стопки листов
+		for i in 3: draw_line(Vector2(w + 2 + i * 3, 12 + i * 2), Vector2(w + 2 + i * 3, h - 4 + i * 2), base.darkened(0.25) if i % 2 else edge, 2.0)
 	if kind == "pp": draw_line(Vector2(w / 2, 4), Vector2(w / 2, h - 4), dk, 2.0)
 	for q in punched: draw_circle(q, 7, edge)

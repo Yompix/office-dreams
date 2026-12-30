@@ -4,7 +4,7 @@
 import sys, os, subprocess, numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from trailer import boom, stab, swell, drone, SR, Tape, thud, WARM
-CUT = [('cry', 3.75), ('three', 8.4), ('two', 4.15), ('her', 6.5), ('pick', 4.75), ('steam', 7.4), ('train', 9.15), ('end', 5.1)]
+CUT = [('cry', 3.75), ('three', 8.4), ('two', 4.15), ('her', 6.5), ('pick', 4.75), ('steam', 9.99), ('train', 9.15), ('end', 5.1)]
 # музыка игры (живые инструменты): файл, откуда, с какой сцены, до какой, громкость
 BED = [('night', 6, 'cry', 'steam', .55), ('hunt', 0, 'train', 'end', .6), ('st4', 0, 'end', None, .95)]
 def song(n, a, d):
@@ -18,8 +18,8 @@ def score():
     while q < at['steam'] - .1:
         P(thud(r, 48), q, .6, 0, .25); P(thud(r, 44), q + .2, .4, 0, .25); i += 1; q += 1.25 if q < at['pick'] else .78
     for n in ('three', 'two', 'her', 'pick'): P(boom(r, 50, 1.6), at[n], .6, 0, .35)
-    P(drone(25, 3.2, r), at['steam'], .3); P(swell(T, [68, 69, 74], 1.9, r), g('steam', 3.75), .2, 0, .5)
-    P(stab(r, [60, 61, 66, 67, 72, 73], 1.6), g('steam', 5.7), 1.0, 0, .45); P(boom(r, 38, 3), g('steam', 5.7), 1.2, 0, .4)
+    P(drone(25, 3.2, r), at['steam'], .3); P(swell(T, [68, 69, 74], 1.9, r), g('steam', 6.34), .2, 0, .5)
+    P(stab(r, [60, 61, 66, 67, 72, 73], 1.6), g('steam', 8.29), 1.0, 0, .45); P(boom(r, 38, 3), g('steam', 8.29), 1.2, 0, .4)
     P(boom(r, 40), at['train'], .6, 0, .5); P(drone(25, 8.2, r), at['train'], .42); P(boom(r, 36, 3), g('train', 2.98), .9, 0, .5)
     P(swell(T, [69, 70, 75, 76], 1.7, r), g('train', 3.2), .22, 0, .5); P(swell(T, [73, 74, 80], 2.6, r), g('train', 5.6), .16, 0, .6)
     f = g('train', 8.22); P(boom(r, 32, 3.5), f, 1.6, 0, .3); P(stab(r, [60, 61, 66, 67, 72, 73, 79], 1.6), f, 1.35, 0, .35)

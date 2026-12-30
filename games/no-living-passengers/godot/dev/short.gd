@@ -3,18 +3,18 @@ extends "res://dev/trailer.gd"
 const G1 := "Один из этих троих замёрз неделю назад. И сам не знает."
 const G2 := "Пустишь такого в вагон, и до утра доедут не все."
 const G3 := "Ну? Кого не пустишь?"
-const G4 := "Гляди на пар. Живые на морозе дышат."
-const G5 := "А она нет."
+const G4 := "Дай каждому стекло. Живой дыхнёт, и оно запотеет."
+const G5 := "А у неё чистое."
 const G6 := "Поздно. Она уже в вагоне."
 const G7 := "В следующий раз смотри лучше."
 const M := "Пустите! Я живой! Живой, слышите?"
 const B := "Пустите бабушку погреться. Двое суток тут стою."
 const F := "Добрый вечер. Вот билет. А мне не холодно, я подожду."
 const F2 := "Я же говорила. Мне не холодно."
-const RED := ["живой", "замёрз", "пар", "нет", "холодно", "вагоне", "Поздно", "троих"]
+const RED := ["живой", "замёрз", "запотеет", "чистое", "холодно", "вагоне", "Поздно", "троих"]
 var R := "perron1"; var vx := {}
 func run(tool: Node) -> void:
-	LEN = {"cry": 4.0, "three": 8.7, "two": 4.3, "her": 6.6, "pick": 5.0, "steam": 7.8, "train": 9.4, "end": 5.2, "look": 3.0}
+	LEN = {"cry": 4.0, "three": 8.7, "two": 4.3, "her": 6.6, "pick": 5.0, "steam": 10.6, "train": 9.4, "end": 5.2, "look": 3.0}
 	var d: String = D.args.get("vox", ""); var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(d + "/ru.json")) if d != "" else null
 	if j is Dictionary:
 		Snd.recorded("", {}); for k: String in j: var a := AudioStreamOggVorbis.load_from_file("%s/ru/%s.ogg" % [d, k]); a.take_over_path("res://voices/ru/%s.ogg" % k); vx[k] = a; Snd.rec[k] = j[k]
@@ -49,8 +49,8 @@ func words(t: String, sp: Dictionary) -> void:
 func num(n: int, x := 0.5, y := 0.2, dur := 9.0, fs := 110) -> Label:
 	var l: Label = g.ui._lab(fs, UI.INK, true); l.text = str(n); l.add_theme_stylebox_override("normal", UI.sb(UI.CREAM, UI.RED, 8, 22)); top.add_child(l); l.reset_size(); l.pivot_offset = l.size / 2; l.position = Vector2(g.ui.size.x * x, g.ui.size.y * y) - l.size / 2; l.rotation = [-0.06, 0.04, -0.03][n - 1]; l.scale = Vector2.ONE * 2.0; l.create_tween().tween_property(l, "scale", Vector2.ONE, 0.09); Snd.fx("stamp", 0, 2)
 	var tw := l.create_tween(); tw.tween_interval(dur); tw.tween_callback(l.queue_free); return l
-func one(x: float, z: float, o := {}) -> Dictionary: return man("m13", x, z, {"puff": true, "g": "m"}.merged(o, true))
-func gran(x: float, z: float, o := {}) -> Dictionary: return man("f17", x, z, {"puff": true}.merged(o, true))
+func one(x: float, z: float, o := {}) -> Dictionary: return man("m13", x, z, {"puff": false, "g": "m"}.merged(o, true))
+func gran(x: float, z: float, o := {}) -> Dictionary: return man("f17", x, z, {"puff": false}.merged(o, true))
 func lady(x: float, z: float, o := {}) -> Dictionary: return man("f09", x, z, {"still": true, "odd": 0.0}.merged(o, true))
 func near(a: Dictionary, k0 := 0.0, more := []) -> Dictionary: a.x = 4.1; a.z = 2.3; return shot(R, [a] + more, func(t): var k := minf(1.0, t / 5.0) * 0.12 + k0; return c(3.05 + k, 1.6, 1.75 + k * 0.52, atan2(1.05, 0.55), -0.03, 0.62))
 func cry() -> void: near(one(0, 0), 0.16); Snd.fx("wind", 0, -2); await w(0.45); talk("m1", M, g.shot.actors[0])
@@ -66,9 +66,16 @@ func pick() -> void:
 	await w(0.5); var q := talk("gleb", G3); await w(q + 0.25); cap("Пиши номер в комментариях", 2.4, 0.13, "номер")
 	for i in 3:
 		var l: Label = g.ui._lab(190, UI.CREAM, true); l.text = str(3 - i); l.add_theme_color_override("font_outline_color", Color("#07080a")); l.add_theme_constant_override("outline_size", 26); top.add_child(l); l.reset_size(); l.position = Vector2((g.ui.size.x - l.size.x) / 2, g.ui.size.y * 0.7 - l.size.y / 2); l.pivot_offset = l.size / 2; l.create_tween().tween_property(l, "scale", Vector2.ONE * 0.75, 0.75); Snd.fx("tick", 0, 5); Snd.fx("heart", 0, 3); await w(0.78); l.queue_free()
+func glass(look: String, L: Array) -> void: # крупный план из игры: губы и стекло, кадры по времени [[с, кадр]…]
+	var tx: Texture2D = load("res://people/%s_z.png" % look); var t0: float = g.tick_t; Snd.fx("breath", 0.25, 6)
+	g.zoom = func():
+		var f: int = L[0][1]
+		for q in L: if g.tick_t - t0 >= q[0]: f = q[1]
+		var u: UI = g.ui; u.show_close(tx, f, 4, 3, Folk.PAL[1]); var ww: float = u.size.x * 0.9
+		for c: Control in [u.close, u.close_fr]: c.size = Vector2(ww, ww * 190.0 / 208.0) + (Vector2(12, 12) if c == u.close_fr else Vector2.ZERO); c.position = Vector2((u.size.x - c.size.x) / 2, u.size.y * 0.4 - c.size.y / 2)
 func steam() -> void:
-	near(one(0, 0)); await w(0.5); var q := talk("gleb", G4); await w(q * 0.5); g.cut = true; near(gran(0, 0)); await w(q * 0.5 + 0.35)
-	var a := lady(0, 0); a.x = 4.1; a.z = 2.3; shot(R, [a], func(t): var k := smoothstep(0.0, 3.2, t); return c(3.05 + k * 0.34, 1.6, 1.75 + k * 0.18, atan2(1.05, 0.55), -0.01, 0.62 - k * 0.06)); Snd.fx("heart", 0, 5); await w(1.1); talk("gleb", G5); await w(1.0); a.odd = 1.0; Snd.fx("heart", 0, 6)
+	near(one(0, 0)); glass("m13", [[0.0, 5], [0.9, 6], [1.3, 7]]); await w(0.4); var q := talk("gleb", G4); await w(q * 0.5); g.cut = true; near(gran(0, 0)); glass("f17", [[0.0, 5], [0.6, 6], [1.0, 7]]); await w(q * 0.5 + 0.35)
+	var a := lady(0, 0); a.x = 4.1; a.z = 2.3; g.cut = true; shot(R, [a], func(t): var k := smoothstep(2.4, 5.0, t); return c(3.05 + k * 0.34, 1.6, 1.75 + k * 0.18, atan2(1.05, 0.55), -0.01, 0.62 - k * 0.06)); glass("f09", [[0.0, 5]]); Snd.fx("heart", 0, 5); await w(1.2); talk("gleb", G5); await w(1.5); g.zoom = Callable(); g.ui.close.visible = false; g.ui.close_fr.visible = false; await w(0.5); a.odd = 1.0; Snd.fx("heart", 0, 6)
 func train() -> void:
 	var h := lady(11.5, 0.75, {"odd": 1.0, "act": "claw", "lit": 0.0}); var st := shot("w7", [h], func(t): return c(3.0 - maxf(0, t - 7.0) * 0.1, 1.58, 0.75, 1.57 + sin(t * 1.3) * 0.012, 0, 0.98), {"power": 1.0, "beam": 0.0, "hold": ""}); await w(0.4); var q := talk("gleb", G6); await w(q + 0.1)
 	for k in [0.3, 1.0, 0.2, 0.8, 0.12]: st.power = k; Snd.fx("flick"); await w(0.09)

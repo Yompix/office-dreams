@@ -21,14 +21,14 @@ func _process(dt: float) -> void:
 	if until.is_valid() and until.call(): next(); return
 	visible = not ui.modal.visible and not g.menu.visible and ui.shut < 0.5; k += dt; turn = 0; hr = hole.call() if hole.is_valid() else Rect2(); _place(); queue_redraw()
 func _place() -> void:
-	var s := ui.safe; var fs := int(18 * ui.big); var bw := minf(s.size.x - 28, 430.0); L = ui.hud._lines(txt, bw - 36, fs); var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var s := ui.safe; var fs := int(22 * ui.big); var bw := minf(s.size.x - 28, 430.0); L = ui.hud._lines(txt, bw - 36, fs); var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	bw = maxf(minf(bw, tw + 36), 250.0); var bh := L.size() * (fs + 6) + (62.0 if mode == "ok" else 34.0); var x := s.get_center().x - bw / 2; var y := s.position.y + ui.hud.h + 26
 	if ui.land and ui.desk_p.visible: x = minf(x, ui.desk_p.get_global_rect().position.x - bw - 14) # лёжа стол справа: записка не лезет на кнопки
 	if hr.size.x > 0 and not world:
 		x = clampf(hr.get_center().x - bw / 2, s.position.x + 14, s.end.x - bw - 14); y = hr.end.y + 34
 		if y + bh > s.end.y - 44: y = hr.position.y - bh - 26
 		if y < s.position.y + 70: y = clampf(hr.get_center().y - bh / 2, s.position.y + 78, s.end.y - bh - 50); x = hr.position.x - bw - 26 if hr.get_center().x > s.get_center().x else hr.end.x + 26; x = clampf(x, s.position.x + 14, s.end.x - bw - 14)
-	box = Rect2(x, y, bw, bh); var sw := ui.F2.get_string_size(D.t("Пропустить обучение"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * ui.big)).x + 22; skip = Rect2(box.end.x - sw, box.end.y + 5, sw, 32); if hr.size.x > 0 and skip.intersects(hr.grow(8)): skip.position.y = box.position.y - 37
+	box = Rect2(x, y, bw, bh); var sw := ui.F2.get_string_size(D.t("Пропустить обучение"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * ui.big)).x + 22; skip = Rect2(box.end.x - sw, box.end.y + 5, sw, 32); if hr.size.x > 0 and skip.intersects(hr.grow(8)): skip.position.y = box.position.y - 37
 func _has_point(p: Vector2) -> bool:
 	if skip.has_point(p): return true
 	if mode == "free" or ui.bar_menu.get_global_rect().has_point(p): return false
@@ -56,10 +56,10 @@ func _draw() -> void:
 	if hr.size.x > 0:
 		if not world: var P := Hud.cham(h.grow(b * 4), 9.0); P.append(P[0]); draw_polyline(P, UI.RED, 4.0); P = Hud.cham(h.grow(b * 4 + 4), 11.0); P.append(P[0]); draw_polyline(P, UI.CREAM, 1.5)
 		else: var c := Vector2(hr.get_center().x, hr.position.y - 16 - b * 12); var T := PackedVector2Array([c + Vector2(-20, -30), c + Vector2(20, -30), c]); draw_colored_polygon(T, UI.RED); T.append(T[0]); draw_polyline(T, UI.CREAM, 3.0)
-	var r := box; r.position.y += (1.0 - a) * 14; var fs := int(18 * ui.big); UI.hud_plate(self, r, UI.CREAM, UI.INK, 8.0, 2.5); draw_rect(Rect2(r.position + Vector2(8, 0), Vector2(r.size.x - 16, 7)), UI.RED)
+	var r := box; r.position.y += (1.0 - a) * 14; var fs := int(22 * ui.big); UI.hud_plate(self, r, UI.CREAM, UI.INK, 8.0, 2.5); draw_rect(Rect2(r.position + Vector2(8, 0), Vector2(r.size.x - 16, 7)), UI.RED)
 	for i in L.size(): draw_string(ui.F2, r.position + Vector2(18, 20 + fs * 0.85 + i * (fs + 6)), L[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.INK)
 	if mode == "ok": var t := D.t("Понятно"); var f := int(20 * ui.big); var tw := ui.head.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, f).x; var q := Rect2(r.end.x - tw - 58, r.end.y - 41, tw + 46, 31); UI.hud_plate(self, q, UI.BROWN, UI.INK, 5.0, 2.0, false); draw_string(ui.head, q.position + Vector2(10, 16 + f * 0.34), t, HORIZONTAL_ALIGNMENT_LEFT, -1, f, UI.CREAM); var x := q.end.x - 16 + b * 3; draw_colored_polygon(PackedVector2Array([Vector2(x - 8, q.position.y + 9), Vector2(x + 3, q.position.y + 16), Vector2(x - 8, q.position.y + 23)]), UI.AMBER)
-	draw_rect(skip, Color(UI.INK, 0.8)); draw_string(ui.F2, skip.position + Vector2(11, 21), D.t("Пропустить обучение"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * ui.big), UI.CREAM)
+	draw_rect(skip, Color(UI.INK, 0.8)); draw_string(ui.F2, skip.position + Vector2(11, 21), D.t("Пропустить обучение"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * ui.big), UI.CREAM)
 
 # ---------- куда показывать
 func at(x: float, y: float, z: float) -> Rect2:

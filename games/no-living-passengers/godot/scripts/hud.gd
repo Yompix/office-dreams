@@ -71,7 +71,7 @@ func _lines(t: String, w: float, fs: int) -> PackedStringArray:
 	if cur != "": o.append(cur)
 	return o
 func _task(o: Vector2, W: float) -> void:
-	var done := task_t < 0.9 and old != ""; var t := old if done else task; var fs := int(16 * ff()); var w := minf(W - 40, 400.0); var L := _lines(t, w - 64, fs); var lh := fs + 5; var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	var done := task_t < 0.9 and old != ""; var t := old if done else task; var fs := int(19 * ff()); var w := minf(W - 40, 400.0); var L := _lines(t, w - 64, fs); var lh := fs + 5; var tw := 0.0; for q in L: tw = maxf(tw, ui.F2.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
 	w = tw + 54; var H := L.size() * lh + 18.0; var x := 0.0
 	if done: x = -(w + 30) * pow(clampf((task_t - 0.6) / 0.3, 0, 1), 2)
 	else: x = -(w + 30) * pow(1.0 - clampf((task_t - 0.9) / 0.35, 0, 1), 3)

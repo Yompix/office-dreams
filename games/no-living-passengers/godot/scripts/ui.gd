@@ -2,7 +2,8 @@ class_name UI extends Control
 ## Всё поверх мира: бумаги, речь, карточки, полоска станции, кнопки ходьбы и джойстик. Две раскладки — стоя и лёжа.
 const INK := Color("#0b0e12"); const CREAM := Color("#e3d7b4"); const AMBER := Color("#b27b3b"); const RED := Color("#c5331f"); const BROWN := Color("#4b2f21"); const GREEN := Color("#71897a")
 var F1: Font = load("res://fonts/handjet.woff2")
-var F2: Font = load("res://fonts/ptmono.woff2")
+var F2: Font # весь текст: тот же рисованный шрифт, что в заголовках, потоньше
+var F3: Font = load("res://fonts/ptmono.woff2") # машинопись: только билет и паспорт
 var head: Font
 var land := false
 var safe := Rect2()
@@ -23,20 +24,21 @@ var lamp := {"t": "", "off": true, "show": false}
 var act_r := Rect2(); var lamp_r := Rect2()
 var joy_o := Vector2(); var joy_k := Vector2(); var joy_on := false; var joy_show := false
 var big := 1.0
+const TX := 1.22 # рисованный шрифт мельче машинописи при том же номере
 var pad_h := 0.0  # пульт внизу, когда телефон стоит: джойстик и кнопки не закрывают руку
 signal said
 signal menu_pressed
 
 ## крупный текст: меняет и то, что уже на экране
 func rescale(k: float) -> void:
-	var q := k / big; big = k; theme.default_font_size = int(17 * big)
+	var q := k / big; big = k; theme.default_font_size = int(21 * big)
 	for c: Control in find_children("*", "Control", true, false): for n in ["font_size", "normal_font_size"]: if c.has_theme_font_size_override(n): c.add_theme_font_size_override(n, roundi(c.get_theme_font_size(n) * q))
 	layout()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
-	var fv := FontVariation.new(); fv.base_font = F1; fv.variation_opentype = {"wght": 600}; head = fv
+	var fv := FontVariation.new(); fv.base_font = F1; fv.variation_opentype = {"wght": 600}; head = fv; var ft := FontVariation.new(); ft.base_font = F1; ft.variation_opentype = {"wght": 480}; ft.spacing_glyph = 1; F2 = ft
 	big = 1.18 if D.cfg.big or D.args.has("big") else 1.0
-	var th := Theme.new(); th.default_font = F2; th.default_font_size = int(17 * big); theme = th
+	var th := Theme.new(); th.default_font = F2; th.default_font_size = int(21 * big); theme = th
 	th.set_stylebox("panel", "PanelContainer", sb(Color(INK, 0.94), CREAM, 0)); th.set_color("font_color", "Label", CREAM); th.set_constant("line_spacing", "Label", 3)
 	for st in [["normal", BROWN, CREAM], ["hover", BROWN.lightened(0.08), CREAM], ["pressed", CREAM, INK], ["disabled", Color("#1d1814"), Color("#5a4c3c")], ["focus", Color(0, 0, 0, 0), AMBER]]: th.set_stylebox(st[0], "Button", tag(st[1], AMBER if st[0] != "disabled" else Color("#3a2c20"), 2) if st[0] != "focus" else sb(st[1], AMBER, 0)); 
 	th.set_color("font_color", "Button", CREAM); th.set_color("font_hover_color", "Button", CREAM); th.set_color("font_pressed_color", "Button", INK); th.set_color("font_focus_color", "Button", CREAM); th.set_color("font_disabled_color", "Button", Color("#6d5c48"))
@@ -69,7 +71,7 @@ static func sb(c: Color, b: Color, w: int, pad := 10) -> StyleBoxFlat:
 static func tag(c: Color, b: Color, w: int, pad := 10) -> StyleBoxFlat:
 	var s := sb(c, b, w, pad); s.set_corner_radius_all(7); s.corner_detail = 1; s.anti_aliasing = true; s.shadow_color = Color(0, 0, 0, 0.6); s.shadow_size = 1; s.shadow_offset = Vector2(3, 4); return s
 func _lab(sz: int, c: Color, h := false) -> Label:
-	var l := Label.new(); l.add_theme_font_size_override("font_size", int(sz * big)); l.add_theme_color_override("font_color", c); l.mouse_filter = MOUSE_FILTER_IGNORE
+	var l := Label.new(); l.add_theme_font_size_override("font_size", int(sz * big * (1.0 if h else TX))); l.add_theme_color_override("font_color", c); l.mouse_filter = MOUSE_FILTER_IGNORE
 	if h: l.add_theme_font_override("font", head)
 	return l
 
@@ -133,7 +135,7 @@ func _word_fit(b: Button, base: int) -> void: # самое длинное сло
 func btn(t: String, cls: String, cb: Callable, small := "", off := false, ic := "") -> Button:
 	var b := Button.new(); b.text = t; b.disabled = off; b.focus_mode = FOCUS_NONE; b.custom_minimum_size.y = 58; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_vertical = SIZE_FILL; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.add_theme_font_override("font", head); b.add_theme_font_size_override("font_size", int((21 if small != "" or ic != "" else 25) * big)); b.add_theme_constant_override("line_spacing", -5); var go := "go" in cls and not off; var no := "no" in cls; b.set_meta("small", small); b.mouse_filter = MOUSE_FILTER_PASS # PASS: лист и стол листаются пальцем и с кнопки
 	b.resized.connect(_word_fit.bind(b, 21 if small != "" or ic != "" else 25))
-	var bg := {"normal": CREAM if go else Color("#6b1a10") if no else BROWN, "hover": CREAM.lightened(0.3) if go else Color("#84261a") if no else BROWN.lightened(0.08), "pressed": INK if go else CREAM, "disabled": Color("#1d1814")}
+	var bg := {"normal": CREAM if go else Color("#6b1a10") if no else Color("#231610") if "ink" in cls else BROWN, "hover": CREAM.lightened(0.3) if go else Color("#84261a") if no else BROWN.lightened(0.08), "pressed": INK if go else CREAM, "disabled": Color("#1d1814")}
 	for q: String in bg: # место под значок слева и мелкую строку снизу
 		var y := tag(bg[q], Color("#3a2c20") if q == "disabled" else RED if no else AMBER, 3 if go or no else 2, 7); if ic != "": y.content_margin_left = 44
 		if small != "": y.content_margin_bottom = 9 + 16 * big; y.content_margin_top = 5
@@ -147,7 +149,7 @@ func btn(t: String, cls: String, cb: Callable, small := "", off := false, ic := 
 func _btn_face(b: Button, small: String, ic: String, go: bool) -> void:
 	var c := Color("#6d5c48") if b.disabled else (CREAM if go else INK) if b.button_pressed or b.get_draw_mode() == BaseButton.DRAW_PRESSED else INK if go else CREAM; var x := 44.0 if ic != "" else 7.0
 	if ic != "": var i := Icon.t(ic); if i: b.draw_texture_rect(i, Rect2(8, b.size.y / 2 - 16, 32, 32), false, Color(c, 0.9) if go or b.disabled else AMBER.lightened(0.25) if c == CREAM else c)
-	if small != "": var fs := hud.fit(small, F2, int(14 * big), b.size.x - x - 8 - b.get_meta("pr", 0.0), 9); b.draw_string(F2, Vector2(x, b.size.y - 9), small, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x - 7 - b.get_meta("pr", 0.0), fs, Color(c, 0.8))
+	if small != "": var fs := hud.fit(small, F2, int(17 * big), b.size.x - x - 8 - b.get_meta("pr", 0.0), 9); b.draw_string(F2, Vector2(x, b.size.y - 9), small, HORIZONTAL_ALIGNMENT_CENTER, b.size.x - x - 7 - b.get_meta("pr", 0.0), fs, Color(c, 0.8))
 ## товар на прилавке: рисунок, цена на бирке, сколько осталось — точками
 func good(t: String, ic: String, cost: int, left: int, small: String, dim: bool, cb: Callable) -> Button:
 	var b := btn(t, "dim" if dim else "", cb, small if left != 0 else D.t("распродано"), false, ic); b.custom_minimum_size.y = 76; b.set_meta("pr", 6.0 + 11.0 * left if left > 0 else 0.0)
@@ -193,11 +195,11 @@ func note(t: String) -> Label:
 
 ## строка документа: коснись — спросишь
 func line_b(label: String, val: String, cb: Callable) -> Button:
-	var b := Button.new(); b.mouse_filter = MOUSE_FILTER_PASS; b.focus_mode = FOCUS_NONE; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 44; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.text = label + "\n" + val; b.clip_text = true; b.add_theme_font_size_override("font_size", int(16 * big)); b.add_theme_constant_override("line_spacing", -3)
+	var b := Button.new(); b.mouse_filter = MOUSE_FILTER_PASS; b.focus_mode = FOCUS_NONE; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.custom_minimum_size.y = 44; b.size_flags_horizontal = SIZE_EXPAND_FILL; b.text = label + "\n" + val; b.clip_text = true; b.add_theme_font_override("font", F3); b.add_theme_font_size_override("font_size", int(16 * big)); b.add_theme_constant_override("line_spacing", -3)
 	var n := sb(Color(0, 0, 0, 0), Color(INK, 0.35), 0, 3); n.border_width_bottom = 2; b.add_theme_color_override("font_disabled_color", INK); for q in ["normal", "hover", "disabled"]: b.add_theme_stylebox_override(q, n)
 	b.add_theme_stylebox_override("pressed", sb(Color(RED, 0.3), RED, 0, 3)); for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(q, INK)
 	b.resized.connect(func():  # длинное имя не обрезать, а уменьшить
-		var fs := int(16 * big); while fs > 10 and maxf(F2.get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, F2.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) > b.size.x - 7: fs -= 1
+		var fs := int(16 * big); while fs > 10 and maxf(F3.get_string_size(val, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, F3.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) > b.size.x - 7: fs -= 1
 		if fs != b.get_theme_font_size("font_size"): b.add_theme_font_size_override("font_size", fs))
 	b.pressed.connect(func(): D.lg("  СПРОСИЛ", b.text, 1.5); b.add_theme_color_override("font_color", Color("#8c2415")); cb.call()); return b
 func paper(kind: String, title: String, ns: Array) -> Paper:
@@ -221,21 +223,21 @@ func slip_off() -> void:
 func card(title: String, body: String, opts: Array, cls := "", art: Control = null) -> Variant:
 	if modal.visible and modal.has_meta("w"): modal.get_meta("w").done()
 	for c in modal_c.get_children(): modal_c.remove_child(c); c.queue_free()
-	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "pp", 20)
+	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "book" if "book" in cls else "sheet", 22)
 	if dark: p.add_theme_stylebox_override("panel", sb(Color("#120d0b"), AMBER, 3, 20))
 	card_w = 960.0 if art else 760.0 if body.length() > 300 else 560.0; card_t = []; var w := minf(safe.size.x - 36, card_w if land else 560.0); card_p = p; card_s = null; p.mouse_filter = MOUSE_FILTER_PASS; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
-	var h := _lab(34, RED if not dark else AMBER, true); h.text = title; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.add_theme_constant_override("line_spacing", -6); v.add_child(h)
+	var h := _lab(34, RED if not dark else AMBER, true); h.text = title; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.add_theme_constant_override("line_spacing", -6); v.add_child(h); h.visible = title != ""; if not dark and title != "": v.add_child(Book.rule())
 	var side := BoxContainer.new(); if art: card_t = [side]; if art.has_meta("turn"): card_t.append(art)
 	if not art: side.vertical = true
 	_card_turn(); if art: art.size_flags_vertical = SIZE_SHRINK_BEGIN; art.size_flags_stretch_ratio = 1.15
 	if art: side.add_child(art)
 	if body != "":
-		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); r.size_flags_horizontal = SIZE_EXPAND_FILL; side.add_child(r)
+		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(22 * big)); r.add_theme_font_size_override("bold_font_size", int(22 * big)); r.add_theme_font_override("bold_font", head); r.add_theme_constant_override("line_separation", 3); r.size_flags_horizontal = SIZE_EXPAND_FILL; side.add_child(r)
 	if side.get_child_count(): side.size_flags_horizontal = SIZE_EXPAND_FILL; card_b = side; card_s = ScrollContainer.new(); card_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; card_s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE; card_s.add_child(side); v.add_child(card_s); more = Control.new(); more.mouse_filter = MOUSE_FILTER_IGNORE; more.draw.connect(_draw_more.bind(more)); p.add_child(more)
 	else: side.free()
 	var wt := Wait.new(); var gr: Container = v
 	if land and (opts.size() > 2 or opts.size() > 1 and body.length() > 300): gr = GridContainer.new(); gr.set("columns", 2); card_g = gr; gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
-	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
+	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", "") if dark else o.get("c", "").replace("go", "ink"), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
 	if "bottom" in cls: # сцена важнее листа: лица видны над ним или сбоку
 		card_w = 420.0; card_h = VBoxContainer.new(); card_h.mouse_filter = MOUSE_FILTER_IGNORE; card_h.alignment = BoxContainer.ALIGNMENT_END; card_h.add_child(p); modal_c.add_child(card_h); _card_low()
 	else: modal_c.add_child(p)
@@ -307,7 +309,7 @@ func _btn_draw(r: Rect2, t: String, s: String, off: bool, c: Color, ic := "") ->
 	var x := r.position.x + 8; var w := r.size.x - 16; var tall := r.size.x < 130 and r.size.y > 60; var i := Icon.t(ic) if ic != "" else null
 	if tall and i: # узкая: значок, название, под ним заряд
 		var up := 14.0 if s != "" else 0.0; var ih := r.size.y - 38 - up; ih = minf(36, ih); walk.draw_texture_rect(i, Rect2(r.get_center().x - ih / 2, r.position.y + 7, ih, ih), false, col); walk.draw_string(head, Vector2(x, r.end.y - 11 - up), t, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(t, head, int(19 * big), w), col)
-		if s != "": walk.draw_string(F2, Vector2(x, r.end.y - 10), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(14 * big), w), Color(col, 0.85))
+		if s != "": walk.draw_string(F2, Vector2(x, r.end.y - 10), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(17 * big), w), Color(col, 0.85))
 		return
 	if i: walk.draw_texture_rect(i, Rect2(x + 6, r.get_center().y - 18, 36, 36), false, col); walk.draw_line(Vector2(x + 49, r.position.y + 14), Vector2(x + 49, r.end.y - 14), Color(col, 0.4), 1.5); x += 54; w -= 54
 	var L := [t]; var fs := int(24 * big)
@@ -316,4 +318,4 @@ func _btn_draw(r: Rect2, t: String, s: String, off: bool, c: Color, ic := "") ->
 	for l in L: fs = mini(fs, hud.fit(l, head, fs, w))
 	var low := r.size.y < 64; var y := r.get_center().y + fs * 0.34 - (L.size() - 1) * fs * 0.52 - ((7 if low else 9) if s != "" else 0)
 	for l in L: walk.draw_string(head, Vector2(x, y), l, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col); y += fs * 1.04
-	if s != "": walk.draw_string(F2, Vector2(x, r.get_center().y + (17 if low else 22)), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(15 * big), w), Color(col, 0.85))
+	if s != "": walk.draw_string(F2, Vector2(x, r.get_center().y + (17 if low else 22)), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(18 * big), w), Color(col, 0.85))
