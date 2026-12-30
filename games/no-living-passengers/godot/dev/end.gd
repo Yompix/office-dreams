@@ -5,6 +5,7 @@ func run(T: Node) -> void:
 	for i in 4: g.G.cab.append({"p": [], "lock": false})
 	for i in 3: var p := Folk.random("H", g.G); p.seat = 0; g.G.cab[i].p.append(p)
 	for k: String in str(D.args.get("home", "")).split(",", false): g.G.home[k] = 1
+	if D.args.has("truth"): g.G.timTruth = int(D.args.truth) # 3 встретились, 4 погибла Эбба, 5 погиб Тим
 	if D.args.has("lever"): g.G.found["lever"] = 1
 	if D.args.has("hunt"): g.by_hunt = true; g.hunter = D.args.hunt
 	if D.args.has("card"): # только бланк и меню концовок
