@@ -89,8 +89,10 @@ func _pick(i: int) -> void:
 		else: game.play_new()
 	elif id == "wipe": game.play_new()
 	elif id == "back": open("main")
-	elif id == "cont": game.play_cont()
-	elif id == "retry": game.play_cont("chk")
+	elif id in ["cont", "retry"]:
+		var from: String = "save" if id == "cont" else "chk"
+		if D.load_k(from) is Dictionary: game.play_cont(from)
+		else: open("main") # сохранения уже нет: меню не должно застыть
 func _about() -> void:
 	for c in shelf.get_children(): c.queue_free()
 	shelf.scroll_vertical = 0; var ui: UI = game.ui; var m := MarginContainer.new(); m.size_flags_horizontal = SIZE_EXPAND_FILL; for q in ["left", "right", "top", "bottom"]: m.add_theme_constant_override("margin_" + q, 18)

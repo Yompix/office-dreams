@@ -74,8 +74,9 @@ func staal() -> void:
 	await g.say(p, c.hi[1], true); if my != g.run: return
 	await g._hand_over(a, "hp", "p", false); if my != g.run: return
 	await g.say(p, c.hi[2], true); if my != g.run: return
+	if G.strikes > 1 and G.tea < 1: G.tea = 1; g.ui.slip(D.t("ТЕРМОС"), D.t("Густав сунул его тебе за пазуху. Ещё горячий.")) # с двумя выговорами честный выдох может снять с поезда: выход есть всегда
 	var n: int = G.home.size(); var w: Wait = Wait.new(); g.ui.clr(); g.ui.add(g.ui.note(D.t("Комендант ждёт. Пара изо рта у тебя нет.")))
-	g.ui.add(g.ui.grid([g.ui.btn(D.t("Дыхнуть честно"), "go", func(): w.done(1), D.t("за тебя поручатся: %d") % n if n > 2 else D.t("мало людей, будет выговор"), false, "glass"), g.ui.btn(D.t("Пар из термоса"), "", func(): w.done(2), D.t("минус чай, с собой только трое") if G.tea else D.t("чая нет"), G.tea < 1, "tea")]))
+	g.ui.add(g.ui.grid([g.ui.btn(D.t("Дыхнуть честно"), "go", func(): w.done(1), D.t("за тебя поручатся: %d") % n if n > 2 else D.t("мало людей, будет выговор") if G.strikes < 2 else D.t("третий выговор, снимут с поезда"), false, "glass"), g.ui.btn(D.t("Пар из термоса"), "", func(): w.done(2), D.t("минус чай, пустят троих") if G.tea else D.t("чая нет"), G.tea < 1, "tea")]))
 	var v: int = await w.val(); if my != g.run: return
 	g.ui.clr(); G.glass = v; breath(v == 1); await g.wait_s(2.6); if my != g.run: return
 	if v == 2:
@@ -106,12 +107,15 @@ func reunion(a: Dictionary) -> void:
 		g.X = x; g.Z = z; g.look_at_p(a)
 	else: g.G.timTruth = 3
 	g.G.mercy += 1; a.p.merge(S.met[k], true) # нашли друг друга: больше не ищут
+func late() -> bool: return g.sv.is_empty() or g.sv.over # стоянка кончилась, пока он говорил
 ## поручитель: слова пассажира, потом ответ из-за верёвки. true — странность
 func vouch(p: Dictionary, a: Dictionary) -> bool:
 	if not p.has("vouch") or not p.vouch is Array: var bad := Folk.r0(p) and randf() < 0.75; p.vouch = Folk.deal("vouchR" if bad else "vouchH", S.vouchR if bad else S.vouchH); p.vodd = bad
-	var my: int = g.run; var V: Array = p.vouch; var odd: bool = p.get("vodd", p.get("key", "") in ["doctor", "groom"]); await g.say(p, V[0], true); if my != g.run: return odd
+	var my: int = g.run; var V: Array = p.vouch; var odd: bool = p.get("vodd", p.get("key", "") in ["doctor", "groom"]); await g.say(p, V[0], true); if my != g.run or late(): return odd
 	var gen: String = str(V[2]).left(1) if V.size() > 2 else "m"; var L: Array = g.act.filter(func(q): return q.p.get("st", "") == "loc" and q.p.get("key", "") != "staal" and q.p.g == gen and not q.p.has("key"))
-	if V[1] == "": Snd.fx("wind"); await g.wait_s(1.0); await g.say("", D.t("За верёвкой никто не отзывается."), true); return true
+	if V[1] == "":
+		Snd.fx("wind"); await g.wait_s(1.0); if my != g.run or late(): return true
+		await g.say("", D.t("За верёвкой никто не отзывается."), true); return true
 	if L.size(): var q: Dictionary = L[0]; var x: float = g.X; var z: float = g.Z; g.X = q.x; g.Z = 4.7; g.look_at_p(q); q.act = "show"; var nm: String = q.p.name; q.p.name = D.t("Из-за верёвки"); await g.say(q.p, Folk.fem(V[1], p.g), true, vo(V[2] if V.size() > 2 else Folk.voice(q.p).id, q.p.g)); q.p.name = nm; q.act = ""; g.X = x; g.Z = z; if my == g.run: g.look_at_p(a)
 	else: await g.say(D.t("Из-за верёвки"), Folk.fem(V[1], p.g), true, vo(V[2] if V.size() > 2 else gen + "2", gen))
 	return odd
@@ -191,20 +195,22 @@ func round_stop() -> void:
 
 # ================= ПРИЧАЛ =================
 func quay() -> Array: # свои, пара безымянных, которых тоже довёз, и двое чужих
-	reset(); extra = []; called = 0; var G: Dictionary = g.G; if G.timTruth == 3 and G.home.has("tolik"): G.home["ebba"] = 1 # нашли друг друга, на причале стоят вдвоём
+	reset(); extra = []; called = 0; boat = []; var G: Dictionary = g.G; if G.timTruth == 3 and G.home.has("tolik"): G.home["ebba"] = 1 # нашли друг друга, на причале стоят вдвоём
 	var L: Array = by_order().filter(func(k): return k != "ebba" or G.timTruth != 1)
 	var o := []; for k: String in L: var p := own(k, 6); p.st = "wait"; p.seen = true; if o.size() < 8: o.append(p)
 	elif G.glass != 2: extra.append(p)
 	for i in clampi(int(G.saved) - G.home.size(), 0, 2 if G.glass != 2 else maxi(0, 3 - o.size())): var p := Folk.random("H", G); p.st = "wait"; o.append(p)
+	nobody = o.is_empty()
 	for i in 2: var p := Folk.random("R", G); p.signs["breath"] = 1; p.st = "wait"; o.append(p)
 	var K: Array = o.filter(func(p): return p.has("key") and p.key != "tolik"); if K.size() > 1: var k: Dictionary = Folk.pick(K); var t: Dictionary = o[-1]; t.name = k.name; t.look = k.look; t.g = k.g; t.tw = 1 # двойник: то же лицо и имя, а пара изо рта нет
 	return Folk.mix(o)
+var boat := []; var nobody := false
 func full3() -> bool: return g.G.glass == 2 and aboard() >= 3 # выпустили по термосу: Стааль отпустила только троих
 func aboard() -> int: return g.humans().size() + extra.size()
 func call_in(a: Dictionary) -> void:
 	var my: int = g.run; var p: Dictionary = a.p; g.look_at_p(a); var r := Folk.r0(p); var no: bool = not r and full3(); var t: String = S.quay.twin if p.has("tw") else Folk.deal("quayR", S.quay.stranger) if r else S.quay.full if no else S.quay.hi.get(p.key, S.quay.know) if p.has("key") else S.quay.anon
 	await g.say(p, t); if my != g.run: return
-	a.act = ""; if no: p.st = "out"; p.final = true; return # сам доберётся, никто его не бросил
+	a.act = ""; if no: p.st = "out"; p.final = true; boat.append(p.get("key", "")); return # сам доберётся, никто его не бросил
 	if r: g.G.stat["let"] = 1 # впустил чужого
 	p.st = "in"; p.req = ""; var ok := false
 	for c in g.G.cab: if c.p.size() < 2: p.seat = 1 if c.p.any(func(x): return x.seat == 0) else 0; c.p.append(p); ok = true; break
@@ -383,17 +389,17 @@ func morning() -> void:
 		if not on.has(h[1]): on[h[1]] = 1; L.append(S.dawn7[h[1]] % h[0])
 		elif not more.has(h[0]): more.append(h[0])
 	if more.size(): L.append(S.dawn7.more % ", ".join(more))
-	if called == 0: L.append(S.dawn7.solo)
+	if called == 0 and (g.humans().size() or extra.size()): L.append(S.dawn7.solo)
 	for p in g.G.stat.killed.slice(0, 3): L.append(S.dawn7.lost % p.name)
 	for x in g.riders(): L.append(D.t("• %s: полка пуста, на ней иней. Это был не человек.") % x.p.name)
 	var all: bool = g.G.stat.killed.is_empty() and not g.G.stat.has("let"); await g.ui.card(S.dawn7.all if all else S.dawn7.some, "%s\n\n%s" % [S.dawn7.d if all else S.dawn7.d2, "\n".join(L)], [{"t": D.t("Дальше"), "c": "go"}])
 ## рассвет: Нора подаёт стекло
 func dawn() -> void:
-	var my: int = g.run; var G: Dictionary = g.G; if g.humans().size() or extra.size(): await morning(); if my != g.run: return
+	var my: int = g.run; var G: Dictionary = g.G; if g.humans().size() or extra.size() or G.stat.killed.size(): await morning(); if my != g.run: return
 	await g.ui.fade(true); if my != g.run: return
 	g.ui.slip_p.visible = false
 	var on: Array = g.humans().map(func(x): return x.p.get("key", "")) + extra.map(func(p): return p.get("key", ""))
-	for k in G.home.keys(): if not k in on: G.home.erase(k) # на берегу ждут только те, кто доехал
+	for k in G.home.keys(): if not k in on and not k in boat and not (G.glass == 2 and G.timTruth == 3 and k in ["tolik", "ebba"]): G.home.erase(k) # на берегу только те, кто доехал, и те, кого Стааль не пустила: они добрались на лодке
 	if G.timTruth == 3 and not G.home.has("tolik"): G.timTruth = 5
 	var v := Folk.story("vera7", 4); Snd.music("sea"); var s: Vector2 = World.seat(0)[0]; var nv: Dictionary = g.man(v, s.x, s.y, {"pose": "sit", "look": "vera7g", "doc": "ht", "gy": 84.0 if g.ui.land else 130.0}); g.set_shot({"room": "w7", "wide": false, "actors": [nv], "st": {"doors": {0: 1.0}, "amb": 0.2, "view": 1}, "cam": g.still(6.62, 1.42, 1.95, atan2(s.x - 6.62, s.y - 1.95), -0.2, 0.7)}); g.ui.clr(); g.top(D.t("Утро")); await g.ui.fade(false); if my != g.run: return
 	await g.say("", "%s %s" % [S.last.dawn, S.last.frost if G.get("coal8", 0) else S.last.cold if G.heat <= 0.0 else S.last.warm], true); if my != g.run: return

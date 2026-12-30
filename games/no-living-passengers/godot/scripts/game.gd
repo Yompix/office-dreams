@@ -478,7 +478,7 @@ func station() -> void:
 	if N < S.sellers.size() and S.sellers[N]: # живой продавец за прилавком, на каждой станции свой
 		var c: Dictionary = S.sellers[N]; act.append(man({"key": c.key, "look": c.get("look", c.key), "name": c.name, "g": c.g, "id": "sell", "sd": 31 + N, "rider": N == 2, "kind": true, "st": "sell", "seen": true, "bye": 0}, sp.seller[0], sp.seller[1], {"room": "perron", "y": sp.seller[2], "face": PI, "puff": N != 2, "tracks": false}))
 	for a in act: a.home = Vector2(a.x, a.z)
-	mine = {}; mv = {}; room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона. Назовётся Норой, спроси про собаку.") if N == 4 else S.tasks["p%d" % N if N > 4 else "p"]; low_batt = false; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
+	mine = {}; mv = {}; room = "perron"; X = 2.1; Z = 1.0; yaw = 0.95; pitch = 0; goal = {}; hold = ""; beam = 0; items = []; doors = {}; task = D.t("Кто-то копает снег в конце перрона. Назовётся Норой, спроси про собаку.") if N == 4 else S.tasks.p6n if N == 6 and a3.nobody else S.tasks["p%d" % N if N > 4 else "p"]; low_batt = false; on = true; busy = true; hunting = false; talk_p = {}; T = 0; cut = true; shot = {}; focus = {}; zoom = Callable(); kills = []
 	tick_f = _perron_tick; spots_f = _perron_spots; ui.chips_clr(); ui.clr(); top(S.stations[N], true); Snd.music("st%d" % [0, 1, 2, 3, 4, 0, 3][N]); Snd.fx("steam"); Snd.fx("wind", 1.0); await ui.fade(false)
 	if my != run: return
 	for t in S.nights[N].radio.slice(0, 1 if learn else 9): # остальное скажут, когда до этого дойдёт дело
@@ -542,7 +542,7 @@ func _perron_spots() -> Array:
 	var o := []; var N: int = G.night; var left := false
 	for a in act: if a.room == "perron" and a.p.st == "wait" and (guide.only < 0 or a.p.id == guide.only): left = true; o.append({"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": S.quay.call, "s": a.p.name if a.p.has("key") or a.p.has("tw") else S.quay.some, "my": 2.0, "r": 1.9, "mark": a.p.has("key") or a.p.has("tw"), "go": a3.call_in.bind(a)} if N == 6 else {"id": "p%d" % a.p.id, "x": a.x, "z": a.z, "y": 1.3, "t": D.t("Проверить: ") + a.p.name if a.p.get("seen") else D.t("Проверить"), "s": "" if a.p.get("seen") else D.t("посмотреть документы"), "my": 2.0, "r": 1.9, "mark": not a.p.get("seen", false), "go": meet.bind(a)})
 	if guide.only >= 0: return o
-	o.append({"id": "door", "x": 2.0, "z": 0.0, "y": 1.4, "t": D.t("Отправить поезд"), "s": (D.t("трое в вагоне, больше нельзя") if a3.full3() else S.quay.wait if a3.ours_left() else S.quay.aboard) if N == 6 else D.t("не все проверены") if left else D.t("все проверены"), "pri": 0.3, "go": _send_train.bind(a3.ours_left() if N == 6 else left)})
+	o.append({"id": "door", "x": 2.0, "z": 0.0, "y": 1.4, "t": D.t("Отправить поезд"), "s": (D.t("трое в вагоне, больше нельзя") if a3.full3() else S.quay.wait if a3.ours_left() else S.quay.none if a3.nobody else S.quay.aboard) if N == 6 else D.t("не все проверены") if left else D.t("все проверены"), "pri": 0.3, "go": _send_train.bind(a3.ours_left() if N == 6 else left)})
 	if N == 6: return o
 	var sp: Dictionary = rm().spots; o.append({"id": "board", "x": sp.board[0], "z": sp.board[1], "y": 1.4, "t": D.t("Доска объявлений"), "s": D.t("прочитано") if G.poster == N else "", "mark": G.poster != N, "my": 2.1, "go": func(): G.poster = N; await look_still("poster%d" % N, "night", S.posters[N])})
 	if coal_left: o.append({"id": "coal", "x": sp.coal[0], "z": sp.coal[1], "y": 0.5, "t": D.t("Набрать угля"), "s": D.t("займёт 8 с"), "go": _dig.bind(Vector3(sp.coal[0], 0.42, sp.coal[1]))})
@@ -1457,9 +1457,9 @@ func finale() -> void:
 	if G.vera == "vera1": await scare("vera1"); if my == run: ending("fake")
 	if G.vera != "vera7": if my == run and G.vera == "": ending("loop")
 func ending(k: String) -> void:
-	lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
+	aim_l = false; lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); if my != run: return # вышел в меню, пока темнело: сохранение цело
+	ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
 	Snd.music("sea" if k in ["sea", "keeper"] else "st4"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
-	if my != run: return
 	fin = Finale.new(); await fin.play(self, k); fin = null
 	if my != run: return
 	if k == "sea": set_shot({"room": "sea", "wide": true, "actors": [], "cam": still(5.8, 1.7, 2.4, 0.0, 0.02, 1.0)})
@@ -1521,7 +1521,7 @@ func splash() -> void:
 	if not await on_at.call(0.3): return
 	splash_on = false; title()
 func title() -> void:
-	lit = false; dim = false; reading = false; Snd.hold = false; scaring = false; scare_t = -1.0; ui.show_full("", 0); ui.slip_off(); w3.no_prints()
+	aim_l = false; lit = false; dim = false; reading = false; Snd.hold = false; scaring = false; scare_t = -1.0; ui.show_full("", 0); ui.slip_off(); w3.no_prints()
 	Snd.gen += 1; run += 1; G = {}; sv = {}; mine = {}; on = false; busy = false; talk_p = {}; hunting = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.modal.visible = false; ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.info.visible = false; ui.stamp_l.visible = false; ui.set_shut(1); ui.fade(false); zoom = Callable(); Snd.duck(1); var L := []; var q := [["zoya", 4.4, 2.5], ["miner", 6.0, 3.0], ["singer", 7.6, 2.5], ["prof", 9.4, 3.2], ["gleb", 11.0, 2.6]]
 	for i in 5: L.append({"key": "t%d" % i, "look": q[i][0], "sd": i + 2, "x": q[i][1], "z": q[i][2], "pose": "stand", "puff": i != 2, "still": i == 2, "tracks": i != 2, "size": 1.0, "p": {}})
 	var sv: Variant = D.load_k("save"); var at: int = clampi(int(sv.get("night", 0)), 0, 6) if sv is Dictionary else 0 # в меню — та станция, до которой доехали

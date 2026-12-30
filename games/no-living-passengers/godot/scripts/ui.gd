@@ -110,7 +110,7 @@ func layout() -> void:
 		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size
-	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0); card_p.size.x = 0; _card_low() # экран повернули при открытой карточке
+	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): _card_turn(); card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0); card_p.size.x = 0; _card_low() # экран повернули при открытой карточке
 	pad_h = 258.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 198, 276, 76); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 134, s.end.y - 198, 118, 86); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
 	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 184, s.end.y - 142, 170, 60)  # под мышь — меньше
@@ -204,7 +204,7 @@ func paper(kind: String, title: String, ns: Array) -> Paper:
 	var p := Paper.new(kind, 9); p.size_flags_horizontal = SIZE_EXPAND_FILL; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 1); p.add_child(v); var h := _lab(21, Color("#8c2415"), true); h.text = title; v.add_child(h); for n in ns: v.add_child(n)
 	return p
 
-var card_p: PanelContainer; var card_s: ScrollContainer; var card_b: Container; var card_w := 560.0; var card_h: VBoxContainer; var more: Control
+var card_p: PanelContainer; var card_s: ScrollContainer; var card_b: Container; var card_w := 560.0; var card_h: VBoxContainer; var card_t := []; var card_g: GridContainer; var more: Control
 func card_close() -> void: # «назад» и Esc закрывают журнал
 	for b: Button in modal_c.find_children("*", "Button", true, false): b.pressed.emit(); return
 ## длинный текст листается внутри листа, а кнопки всегда видны
@@ -223,17 +223,18 @@ func card(title: String, body: String, opts: Array, cls := "", art: Control = nu
 	for c in modal_c.get_children(): modal_c.remove_child(c); c.queue_free()
 	var dark := "dark" in cls; var ink := CREAM if dark else INK; var p: PanelContainer = PanelContainer.new() if dark else Paper.new("note" if "paper" in cls else "pp", 20)
 	if dark: p.add_theme_stylebox_override("panel", sb(Color("#120d0b"), AMBER, 3, 20))
-	card_w = 960.0 if art and land else 760.0 if land and body.length() > 300 else 560.0; var w := minf(safe.size.x - 36, card_w); card_p = p; card_s = null; p.mouse_filter = MOUSE_FILTER_PASS; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	card_w = 960.0 if art else 760.0 if body.length() > 300 else 560.0; card_t = []; var w := minf(safe.size.x - 36, card_w if land else 560.0); card_p = p; card_s = null; p.mouse_filter = MOUSE_FILTER_PASS; p.custom_minimum_size.x = w; var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
 	var h := _lab(34, RED if not dark else AMBER, true); h.text = title; h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; h.add_theme_constant_override("line_spacing", -6); v.add_child(h)
-	var side: Container = HBoxContainer.new() if art and land else VBoxContainer.new(); side.add_theme_constant_override("separation", 18 if art and land else 10)
-	if art and land: art.size_flags_vertical = SIZE_SHRINK_BEGIN; art.size_flags_stretch_ratio = 1.15
+	var side := BoxContainer.new(); if art: card_t = [side]; if art.has_meta("turn"): card_t.append(art)
+	if not art: side.vertical = true
+	_card_turn(); if art: art.size_flags_vertical = SIZE_SHRINK_BEGIN; art.size_flags_stretch_ratio = 1.15
 	if art: side.add_child(art)
 	if body != "":
 		var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = body; r.mouse_filter = MOUSE_FILTER_IGNORE; r.add_theme_color_override("default_color", ink); r.add_theme_font_size_override("normal_font_size", int(18 * big)); r.add_theme_font_size_override("bold_font_size", int(18 * big)); r.add_theme_font_override("bold_font", F2); r.add_theme_constant_override("line_separation", 3); r.size_flags_horizontal = SIZE_EXPAND_FILL; side.add_child(r)
 	if side.get_child_count(): side.size_flags_horizontal = SIZE_EXPAND_FILL; card_b = side; card_s = ScrollContainer.new(); card_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; card_s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE; card_s.add_child(side); v.add_child(card_s); more = Control.new(); more.mouse_filter = MOUSE_FILTER_IGNORE; more.draw.connect(_draw_more.bind(more)); p.add_child(more)
 	else: side.free()
 	var wt := Wait.new(); var gr: Container = v
-	if land and (opts.size() > 2 or opts.size() > 1 and body.length() > 300): gr = GridContainer.new(); gr.set("columns", 2); gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
+	if land and (opts.size() > 2 or opts.size() > 1 and body.length() > 300): gr = GridContainer.new(); gr.set("columns", 2); card_g = gr; gr.add_theme_constant_override("h_separation", 8); v.add_child(gr)
 	for o: Dictionary in opts: gr.add_child(btn(o.t, o.get("c", ""), func(): _leave(p); modal.visible = false; wt.done(o.get("v")), o.get("s", ""), o.get("d", false)))
 	if "bottom" in cls: # сцена важнее листа: лица видны над ним или сбоку
 		card_w = 420.0; card_h = VBoxContainer.new(); card_h.mouse_filter = MOUSE_FILTER_IGNORE; card_h.alignment = BoxContainer.ALIGNMENT_END; card_h.add_child(p); modal_c.add_child(card_h); _card_low()
@@ -243,6 +244,9 @@ func card(title: String, body: String, opts: Array, cls := "", art: Control = nu
 	D.lg("КАРТОЧКА", title + " | " + body + " | кнопки: " + ", ".join(opts.map(func(o: Dictionary) -> String: return o.t)), 1.0 + body.length() / 18.0); var got: Variant = await wt.val(); D.lg("  ВЫБРАЛ", str(got), 1.0); return got
 
 ## закрытый лист соскальзывает вниз, пока игра уже идёт дальше
+func _card_turn() -> void: # боком картинка и текст стоят рядом, стоя — друг под другом; телефон могут повернуть при открытом листе
+	for b in card_t: if is_instance_valid(b): b.vertical = not land; b.add_theme_constant_override("separation", 18 if land else 10)
+	if is_instance_valid(card_g): card_g.columns = 2 if land else 1
 func _card_low() -> void:
 	if not is_instance_valid(card_h) or card_h.is_queued_for_deletion(): return
 	card_h.custom_minimum_size = Vector2(safe.size.x - 24, safe.size.y - 24); card_p.size_flags_horizontal = SIZE_SHRINK_END if land else SIZE_SHRINK_CENTER; card_p.custom_minimum_size.x = minf(safe.size.x - 36, card_w if land else 560.0)
