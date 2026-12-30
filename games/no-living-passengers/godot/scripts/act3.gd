@@ -187,7 +187,7 @@ func round_stop() -> void:
 	else:
 		G.heat = maxf(0.05, G.heat - 0.6); Snd.fx("breath"); await g.say(a.p, S.round.me, true); if my != g.run: return
 		a.act = ""
-	G.mercy += 0.5; round_end(); g.ui.slip(D.t("ОБХОД ОКОНЧЕН"), D.t("%s дышит. Доктор вернулся на место.") % r.v.p.name.split(" ")[0])
+	G.mercy += 0.5; round_end(); g.ui.slip(D.t("ОБХОД ОКОНЧЕН"), D.t("%s дышит. Доктор возвращается на место.") % r.v.p.name.split(" ")[0])
 
 # ================= ПРИЧАЛ =================
 func quay() -> Array: # свои, пара безымянных, которых тоже довёз, и двое чужих
@@ -269,7 +269,7 @@ func can_help(post: String) -> Array:
 	if post == "door" and o.is_empty() and g.G.locks < 1 and not used.has("vera7"): for a in g.act: if a.has("nora"): o.append(a.p) # больше некому: встаёт сама
 	return o
 func panel() -> void:
-	var my: int = g.run; var post: String = wave.post; var G: Dictionary = g.G; var q: Array = POST[post]; await g.face(clampf(q[0] - (1.0 if post == "door" else 0.0), 0.6, 15.0), 0.62 if post in ["stove", "light"] else 0.75, Vector3(q[0] + (1.0 if post == "door" else 3.0 if post == "people" else 0.01), 1.45 if post == "people" else q[2], q[1])); if my != g.run: return
+	var my: int = g.run; var post: String = wave.post; var G: Dictionary = g.G; var q: Array = POST[post]; await g.face(clampf(q[0] - (1.0 if post == "door" else 0.0), 0.6, 15.0), 0.62 if post in ["stove", "light"] else 0.75 if not g.ui.land else 0.25 if post == "door" else 0.4, Vector3(q[0] + (1.0 if post == "door" else 3.0 if post == "people" else 0.01), 1.45 if post == "people" else q[2], q[1])); if my != g.run: return
 	var w: Wait = Wait.new(); var B := []; g.ui.clr(); g.ui.add(g.ui.note(S.post.note[post]))
 	for p: Dictionary in can_help(post).slice(0, 5): B.append(g.ui.btn(S.post.call % p.name.split(" ")[0], "go", func(): w.done(p), D.t("поможет один раз"), false, "talk"))
 	var pay: Array = S.post.pay["block" if post == "people" and G.tea < 1 else post]; var off: bool = {"door": G.locks < 1, "stove": G.coal < 1, "light": G.batt < 1, "people": false}[post]; B.append(g.ui.btn(pay[0], "", func(): w.done("pay"), pay[1] if not off else D.t("нет в запасе"), off, {"door": "locks", "stove": "coal", "light": "batt", "people": "tea" if G.tea else "hands"}[post]))
@@ -308,9 +308,12 @@ func paid() -> void:
 	var my: int = g.run; var post: String = wave.post; var G: Dictionary = g.G
 	match post:
 		"door":
-			G.locks -= 1; await g.hand("l", Vector3(15.7, 1.05, 0.75), 0.0, 1.0, 0.35); if my != g.run: return
+			G.locks -= 1; if g.ui.land: await g.face(g.X, 0.75, Vector3(16.6, 1.3, 0.75), 0.2); if my != g.run: return
+			await g.hand("l", Vector3(15.7, 1.05, 0.75), 0.0, 1.0, 0.35); if my != g.run: return
 			await g.wait_s(0.35); if my != g.run: return
-			g.mv.d1 = 0.0; things = [{"id": "lock", "x": 15.93, "y": 1.02, "z": 0.75, "ya": -PI / 2, "t": "lock"}]
+			var gh: Dictionary = wave.get("gh", {}); if not gh.is_empty(): var x0: float = gh.x; g.create_tween().tween_method(func(k: float): gh.x = x0 + k, 0.0, 0.9, 0.16) # створка выталкивает его в тамбур
+			await g.swing("d1", 0.0, 0.18); if my != g.run: return
+			banish(); things = [{"id": "lock", "x": 15.93, "y": 1.02, "z": 0.75, "ya": -PI / 2, "t": "lock"}]
 		"stove": await g._coal(); if my != g.run: return
 		"light": G.batt -= 1; Snd.fx("click"); g.aim_l = true; await g.wait_s(1.0); g.aim_l = false; if my != g.run: return
 		"people" when G.tea > 0:
@@ -322,8 +325,13 @@ func paid() -> void:
 func serve() -> void:
 	var my: int = g.run; var L: Array = g.act.filter(func(a): return a.get("leave", 0) and a.has("cab")); if L.is_empty(): return
 	L.sort_custom(func(a, b): return absf(a.x - g.X) < absf(b.x - g.X)); var a: Dictionary = L[0]; a.way = []; a.moving = false; a.lift = 0; a.pose = "stand"; a.fix = true; g.X = a.x - 1.35; g.Z = 0.72; a.z = 0.75; a.face = -PI / 2; g.cut = true; g.look_at_p(a); for i in range(1, L.size()): var q: Dictionary = L[i]; q.way = []; q.moving = false; q.lift = 0; q.fix = true; q.x = a.x + 0.5 + 0.5 * i; q.z = 0.85 if i % 2 else 0.5; q.face = -PI / 2
-	a.act = "ask"; await g.reach_out(a, "c", 0.0, 1.0, 0.45); if my != g.run: return
-	Snd.fx("tea"); a.act = "keep"; await g.reach_out(a, "", 1.0, 0.0, 0.3); g.mine = {}; await g.wait_s(1.2)
+	if not g.ui.land: a.cam.x = a.x - 1.65 # в узком кадре видно и руку, и кружку
+	if g.ui.land: g.create_tween().tween_method(func(k: float): a.dip = k, 0.0, -0.3, 0.3) # взгляд на руки
+	a.act = "ask"; await g.wait_s(0.4); if my != g.run: return
+	await g.reach_out(a, "c", 0.0, 1.0, 0.45); if my != g.run: return
+	Snd.fx("tea"); a.act = "keep"; await g.reach_out(a, "", 1.0, 0.0, 0.3); g.mine = {}
+	if g.ui.land: g.create_tween().tween_method(func(k: float): a.dip = k, -0.3, 0.0, 0.4)
+	await g.wait_s(1.2)
 func clear() -> void: # напавших нет: дверь, лампы и люди на местах
 	var n := 1
 	banish()
@@ -363,10 +371,10 @@ func last() -> void:
 	things = []; g.mv.d1 = 0.0; g.cut = true; g.walk_view(); Snd.fx("door"); await g.ui.fade(false); if my == g.run: g.ui.slip(L.gave[0] if v else L.shut[0], L.gave[1] if v else L.shut[1])
 ## ставит ведро с углём к их ногам
 func bucket() -> void:
-	var my: int = g.run; await g.face(12.6, 0.75, Vector3(13.55, 0.35, 0.75), 0.45); if my != g.run: return
-	var b := {"id": "coals", "x": 13.42, "y": 0.62, "z": 0.75, "ya": PI / 2, "t": "coals"}; things = [b, {"id": "shade", "x": 13.42, "y": 0.02, "z": 0.75, "ya": 0.0, "t": "shade"}]; var tw := g.create_tween(); tw.tween_method(func(y: float): b.y = y, 0.95, 0.62, 0.3); g.hand("q", Vector3(13.42, 0.88, 0.75), 0.0, 1.0, 0.3); await tw.finished; if my != g.run: return
-	tw = g.create_tween(); tw.tween_method(func(y: float): b.y = y, 0.62, 0.02, 0.6).set_trans(Tween.TRANS_SINE); await g.slide(Vector3(13.42, 0.28, 0.75), 0.0, 0.6); if my != g.run: return
-	Snd.fx("coal"); g.buzz(60); await g.hand("r", Vector3(13.42, 0.28, 0.75), 1.0, 0.0, 0.35); if my != g.run: return
+	var my: int = g.run; g.ui.slip_off(); await g.face(12.6, 0.75, Vector3(13.55, 0.35, 0.75), 0.45); if my != g.run: return
+	var b := {"id": "coals", "x": 13.42, "y": 0.62, "z": 0.75, "ya": PI / 2, "t": "coals"}; things = [b]; var tw := g.create_tween(); tw.tween_method(func(y: float): b.y = y, 0.95, 0.62, 0.3); g.hand("q", Vector3(13.42, 1.07, 0.75), 0.0, 1.0, 0.3); await tw.finished; if my != g.run: return
+	tw = g.create_tween(); tw.tween_method(func(y: float): b.y = y; if y < 0.12 and things.size() == 1: things.append({"id": "shade", "x": 13.42, "y": 0.02, "z": 0.75, "ya": 0.0, "t": "shade"}), 0.62, 0.02, 0.6).set_trans(Tween.TRANS_SINE); await g.slide(Vector3(13.42, 0.46, 0.75), 0.0, 0.6); if my != g.run: return
+	Snd.fx("coal"); g.buzz(60); await g.hand("r", Vector3(13.42, 0.46, 0.75), 1.0, 0.0, 0.35); if my != g.run: return
 	await g.wait_s(0.5)
 ## кто где держал вагон: карточка утра после осады
 func morning() -> void:

@@ -211,7 +211,7 @@ func sync(st: Dictionary, dt: float) -> void:
 		var tf: bool = mn.live and mn.key != ""; var q := project((figs[mn.key] as Fig).palm() if tf else mn.at); if tf: mn.at = (figs[mn.key] as Fig).palm()
 		if q.z > 0: # кончики пальцев приходят точно к чужой руке; рукав уходит за край кадра, а не обрывается в воздухе
 			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; u = maxf(u, minf((s.x - hit.x) / 540.0, (s.y - hit.y) / 520.0)); var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
-			mine.size = mine.texture.get_size() * u; mine.pivot_offset = an * u; mine.rotation = mn.get("r", 0.0); mine.position = hit - an * u + off; mine.position.x = maxf(mine.position.x, 4.0) # чужая рука ушла за край — нашу и бумагу всё равно видно
+			mine.size = mine.texture.get_size() * u; mine.pivot_offset = an * u; mine.rotation = mn.get("r", 0.0); mine.position = hit - an * u + off; mine.position.x = maxf(mine.position.x, 4.0 - (0.0 if mn.what in ["s", "s0", "x"] else 55.0) * u) # чужая рука ушла за край — нашу и бумагу всё равно видно
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":

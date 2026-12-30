@@ -14,6 +14,7 @@ norm = lambda t: re.sub(r'[^\w ]+', ' ', t.lower().replace('ё', 'е')).split()
 close = lambda a, b: difflib.SequenceMatcher(None, ' '.join(norm(a)), ' '.join(norm(b)), autojunk=False).ratio()
 def load(f, sr): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32)
 def trim(a):
+    if not len(a): return a # модель убили из-за памяти: реплику возьмёт следующий запуск
     e = np.sqrt(np.convolve(a * a, np.ones(640) / 640, 'same')); i = np.where(e > max(.006, e.max() * .03))[0]; return a[max(0, i[0] - 1900):i[-1] + 3200] if len(i) else a
 def f0(a): # высота голоса, Гц: чтобы персонаж не заговорил чужим голосом
     r = []; e = np.sqrt(np.mean(a ** 2))

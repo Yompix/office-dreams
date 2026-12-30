@@ -89,7 +89,7 @@ var sea_t := 0.0; var gull_t := 3.0
 # ================= МОРЕ =================
 func sea() -> void:
 	Snd.music("sea"); var v := hero("vera7"); var s: Array = World.seat(0); var home: Array = g.home_list()
-	plan("w7", [g.man(v, s[0].x, s[0].y, {"pose": "sit"})], still(6.25, 1.35, 1.75, s[0].x, 1.28, s[0].y, 0.72), {"doors": {0: 1.0}, "amb": 0.08}); g.ui.fade(false)
+	plan("w7", [g.man(v, s[0].x, s[0].y, {"pose": "sit"})], still(6.25, 1.35, 1.75, s[0].x, 1.05 if g.ui.land else 1.28, s[0].y, 0.72), {"doors": {0: 1.0}, "amb": 0.08}); g.ui.fade(false)
 	if not await w(0.7) or not await says(v, "sea_glass"): return
 	# капель: иней уходит со стекла, Густав закрывает печку
 	var gl := hero("gleb"); plan("w7", [g.man(gl, 2.84, 1.36)], dolly(Vector3(6.6, 1.5, 0.62), Vector3(5.1, 1.5, 0.56), Vector3(4.6, 1.5, 0.0), Vector3(2.7, 1.35, 1.36), 6.5, 1.0), {"view": 2, "amb": 0.22, "speed": 0.5, "heat": 0.35}); g.mv = {"sdoor": 1.0}; var q := {"t": 0.0, "d": 0.0}
@@ -175,15 +175,15 @@ func dog_prints() -> void:
 	var w3: World = g.w3; w3.no_prints(); for i in 13: for s: Array in [[5.25, 0.0], [6.35, 0.2]]: w3._print(s[0] + (0.08 if i % 2 else -0.08), 1.6 + i * 0.4 + s[1], 0.0, "x", true)
 	var p := Vector2(0.2, 1.2); for i in 30: var a := Vector2(5.8, 3.2) if p.x < 5.4 else Vector2(5.8, 7.2); var d := (a - p).normalized(); var side := Vector2(d.y, -d.x) * (0.05 if i % 2 else -0.05); p += d * 0.27; w3._print(p.x + side.x, p.y + side.y, atan2(d.x, d.y), "x", true, 0.42)
 ## человек у моря: свой жест и своя строка
-const ACT := {"singer": "show", "clerk": "show", "photog": "show", "beekeeper": "none", "operator": "shield", "barber": "none", "boatman": "ask", "sweep": "shield", "insurer": "none", "strongman": "none"}
+const ACT := {"singer": "show", "clerk": "show", "photog": "show", "beekeeper": "none", "operator": "", "barber": "none", "boatman": "ask", "sweep": "show", "insurer": "none", "strongman": "none"}
 const AT := [Vector2(3.4, 4.6), Vector2(8.9, 4.2), Vector2(12.2, 5.4), Vector2(1.2, 5.8)]
 func mum() -> bool: return g.G.timTruth in [0, 2] or g.G.timTruth == 3 and g.G.home.has("ebba") # мать Тима стоит с ним у моря
 func fate(k: String) -> String:
 	if k == "tolik" and not mum(): return g.S.cast.tolik.no
 	return g.S.ebba.truth if k == "ebba" and g.G.timTruth == 5 else g.S.fates[k]
 func meet(k: String, n: int) -> bool:
-	var p := hero(k); var at: Vector2 = AT[n % 4]; if k in ["swimmer", "bride"]: at.y = 8.6 if k == "swimmer" else 7.3
-	var a := man(p, at.x, at.y, {"tracks": true, "y": -0.32 if k == "swimmer" else 0.0, "face": 0.0, "fix": true, "act": ""}); a.erase("trail"); if k == "swimmer": a.tracks = false
+	var p := hero(k); var at: Vector2 = AT[n % 4]; if k in ["swimmer", "bride"]: at.y = 10.0 if k == "swimmer" else 9.2
+	var a := man(p, at.x, at.y, {"tracks": true, "y": -clampf((at.y - 7.4) * 0.11, 0.0, 0.9), "face": 0.0, "fix": true, "act": ""}); a.erase("trail"); if k == "swimmer": a.tracks = false
 	var A := [a]; var st := {}; if k == "tolik" and mum(): A.append(man(hero("ebba") if g.S.cast.has("ebba") else who("f04", "ebba", "f", D.t("Эбба Альм")), at.x + 0.85, at.y + 0.35, {"tracks": true, "face": -2.2, "fix": true}))
 	if not ok(): return false
 	var off := 1.9 if n % 4 == 1 else 0.0 # солнце не за самой головой
@@ -205,7 +205,7 @@ func credits() -> void:
 	rows.append([D.t("Довезено людей: %d") % g.G.saved, D.t("Спасибо, что топили печку.")]); rows.append(["NO LIVING PASSENGERS", "Yompix Games"])
 	for r: Array in rows:
 		var v := VBoxContainer.new(); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_theme_constant_override("separation", 4); var s: Vector2 = g.ui.size; var ww := minf(s.x - 60, 620)
-		for i in 2: var lb: Label = g.ui._lab(30 if i == 0 else 20, UI.CREAM, i == 0); lb.text = r[i]; lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lb.custom_minimum_size.x = ww; lb.add_theme_font_override("font", g.ui.F2 if i else g.ui.head); lb.add_theme_constant_override("outline_size", 10); lb.add_theme_color_override("font_outline_color", UI.INK); v.add_child(lb)
+		for i in 2: var lb: Label = g.ui._lab(30 if i == 0 else 20, UI.CREAM, i == 0); lb.text = r[i]; lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; lb.custom_minimum_size.x = ww; lb.add_theme_font_override("font", g.ui.F2 if i else g.ui.head); lb.add_theme_constant_override("outline_size", 10); lb.add_theme_color_override("font_outline_color", UI.INK); lb.add_theme_stylebox_override("normal", UI.sb(Color(UI.INK, 0.78), Color(UI.INK, 0.0), 0, 10)); v.add_child(lb)
 		top.add_child(v); v.position = Vector2((s.x - ww) / 2, s.y * 0.66); v.modulate.a = 0.0; var tw := create_tween(); tw.tween_property(v, "modulate:a", 1.0, 0.4)
 		var go_on := await w(2.8); v.queue_free(); if not go_on: return
 	pic("shore", "lamp"); Snd.fx("flick"); await w(3.4) # снимок на память
@@ -213,7 +213,7 @@ func credits() -> void:
 # ================= ПОСЛЕДНИЙ ПРОВОДНИК =================
 func keeper() -> void:
 	Snd.music("sea"); var v := hero("vera7"); var s: Array = World.seat(0); var nv: Dictionary = g.man(v, s[0].x, s[0].y, {"pose": "sit"})
-	plan("w7", [nv], still(6.25, 1.35, 1.75, s[0].x, 1.28, s[0].y, 0.72), {"doors": {0: 1.0}, "amb": 0.08}); g.ui.fade(false)
+	plan("w7", [nv], still(6.25, 1.35, 1.75, s[0].x, 1.05 if g.ui.land else 1.28, s[0].y, 0.72), {"doors": {0: 1.0}, "amb": 0.08}); g.ui.fade(false)
 	if not await w(0.5) or not await says(v, "keep_again", 0.3): return
 	pic("mirror0"); Snd.fx("breath"); if not await w(0.5): return
 	pic("mirror1"); if not await w(0.7): return

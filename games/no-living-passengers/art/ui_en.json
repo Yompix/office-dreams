@@ -466,7 +466,7 @@
 "Отметок собрано: %d из %d": "Marks earned: %d of %d",
 "ЛИЧНОЕ ДЕЛО ПРОВОДНИКА": "CONDUCTOR'S RECORD",
 "ОТМЕТКИ В ЛИЧНОМ ДЕЛЕ: %d из %d": "MARKS ON RECORD: %d of %d",
-"%s дышит. Доктор вернулся на место.": "%s is breathing. The doctor is back in his seat.",
+"%s дышит. Доктор возвращается на место.": "%s is breathing. The doctor is going back to his seat.",
 "Густав": "Gustav",
 "Дыхнуть честно": "Breathe for real",
 "За верёвкой никто не отзывается.": "Nobody behind the rope answers.",
