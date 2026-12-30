@@ -1,6 +1,6 @@
 class_name Book extends RefCounted
 ## Бумаги проводника: утренний лист с портретами и штампами, служебная книжка с картинками вместо списков. Всё рисуется тушью, слов почти нет.
-const PAIR := {"breath": [7, 5, "Стекло: пар", "Стекло: чисто"], "eyes": [2, 0, "Зрачок сжался", "Зрачок не дрогнул"], "teeth": [3, 4, "Зубы разные", "Зубы ровные"], "hands": [8, 9, "Пальцы обычные", "Лишний сустав"]}
+const PAIR := {"quay": [7, 5, "Пар есть", "Пара нет"], "breath": [7, 5, "Стекло: пар", "Стекло: чисто"], "eyes": [2, 0, "Зрачок сжался", "Зрачок не дрогнул"], "teeth": [3, 4, "Зубы разные", "Зубы ровные"], "hands": [8, 9, "Пальцы обычные", "Лишний сустав"]}
 const TOOL := ["breath", "eyes", "teeth", "hands"]
 const OKC := Color("#2c4640"); const DK := Color("#8c2415")
 static func box(v: bool, gap: int) -> BoxContainer:
@@ -102,7 +102,7 @@ static func knock(ui: UI, N: int, k := 1.0) -> Control:
 			for i in n: # след удара: точка и лучи
 				var c := Vector2(52 + (i - (n - 1) / 2.0) * 27, 68); q.draw_circle(c, 5.5, UI.CREAM); for j in 8: var d := Vector2.from_angle(j * TAU / 8 + 0.3); q.draw_line(c + d * 9, c + d * 13, UI.CREAM, 2.0)
 			q.draw_rect(Rect2(34, 98, 36, 34), UI.CREAM); q.draw_rect(Rect2(34, 98, 36, 34), UI.INK, false, 2.0); q.mark(good, Vector2(52, 116))))
-	v.add_child(lab(ui, D.t("Ночью люди стучат один раз.") if N > 2 else D.t("Ночью люди стучат два раза."), 19)); return v
+	v.add_child(lab(ui, D.t("Теперь люди стучат один раз.") if N > 2 else D.t("Ночью люди стучат два раза."), 19)); return v
 static func count(ui: UI) -> Control: # одна странность и две
 	var h := box(false, 22); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for n in [1, 2]:
@@ -132,11 +132,11 @@ static func fill(g: Node, page: Control, i: int, st: Dictionary) -> void:
 	if i == 0:
 		var L := TOOL.filter(func(t): return g.has_tool(t)); var gr := GridContainer.new(); gr.columns = mini(2, L.size()); gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; gr.mouse_filter = Control.MOUSE_FILTER_IGNORE; gr.add_theme_constant_override("h_separation", 26 if ui.land else 14); gr.add_theme_constant_override("v_separation", 8); page.add_child(gr); var w := minf((wide - 70) / 4.0, 121.0 if L.size() > 2 else 190.0) if ui.land or L.size() > 1 else 200.0
 		for t: String in L: gr.add_child(pair(ui, t, w))
-		var ft := box(not ui.land, 14); page.add_child(rule()); page.add_child(ft); if N > 0: ft.add_child(count(ui))
-		if N == 5: ft.add_child(_cap(ui, "talk", D.t("Поручитель путается или молчит? Это тоже странность.")))
+		var ft := box(not ui.land, 14); page.add_child(rule()); page.add_child(ft); if N > 0 and N < 6: ft.add_child(count(ui))
+		if N == 5: ft.add_child(_cap(ui, "talk", D.t("Поручитель путается, молчит или помнит похороны? Это тоже странность.")))
 		else: ft.add_child(_cap(ui, "tea", D.t("Попутчик чай не пьёт.")))
 	elif i == 1 and N >= 6:
-		page.add_child(pair(ui, "breath", 190.0)); page.add_child(lab(ui, D.t("Чужих видно по дыханию: пара изо рта нет."), 20)); page.add_child(rule()); var h := box(false, 10); page.add_child(h)
+		page.add_child(pair(ui, "quay", 190.0)); page.add_child(lab(ui, D.t("Чужих видно по дыханию: пара изо рта нет."), 20)); page.add_child(rule()); var h := box(false, 10); page.add_child(h)
 		for q: Array in [["door", D.t("Дверь")], ["fire", D.t("Печка")], ["lamp", D.t("Лампы")], ["talk", D.t("Люди")]]: h.add_child(_cap(ui, q[0], q[1]))
 		page.add_child(lab(ui, D.t("Попутчики ломятся по очереди. Свои помогут, каждый один раз."), 20))
 	elif i == 1:
@@ -167,9 +167,9 @@ static func news(g: Node, N: int) -> Array:
 	var ui: UI = g.ui; var w := 112.0
 	match N:
 		0: return [side(ui, "breath", 0)] if ui.land else [pair(ui, "breath", w), knock(ui, 0)]
-		1: return [pair(ui, "eyes", w), _cap(ui, "talk", D.t("Одна странность: выслушай")), _cap(ui, "no", D.t("Две: не впускай"), DK)]
-		2: return [pair(ui, "teeth", w), _cap(ui, "glass", D.t("Попутчики научились дышать. Стекло больше ничего не доказывает.")), _cap(ui, "bag", D.t("Загляни в багаж и проверь срок паспорта."))]
+		1: return [pair(ui, "eyes", w), _cap(ui, "ticket", D.t("Станция в билете должна быть на карте.")), _cap(ui, "talk", D.t("Одна странность: выслушай")), _cap(ui, "no", D.t("Две: не впускай"), DK)]
+		2: return [pair(ui, "teeth", w), _cap(ui, "glass", D.t("Попутчики научились дышать. Запотевшее стекло уже ничего не доказывает.")), _cap(ui, "bag", D.t("Загляни в багаж и проверь срок паспорта."))]
 		3: return [side(ui, "hands", 3), _cap(ui, "eye", D.t("Сверяй лицо с фото."))] if ui.land else [pair(ui, "hands", w), knock(ui, 3), _cap(ui, "eye", D.t("Сверяй лицо с фото."))]
-		5: return [_cap(ui, "talk", D.t("«Поручитель»: пассажир называет человека и одну мелочь.")), _cap(ui, "no", D.t("Поручитель путается или молчит? Это тоже странность."), DK)]
-		6: return [pair(ui, "breath", w), lab(ui, D.t("Чужих видно по дыханию: пара изо рта нет."), 19)]
+		5: return [_cap(ui, "talk", D.t("«Поручитель»: пассажир называет человека и одну мелочь.")), _cap(ui, "no", D.t("Поручитель путается, молчит или помнит похороны? Это тоже странность."), DK)]
+		6: return [pair(ui, "quay", w), lab(ui, D.t("Чужих видно по дыханию: пара изо рта нет."), 19)]
 	return []

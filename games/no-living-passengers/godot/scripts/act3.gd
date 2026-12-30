@@ -57,10 +57,10 @@ func locals() -> void: # за верёвкой: те, кого довёз, а к
 	if g.G.home.has("bride") and locl("bride").is_empty(): put(own("bride", 5), i); i += 1
 	if g.G.home.has("tolik") and locl("tolik").is_empty(): put(own("tolik", 5), i); i += 1
 	while i < ROPE.size(): put(Folk.random("H", g.G), i); i += 1
-	var c: Dictionary = S.staal; g.act.append(g.man({"key": "staal", "look": c.look, "name": c.name, "g": "f", "id": "staal", "sd": 44, "rider": false, "st": "loc", "seen": true}, GATE.x, GATE.y - 0.15, {"room": "perron", "face": PI, "puff": true, "tracks": false}))
+	var c: Dictionary = S.staal; g.act.append(g.man({"key": "staal", "look": c.look, "name": c.name, "g": "f", "id": "staal", "sd": 44, "rider": false, "st": "loc", "seen": true}, GATE.x, GATE.y - 0.15, {"room": "perron", "face": PI, "puff": false, "tracks": false}))
 func put(p: Dictionary, i: int) -> void:
 	if i >= ROPE.size(): return
-	p.st = "loc"; p.seen = true; g.act.append(g.man(p, ROPE[i][0], ROPE[i][1], {"room": "perron", "face": PI, "puff": true, "tracks": false}))
+	p.st = "loc"; p.seen = true; g.act.append(g.man(p, ROPE[i][0], ROPE[i][1], {"room": "perron", "face": PI, "puff": false, "tracks": false}))
 func by_order() -> Array:
 	var L: Array = g.G.home.keys().filter(func(k): return S.cast.has(k)); var A: Array = ["major", "nina", "tolik", "prof", "singer", "clerk"].filter(func(k): return L.has(k)); for k in L: if not A.has(k): A.append(k)
 	return A
@@ -75,7 +75,7 @@ func staal() -> void:
 	await g._hand_over(a, "hp", "p", false); if my != g.run: return
 	await g.say(p, c.hi[2], true); if my != g.run: return
 	if G.strikes > 1 and G.tea < 1: G.tea = 1; g.ui.slip(D.t("ТЕРМОС"), D.t("Густав сунул его тебе за пазуху. Ещё горячий.")) # с двумя выговорами честный выдох может снять с поезда: выход есть всегда
-	var n: int = G.home.size(); var w: Wait = Wait.new(); g.ui.clr(); g.ui.add(g.ui.note(D.t("Комендант ждёт. Пара изо рта у тебя нет.")))
+	var n: int = G.home.size(); var w: Wait = Wait.new(); g.ui.clr(); g.ui.add(g.ui.note(D.t("Комендант ждёт. От твоего дыхания стекло не запотеет.")))
 	g.ui.add(g.ui.grid([g.ui.btn(D.t("Дыхнуть честно"), "go", func(): w.done(1), D.t("за тебя поручатся: %d") % n if n > 2 else D.t("мало людей, будет выговор") if G.strikes < 2 else D.t("третий выговор, снимут с поезда"), false, "glass"), g.ui.btn(D.t("Пар из термоса"), "", func(): w.done(2), D.t("минус чай, пустят троих") if G.tea else D.t("чая нет"), G.tea < 1, "tea")]))
 	var v: int = await w.val(); if my != g.run: return
 	g.ui.clr(); G.glass = v; breath(v == 1); await g.wait_s(2.6); if my != g.run: return
@@ -89,7 +89,7 @@ func staal() -> void:
 		g.X = q.x + 0.1; g.Z = 4.6; g.look_at_p(q); q.act = "show"; await g.say(q.p, c.paid if k == "tolik" and G.tim else c.by.get(k, c.any), true); if my != g.run: return
 		q.act = ""
 	if L.is_empty():
-		var v7 := Folk.story("vera7", 4); v7.st = "loc"; var q: Dictionary = g.man(v7, 5.9, 4.3, {"room": "perron", "face": 1.2, "puff": true}); g.act.append(q); g.X = 6.9; g.Z = 3.4; g.look_at_p(q); await g.say(v7, c.nora, true); if my != g.run: return
+		var v7 := Folk.story("vera7", 4); v7.st = "loc"; var q: Dictionary = g.man(v7, 5.9, 4.3, {"room": "perron", "face": 1.2, "puff": false}); g.act.append(q); g.X = 6.9; g.Z = 3.4; g.look_at_p(q); await g.say(v7, c.nora, true); if my != g.run: return
 		q.p.st = "in"; g.send(q, 2, 0.5)
 	g.X = 7.2; g.Z = 3.5; g.look_at_p(a); await g.say(p, c.many if n > 2 else c.few, true); if my != g.run: return
 	if n > 2: G.mercy += 1
