@@ -21,6 +21,7 @@ func _ready() -> void:
 		"speed": var sp: Node = load("res://dev/speed.gd").new(); add_child(sp); sp.run(self)
 		"run": load("res://dev/run.gd").new().run(self)
 		"use": var us: Node = load("res://dev/use.gd").new(); add_child(us); us.run(self)
+		"hunt": var hu: Node = load("res://dev/hunt.gd").new(); add_child(hu); hu.run(self)
 		"guests": var gs: Node = load("res://dev/guests.gd").new(); add_child(gs); gs.run(self)
 		"sea": var se: Node = load("res://dev/sea.gd").new(); add_child(se); se.run(self)
 		"act3": var a3: Node = load("res://dev/act3.gd").new(); add_child(a3); a3.run(self)

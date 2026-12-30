@@ -29,6 +29,9 @@ class Ink extends Control:
 	func mark(ok: bool, p: Vector2, s := 1.0) -> void:
 		if ok: tick(p, s)
 		else: cross(p, s)
+	func sign_at(ui: UI, j: int, vague: bool) -> void:
+		if vague and j == 0: draw_string(ui.head, Vector2(0, 25), "?", HORIZONTAL_ALIGNMENT_CENTER, 30, 28, UI.INK)
+		else: mark(j == 0, Vector2(15, 16), 0.85)
 	func ring(c: Vector2, r: Vector2) -> void: # обведено карандашом от руки
 		var P := PackedVector2Array(); for i in 27: var a := i / 24.0 * TAU - 2.2; P.append(c + Vector2(cos(a) * r.x, sin(a) * r.y) * (1.0 + 0.05 * sin(i * 1.9) + i * 0.003))
 		draw_polyline(P, UI.RED, 3.0)
@@ -67,11 +70,11 @@ static func rule() -> Ink: # толстая и тонкая линейка, ка
 
 # ---------- картинки правил
 ## живой и чужой рядом: те же крупные планы, что видны при проверке
-static func pair(ui: UI, t: String, w: float) -> Control:
+static func pair(ui: UI, t: String, w: float, vague := false) -> Control: # vague: запотевшее стекло с ночи 3 ничего не доказывает, вместо галочки знак вопроса
 	var q: Array = PAIR[t]; var h := box(false, 6); h.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var tex: Texture2D = load("res://people/m07_z.png"); var s := tex.get_size() / Vector2(4, 3)
 	for j in 2:
 		var v := box(true, 0); v.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var fr := PanelContainer.new(); fr.mouse_filter = Control.MOUSE_FILTER_IGNORE; fr.add_theme_stylebox_override("panel", UI.sb(UI.INK, UI.INK if j == 0 else UI.RED, 3, 3)); var a := AtlasTexture.new(); a.atlas = tex; a.region = Rect2(Vector2(q[j] % 4, q[j] / 4) * s, s); var im := TextureRect.new(); im.texture = a; im.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.custom_minimum_size = Vector2(w, w * s.y / s.x); im.mouse_filter = Control.MOUSE_FILTER_IGNORE; var m := ui._flat(1); UI.pal(m, "lamp" if t in ["hands", "eyes"] else "night"); im.material = m; fr.add_child(im); v.add_child(fr)
-		var mk := Ink.new(30, 30, func(z: Ink): z.draw_rect(Rect2(0, 0, 30, 30), UI.CREAM); z.draw_rect(Rect2(0, 0, 30, 30), UI.INK, false, 2.0); z.mark(j == 0, Vector2(15, 16), 0.85)); im.add_child(mk); mk.position = Vector2(w - 30, 0)
+		var mk := Ink.new(30, 30, func(z: Ink): z.draw_rect(Rect2(0, 0, 30, 30), UI.CREAM); z.draw_rect(Rect2(0, 0, 30, 30), UI.INK, false, 2.0); z.sign_at(ui, j, vague)); im.add_child(mk); mk.position = Vector2(w - 30, 0)
 		var l := lab(ui, D.t(q[2 + j]), 18, UI.INK if j == 0 else DK); l.custom_minimum_size.x = w; v.add_child(l); h.add_child(v)
 	return h
 ## билет и паспорт: что сверять, обведено
@@ -111,12 +114,12 @@ static func count(ui: UI) -> Control: # одна странность и две
 
 # ---------- служебная книжка
 static func tabs(g: Node) -> Array:
-	var L := [["eye", D.t("Приметы")], ["ticket", D.t("Бумаги")], ["door", D.t("Дорога")], ["note", D.t("Записки")]]; if g.G.night >= 6: L[1] = ["lock", D.t("Причал")]
+	var L := [["eye", D.t("Приметы")], ["ticket", D.t("Бумаги")], ["door", D.t("Дорога")], ["note", D.t("Записки")]]; if g.G.night >= 6: L[1] = ["locks", D.t("Причал")]
 	return L
 static func open(g: Node, first := 0) -> void:
 	var ui: UI = g.ui; var art := box(true, 10); var bar := box(false, 6); art.add_child(bar); var page := box(true, 8); art.add_child(page); var st := {"i": first, "n": 0}; var B := []; var T := tabs(g)
 	var turn := func(i: int) -> void:
-		st.i = i; for c in page.get_children(): page.remove_child(c); c.queue_free()
+		st.i = i; ui.modal.set_meta("tab", i); for c in page.get_children(): page.remove_child(c); c.queue_free()
 		for j in B.size(): for q: String in ["normal", "hover", "pressed", "focus"]: B[j].add_theme_stylebox_override(q, _tab(j == i))
 		fill(g, page, i, st); page.pivot_offset = page.size / 2; page.create_tween().tween_property(page, "modulate:a", 1.0, 0.18).from(0.0)
 		if is_instance_valid(ui.card_s): ui.card_s.scroll_vertical = 0; await ui.get_tree().process_frame; ui._card_fit()
@@ -124,16 +127,24 @@ static func open(g: Node, first := 0) -> void:
 		var b := Button.new(); b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.set_meta("tab", i); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 46; b.text = T[i][1]; b.clip_text = true; b.add_theme_font_override("font", ui.head); b.add_theme_font_size_override("font_size", int(20 * minf(ui.big, 1.1))); for q: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(q, UI.CREAM)
 		if ui.land: b.icon = Icon.t(T[i][0]); b.add_theme_color_override("icon_normal_color", UI.CREAM); b.add_theme_constant_override("h_separation", 8)
 		b.pressed.connect(func(): if st.i != i: Snd.fx("paper"); turn.call(i)); B.append(b); bar.add_child(b)
-	turn.call(first); await ui.card("", "", [{"t": D.t("Закрыть"), "c": "go"}], "book", art)
+	var was := [[ui.land, int(ui.safe.size.x)]]; var refit := func(ld: bool) -> void: # телефон повернули: страница рисуется заново под новую ширину
+		var now := [ld, int(ui.safe.size.x)]
+		if now == was[0]: return
+		was[0] = now; for j in B.size(): B[j].icon = Icon.t(T[j][0]) if ld else null
+		turn.call(st.i)
+	ui.modal.set_meta("refit", refit); turn.call(first); await ui.card("", "", [{"t": D.t("Закрыть"), "c": "go"}], "book", art); if ui.modal.has_meta("refit") and ui.modal.get_meta("refit") == refit: ui.modal.remove_meta("refit")
+static func leaf(g: Node, d: int) -> void: # LB и RB листают закладки
+	var L: Array = g.ui.modal_c.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("tab")); if L.size() > 0: L[posmod(int(g.ui.modal.get_meta("tab", 0)) + d, L.size())].pressed.emit()
 static func _tab(on: bool) -> StyleBoxFlat: # закладка: выбранная сливается с книжкой
 	var s := UI.sb(UI.RED if on else UI.BROWN, UI.INK, 2, 5); s.corner_radius_top_left = 8; s.corner_radius_top_right = 8; s.corner_detail = 1; s.border_width_bottom = 0 if on else 5; return s
 static func fill(g: Node, page: Control, i: int, st: Dictionary) -> void:
 	var ui: UI = g.ui; var G: Dictionary = g.G; var N: int = G.night; var wide: float = minf(ui.safe.size.x - 36, 960.0 if ui.land else 560.0) - 44
 	if i == 0:
-		var L := TOOL.filter(func(t): return g.has_tool(t)); var gr := GridContainer.new(); gr.columns = mini(2, L.size()); gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; gr.mouse_filter = Control.MOUSE_FILTER_IGNORE; gr.add_theme_constant_override("h_separation", 26 if ui.land else 14); gr.add_theme_constant_override("v_separation", 8); page.add_child(gr); var w := minf((wide - 70) / 4.0, 121.0 if L.size() > 2 else 190.0) if ui.land or L.size() > 1 else 200.0
-		for t: String in L: gr.add_child(pair(ui, t, w))
+		var L := TOOL.filter(func(t): return g.has_tool(t)); var gr := GridContainer.new(); gr.columns = mini(2, L.size()); gr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; gr.mouse_filter = Control.MOUSE_FILTER_IGNORE; gr.add_theme_constant_override("h_separation", 26 if ui.land else 14); gr.add_theme_constant_override("v_separation", 8); page.add_child(gr); var w := minf((wide - 70) / 4.0, (121.0 if ui.big < 1.05 else 100.0) if L.size() > 2 else 190.0) if ui.land or L.size() > 1 else 200.0
+		for t: String in L: gr.add_child(pair(ui, t, w, t == "breath" and N > 1))
 		var ft := box(not ui.land, 14); page.add_child(rule()); page.add_child(ft); if N > 0 and N < 6: ft.add_child(count(ui))
 		if N == 5: ft.add_child(_cap(ui, "talk", D.t("Поручитель путается, молчит или помнит похороны? Это тоже странность.")))
+		elif N > 1 and N < 5: ft.add_child(_cap(ui, "glass", D.t("Запотевшее стекло ничего не доказывает.")))
 		else: ft.add_child(_cap(ui, "tea", D.t("Попутчик чай не пьёт.")))
 	elif i == 1 and N >= 6:
 		page.add_child(pair(ui, "quay", 190.0)); page.add_child(lab(ui, D.t("Чужих видно по дыханию: пара изо рта нет."), 20)); page.add_child(rule()); var h := box(false, 10); page.add_child(h)
@@ -162,9 +173,9 @@ static func ident(ui: UI, N: int) -> Control: # удостоверение: да
 ## что нового этой ночью: картинки рядом с картой
 ## лёжа приметы и стук рядом: карточка влезает без прокрутки
 static func side(ui: UI, t: String, N: int) -> Control:
-	var h := box(false, 14); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(pair(ui, t, 104.0)); h.add_child(knock(ui, N, 0.72)); return h
+	var h := box(false, 14); h.alignment = BoxContainer.ALIGNMENT_CENTER; var q := 1.0 if ui.big < 1.05 else 0.86; h.add_child(pair(ui, t, 104.0 * q)); h.add_child(knock(ui, N, 0.72 * q)); return h
 static func news(g: Node, N: int) -> Array:
-	var ui: UI = g.ui; var w := 112.0
+	var ui: UI = g.ui; var w := 112.0 if not ui.land or ui.big < 1.05 else 88.0
 	match N:
 		0: return [side(ui, "breath", 0)] if ui.land else [pair(ui, "breath", w), knock(ui, 0)]
 		1: return [pair(ui, "eyes", w), _cap(ui, "ticket", D.t("Станция в билете должна быть на карте.")), _cap(ui, "talk", D.t("Одна странность: выслушай")), _cap(ui, "no", D.t("Две: не впускай"), DK)]

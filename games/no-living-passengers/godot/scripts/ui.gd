@@ -112,7 +112,10 @@ func layout() -> void:
 		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо
 	stamp_l.reset_size(); stamp_l.position = f.get_center() - stamp_l.size / 2; stamp_l.pivot_offset = stamp_l.size / 2; stamp_l.rotation = -0.17
 	modal_s.position = s.position; modal_s.size = s.size
-	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree(): _card_turn(); card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0); card_p.size.x = 0; _card_low() # экран повернули при открытой карточке
+	if modal.visible and is_instance_valid(card_p) and card_p.is_inside_tree():
+		_card_turn(); card_p.custom_minimum_size.x = minf(s.size.x - 36, card_w if land else 560.0)
+		if modal.has_meta("refit"): modal.get_meta("refit").call(land)
+		card_p.size.x = 0; _card_low() # экран повернули при открытой карточке
 	pad_h = 258.0 if joy_show and not land else 0.0; if pad_h > 0: act_r = Rect2(s.end.x - 294, s.end.y - 108, 276, 88); lamp_r = Rect2(s.end.x - 294, s.end.y - 198, 276, 76); if not joy_on: joy_o = Vector2(s.position.x + 122, s.end.y - 114)
 	if pad_h == 0: act_r = Rect2(s.end.x - 268, s.end.y - 100, 252, 84); lamp_r = Rect2(s.end.x - 134, s.end.y - 198, 118, 86); if not joy_on: joy_o = Vector2(s.position.x + 98, s.end.y - 104)
 	if not joy_show and not D.mob: act_r = Rect2(s.end.x - 266, s.end.y - 72, 252, 58); lamp_r = Rect2(s.end.x - 184, s.end.y - 142, 170, 60)  # под мышь — меньше
@@ -208,7 +211,7 @@ func paper(kind: String, title: String, ns: Array) -> Paper:
 
 var card_p: PanelContainer; var card_s: ScrollContainer; var card_b: Container; var card_w := 560.0; var card_h: VBoxContainer; var card_t := []; var card_g: GridContainer; var more: Control
 func card_close() -> void: # «назад» и Esc закрывают журнал
-	for b: Button in modal_c.find_children("*", "Button", true, false): b.pressed.emit(); return
+	var B := modal_c.find_children("*", "Button", true, false); if not B.is_empty(): (B[-1] as Button).pressed.emit() # первые кнопки — закладки книжки, последняя закрывает
 ## длинный текст листается внутри листа, а кнопки всегда видны
 func _card_fit() -> void:
 	if not is_instance_valid(card_s) or not card_s.is_inside_tree(): return
@@ -216,7 +219,7 @@ func _card_fit() -> void:
 	more.queue_redraw()
 func _draw_more(m: Control) -> void: # внизу листа есть ещё текст
 	if m != more or not is_instance_valid(card_s) or card_s.scroll_vertical + card_s.size.y > card_b.size.y - 6: return
-	var c := card_s.global_position - more.global_position + Vector2(card_s.size.x / 2, card_s.size.y - 8 + sin(Time.get_ticks_msec() * 0.005) * 3); more.draw_colored_polygon(PackedVector2Array([c + Vector2(-16, -12), c + Vector2(16, -12), c]), RED)
+	var c := card_s.global_position - more.global_position + Vector2(card_s.size.x / 2, card_s.size.y + 9 + sin(Time.get_ticks_msec() * 0.005)); more.draw_colored_polygon(PackedVector2Array([c + Vector2(-15, -8), c + Vector2(15, -8), c]), RED)
 func slip_off() -> void:
 	if slip_tw: slip_tw.kill()
 	slip_tw = null; slip_p.visible = false
@@ -316,6 +319,6 @@ func _btn_draw(r: Rect2, t: String, s: String, off: bool, c: Color, ic := "") ->
 	if head.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w and " " in t and s == "" and r.size.y > 56: # длинное дело — в две строки, а не мелко
 		var q := t.split(" "); var best := 1e9; for k in range(1, q.size()): var a := " ".join(q.slice(0, k)); var b := " ".join(q.slice(k)); var m := maxf(head.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, head.get_string_size(b, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x); if m < best: best = m; L = [a, b]
 	for l in L: fs = mini(fs, hud.fit(l, head, fs, w))
-	var low := r.size.y < 64; var y := r.get_center().y + fs * 0.34 - (L.size() - 1) * fs * 0.52 - ((7 if low else 9) if s != "" else 0)
+	var low := r.size.y < 64; var y := r.get_center().y + fs * 0.34 - (L.size() - 1) * fs * 0.52 - ((7 if low else 9) * big if s != "" else 0.0)
 	for l in L: walk.draw_string(head, Vector2(x, y), l, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col); y += fs * 1.04
-	if s != "": walk.draw_string(F2, Vector2(x, r.get_center().y + (17 if low else 22)), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(18 * big), w), Color(col, 0.85))
+	if s != "": walk.draw_string(F2, Vector2(x, r.get_center().y + (17 if low else 22) * big), s, HORIZONTAL_ALIGNMENT_CENTER, w, hud.fit(s, F2, int(18 * big), w), Color(col, 0.85))

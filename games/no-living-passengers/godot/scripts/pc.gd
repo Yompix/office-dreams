@@ -106,7 +106,10 @@ func _input(e: InputEvent) -> void:
 			JOY_BUTTON_START: esc()
 			JOY_BUTTON_B: if not walking(): esc(true)
 			JOY_BUTTON_A: ok_pad()
-			JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER: if walking(): g.flash()
+			JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER:
+				if g.reading and e.button_index != JOY_BUTTON_X: Book.leaf(g, 1)
+				elif walking(): g.flash()
+			JOY_BUTTON_LEFT_SHOULDER: if g.reading: Book.leaf(g, -1)
 			JOY_BUTTON_DPAD_UP: move(Vector2i.UP)
 			JOY_BUTTON_DPAD_DOWN: move(Vector2i.DOWN)
 			JOY_BUTTON_DPAD_LEFT: move(Vector2i.LEFT)
@@ -131,6 +134,7 @@ func ok() -> void:
 	if (ui.modal.visible or g.guide.visible and g.guide.mode == "press") and B.size() == 1: B[0].pressed.emit()
 	elif not ui.modal.visible and not g.line.is_empty() and (not g.line.done or g.line.wait): g.tap_say()
 	elif sel >= 0 and sel < B.size(): B[sel].pressed.emit()
+	elif g.reading and ui.modal.visible: ui.card_close()
 func move(v: Vector2i) -> void:
 	if walking(): return
 	if menu.visible:
