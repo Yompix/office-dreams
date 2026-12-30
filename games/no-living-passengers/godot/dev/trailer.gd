@@ -1,6 +1,6 @@
 extends Node
 ## Трейлер: сцены по отдельности, каждая ровно своей длины. --tool=trailer --seg=имя [--joy=1]; собирает art/trailer.py
-const LEN := {"hook": 3.3, "splash": 5.4, "perron": 6.0, "docs": 6.0, "checks": 5.8, "stamps": 2.9, "black": 2.6, "car": 6.0, "hunt": 7.0, "frozen": 3.0, "knock": 3.0, "scare": 1.4, "title": 8.0, "thumb": 1.5, "menu": 13.5, "voices": 27.0}
+var LEN := {"hook": 3.3, "splash": 5.4, "perron": 6.0, "docs": 6.0, "checks": 5.8, "stamps": 2.9, "black": 2.6, "car": 6.0, "hunt": 7.0, "frozen": 3.0, "knock": 3.0, "scare": 1.4, "title": 8.0, "thumb": 1.5, "menu": 13.5, "voices": 27.0}
 var g: Node; var land := true; var top := CanvasLayer.new(); var veil := ColorRect.new(); var fr_n := 0
 func w(s: float) -> void: await get_tree().create_timer(s).timeout
 func man(id: String, x: float, z: float, o := {}) -> Dictionary: return g.man({"look": id, "sd": 3 + id.hash() % 5, "id": id, "g": "f" if id[0] in ["f", "v", "z", "w", "n"] else "m", "name": ""}, x, z, o)

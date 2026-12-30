@@ -3,7 +3,7 @@
    python3 art/trailer.py ПАПКА_СЦЕН L|P выход.mp4   (сцены: L_splash.avi… ; нужны numpy и ffmpeg)"""
 import sys, os, subprocess, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from music import SR, Tape, hz, piano, reed, pad, bass, thud, box
+from synth import SR, Tape, hz, piano, reed, pad, bass, thud, box
 WARM = .4   # разогрев в начале каждой сцены
 # сцена: (откуда, сколько секунд)
 CUT = {'L': [('splash', 0, 5.4), ('perron', 0, 6.0), ('docs', .2, 5.4), ('checks', 0, 5.3), ('stamps', 0, 2.35), ('black', 0, 2.6), ('car', 0, 6.0), ('hunt', 0, 6.95), ('frozen', 0, 3.0), ('knock', .2, 2.8), ('scare', 0, .97), ('title', 0, 8.0)],
