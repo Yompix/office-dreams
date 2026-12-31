@@ -1,7 +1,7 @@
 extends Node
 ## Тексты, комнаты, люди, настройки и сохранения.
 var S: Dictionary
-static var lang := "ru"; static var TR := {}; var again := false  # again — сцену перезапустили ради языка, заставка не нужна
+static var lang := "ru"; static var TR := {}; var again := false; var after := ""  # again — сцену перезапустили ради языка, заставка не нужна
 ## перевод надписи; ключ — русский текст, таблицы в art/ui_en.json и art/uk.json
 static func t(s: String) -> String: return TR.get(s, s)
 ## журнал прохождения для помощника-игрока: --log=1. Время считается как у живого человека: чтение и ходьба
@@ -25,9 +25,13 @@ func _enter_tree() -> void:
 	W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json"); SIL = rj("res://data/sil.json")
 	var c = load_k("cfg")
 	if c is Dictionary: cfg.merge(c, true)
+	if not cfg.has("hi2"): cfg.hi2 = 1; cfg.hino = 0 # до 0.20 высокую снимали из-за заминок при загрузке, а не из-за телефона: пробуем заново
 	set_lang(str(args.get("lang", cfg.get("lang", "ru" if args.has("tool") else guess()))))
 	if web: cfg.win = 0  # полный экран браузер даёт только по щелчку
 
+## язык, выбранный в настройках; посреди ночи он ждёт следующей (или кнопки «Сменить язык сейчас»)
+func want_lang() -> String: return str(cfg.get("lang", lang)) if not args.has("tool") or args.has("due") else lang
+func due() -> bool: return want_lang() != lang
 const LANGS := ["uk", "en", "ru"]
 func set_lang(l: String) -> void: lang = l if l in LANGS else "en"; S = rj("res://data/story.json" if lang == "ru" else "res://data/story_%s.json" % lang); TR = {} if lang == "ru" else rj("res://data/ui_%s.json" % lang)
 ## язык при первом запуске, пока игрок не выбрал сам. Украинский: язык устройства, регион «Украина» или киевский часовой пояс (телефон бывает на русском или английском). Всё узнаём у самого устройства, в сеть не ходим

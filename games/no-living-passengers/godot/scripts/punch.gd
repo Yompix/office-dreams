@@ -2,7 +2,7 @@ class_name Punch extends Control
 ## Настройки в виде бланка: щёлкни по кружку, компостер пробьёт дырку.
 signal done
 signal changed(k: String)
-static var ROWS := [["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["gfx", "ГРАФИКА", ["авто", "быстрая", "полная", "высокая"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]], ["learn", "ОБУЧЕНИЕ", ["выкл.", "вкл."]]]
+static var ROWS := [["lang", "ЯЗЫК", ["Українська", "English", "Русский"]], ["snd", "ЗВУКИ", 5], ["mus", "МУЗЫКА", 5], ["voi", "ГОЛОСА", 5], ["look", "СКОРОСТЬ ОБЗОРА", 5], ["ori", "ЭКРАН", ["авто", "верт.", "гориз."]] if OS.has_feature("mobile") or not OS.has_feature("web") and OS.get_cmdline_user_args().has("--joy=1") else ["win", "ЭКРАН", ["окно", "полный"]], ["gfx", "ГРАФИКА", ["авто", "быстрая", "полная", "высокая"]], ["slow", "ХОД ВРЕМЕНИ", ["обычный", "медленный"]], ["scare", "СКРИМЕРЫ", ["тише", "обычные"]], ["jit", "ДРОЖЬ ЛИНИЙ", ["выкл.", "вкл."]], ["vib", "ВИБРАЦИЯ", ["выкл.", "вкл."]], ["big", "ТЕКСТ", ["обычный", "крупный"]], ["learn", "ОБУЧЕНИЕ", ["выкл.", "вкл."]]]
 const INK := Color("#0b0e12"); const CREAM := Color("#e3d7b4"); const RED := Color("#8c2415")
 var hf := 5; var fnt: Font; var mono: Font; var spots := []; var bits := []; var tool_p := Vector2.ZERO; var tool_k := 0.0; var tool_on := 0.0; var stub := 0.0; var W := 500.0; var H := 800.0; var two := false; var stub_r := Rect2(); var num := randi_range(100000, 999999)
 func fit(area: Rect2) -> void:
@@ -14,8 +14,8 @@ func fit(area: Rect2) -> void:
 		if not q[2] is int:
 			var n: int = q[2].size(); var st := (cw - lw - 30) / n
 			if n > 2 and cw < 460: st += 7.0; lw -= 16.0
-			if n > 3 and mono: # четыре слова: место каждому по длине, буквы мельче ровно настолько, чтобы влезло
-				lw -= 26.0; var fs := 19; var ws := func(z: int) -> Array: return range(n).map(func(j): return 30.0 + mono.get_string_size(D.t(q[2][j]), HORIZONTAL_ALIGNMENT_LEFT, -1, z).x)
+			if (n > 3 or q[0] == "lang") and mono: # четыре слова: место каждому по длине, буквы мельче ровно настолько, чтобы влезло
+				lw = fnt.get_string_size(D.t(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x + 14.0; var fs := 19; var ws := func(z: int) -> Array: return range(n).map(func(j): return 30.0 + mono.get_string_size(D.t(q[2][j]), HORIZONTAL_ALIGNMENT_LEFT, -1, z).x)
 				var sum := func(z: int) -> float: return ws.call(z).reduce(func(a, b): return a + b, 0.0)
 				var room := cw - lw - 44.0; while fs > 14 and sum.call(fs) + 4.0 * (n - 1) > room: fs -= 1
 				var gap := minf(24.0, (room - sum.call(fs)) / (n - 1)); var xx := x0 + lw + 15
@@ -40,7 +40,7 @@ func _draw() -> void:
 	var last := ""
 	for s in spots:
 		if s[1] != last: last = s[1]; for q in ROWS: if q[0] == last: draw_string(fnt, Vector2(s[6], s[5] + s[4] / 2 + 9), D.t(q[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 25, INK); draw_line(Vector2(s[6], s[5] + s[4]), Vector2(s[6] + (W / (2 if two else 1)) - 36, s[5] + s[4]), Color(INK, 0.25), 1.0)
-		var cur := int(D.cfg[s[1]]); var p: Vector2 = s[0]; var lev: bool = (s[1] in ["snd", "mus", "voi", "look"]); var hit: bool = cur >= s[2] if lev and s[1] != "look" else cur == s[2]
+		var cur := val(s[1]); var p: Vector2 = s[0]; var lev: bool = (s[1] in ["snd", "mus", "voi", "look"]); var hit: bool = cur >= s[2] if lev and s[1] != "look" else cur == s[2]
 		draw_arc(p, 13, 0, TAU, 20, INK, 2.0)
 		if hit: _hole(p, 13)
 		if lev: if not hit: draw_string(fnt, p + Vector2(-13, 8), s[3], HORIZONTAL_ALIGNMENT_CENTER, 26, 21, Color(INK, 0.7))
@@ -61,10 +61,12 @@ func _gui_input(e: InputEvent) -> void:
 	if b.is_empty(): return
 	var v: int = b[2]; if b[1] in ["snd", "mus", "voi"] and int(D.cfg[b[1]]) == v: v -= 1
 	set_v(b[1], v)
+## язык хранится словом (uk, en, ru), остальное — числом; порядок языков тот же, что в D.LANGS
+static func val(k: String) -> int: return maxi(0, D.LANGS.find(D.want_lang())) if k == "lang" else int(D.cfg[k])
 func set_v(k: String, v: int) -> void:
 	var b := []; for s in spots: if s[1] == k and s[2] == maxi(v, 0 if not k in ["snd", "mus", "voi", "look"] else 1): b = s
 	if b.is_empty(): return
-	tool_p = b[0]; tool_on = 0.42; await get_tree().create_timer(0.12).timeout; D.cfg[k] = v; D.save_cfg(); Snd.apply(); Snd.fx("punch"); if D.cfg.vib and D.mob: Input.vibrate_handheld(35)
+	tool_p = b[0]; tool_on = 0.42; await get_tree().create_timer(0.12).timeout; D.cfg[k] = D.LANGS[v] if k == "lang" else v; D.save_cfg(); Snd.apply(); Snd.fx("punch"); if D.cfg.vib and D.mob: Input.vibrate_handheld(35)
 	for i in 3: bits.append([b[0], Vector2(randf_range(-90, 90), randf_range(-160, -40)), 0.0])
 	if b[1] == "voi": Snd.speak(D.t("Билет?"), {"g": "f", "probe": true})
 	changed.emit(b[1]); queue_redraw()

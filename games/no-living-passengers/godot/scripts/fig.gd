@@ -42,13 +42,62 @@ var cast: Array[MeshInstance3D] = []; var rough := false; var posed := false; va
 var fk := [-1.0, -1.0] # 0 — кисть продолжает предплечье, 1 — лежит на другой руке; переходит плавно
 var pl := [Vector3.ZERO, Vector3.ZERO] # куда смотрит локоть: переезжает плавно, а не щёлкает
 
-## рисунки людей и вещей держим под рукой: без этого при каждом входе в вагон они распаковывались заново, и игра замирала. На телефоне памяти меньше, держим только недавних
-static var HAVE := {}; static var ORDER: Array[String] = []
+## рисунки людей и вещей держим под рукой: без этого при каждом входе в вагон они распаковывались заново, и игра замирала. На телефоне памяти меньше, держим только недавних.
+## Человек — 6 рисунков (около 14 МБ), на перроне до 15 человек: меньше 96 держать нельзя, иначе всё грузится заново на каждой двери
+static var HAVE := {}; static var ORDER: Array[String] = []; static var LIM := 0; static var LOG := false; static var NEED := 0 # NEED — сколько нужно сцене прямо сейчас: меньше не держим, даже если памяти мало
 static func img(p: String) -> Texture2D:
-	if HAVE.has(p): return HAVE[p]
-	var t: Texture2D = load(p); HAVE[p] = t; ORDER.append(p); var lim := 40 if D.mob else 260
-	while ORDER.size() > lim: HAVE.erase(ORDER.pop_front())
+	if HAVE.has(p): ORDER.erase(p); ORDER.append(p); return HAVE[p]
+	if LOG and "/people/" in p: print("ДОГРУЗКА ", p.get_file())
+	return keep(p, load(p))
+static func keep(p: String, t: Texture2D) -> Texture2D:
+	if LIM == 0: LIM = 260 if not D.mob else 72 if D.web else 200 if int(OS.get_memory_info().get("physical", 0)) > 5500000000 else 96
+	if not HAVE.has(p): ORDER.append(p)
+	HAVE[p] = t
+	while ORDER.size() > maxi(LIM, NEED): HAVE.erase(ORDER.pop_front())
 	return t
+
+# ---------- заготовка: рисунки и сетки людей готовятся до того, как их увидят. На телефоне и компьютере — в соседних потоках, в браузере потоков нет: понемногу, пока экран закрыт штрихом или открыт лист
+const PARTS_T := ["b", "bn", "h", "hn", "k", "kn"]; const PARTS_M := [["body", false], ["body", true], ["head", false], ["head", true]]
+static var THREADS := not OS.has_feature("web"); static var Q: Array = []; static var RUN: Array = []
+static func want(L: Array) -> void:
+	for id: String in L:
+		if not D.SIL.has(id): continue
+		want_tex(PARTS_T.map(func(k): return "res://people/%s_%s.png" % [id, k]))
+		for m: Array in PARTS_M: var k: String = id + m[0] + ("~" if m[1] else ""); if not GRID.has(k) and not k in Q and not RUN.any(func(r): return r.k == k): Q.append(k)
+static func want_tex(L: Array) -> void: for p: String in L: if not HAVE.has(p) and not p in Q and not RUN.any(func(r): return r.k == p) and ResourceLoader.exists(p): Q.append(p)
+static func _split(k: String) -> Array: var lod := k.ends_with("~"); var s := k.trim_suffix("~"); return [s.left(-4), s.right(4), lod]
+## всё ли готово, чтобы человек появился без заминки
+static func ready(id: String) -> bool: return not D.SIL.has(id) or PARTS_T.all(func(k): return HAVE.has("res://people/%s_%s.png" % [id, k])) and PARTS_M.all(func(m): return GRID.has(id + m[0] + ("~" if m[1] else "")))
+## выход посреди заготовки: дождаться соседних потоков, иначе программа закрывается с ошибкой
+static func stop() -> void:
+	Q.clear()
+	for r: Dictionary in RUN:
+		if r.has("id"): WorkerThreadPool.wait_for_task_completion(r.id)
+		else: ResourceLoader.load_threaded_get(r.k)
+	RUN.clear()
+## шаг заготовки; true — всё готово. ms — сколько можно занять в этом кадре, если потоков нет
+static func pump(ms := 6.0) -> bool:
+	if not THREADS:
+		var t := Time.get_ticks_usec()
+		while not Q.is_empty():
+			var k: String = Q.pop_front()
+			if not k.begins_with("res:"): var s := _split(k); made(s[0], s[1], s[2])
+			elif not HAVE.has(k): keep(k, load(k))
+			if (Time.get_ticks_usec() - t) / 1000.0 > ms: break
+		return Q.is_empty()
+	while RUN.size() < (6 if ms < 20.0 else 24) and not Q.is_empty(): # под штрихом (ms большой) — сколько успеем, на ходу — понемногу
+		var k: String = Q.pop_front()
+		if k.begins_with("res:"):
+			if not HAVE.has(k) and ResourceLoader.load_threaded_request(k) == OK: RUN.append({"k": k})
+		elif not GRID.has(k): var box := []; var s := _split(k); RUN.append({"k": k, "box": box, "id": WorkerThreadPool.add_task(func(): box.append(arrays(s[0], s[1], s[2])))})
+	for r: Dictionary in RUN.duplicate():
+		if r.has("id"):
+			if not WorkerThreadPool.is_task_completed(r.id): continue
+			WorkerThreadPool.wait_for_task_completion(r.id); RUN.erase(r); if not GRID.has(r.k) and r.box.size(): GRID[r.k] = pack(r.box[0])
+		else:
+			var st := ResourceLoader.load_threaded_get_status(r.k); if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+			RUN.erase(r); if st == ResourceLoader.THREAD_LOAD_LOADED: var x: Texture2D = ResourceLoader.load_threaded_get(r.k); if x: keep(r.k, x)
+	return Q.is_empty() and RUN.is_empty()
 
 static func quad(w: float, h: float) -> QuadMesh:
 	var q := QuadMesh.new(); q.size = Vector2(w, h); return q
@@ -71,13 +120,17 @@ static func patch(st: SurfaceTool, r: Vector2, o: Vector2, u: float, nx: int, n0
 
 static func made(id: String, k: String, lod := false) -> ArrayMesh:
 	var key := id + k + ("~" if lod else "")
-	if GRID.has(key): return GRID[key]
+	if not GRID.has(key): GRID[key] = pack(arrays(id, k, lod))
+	return GRID[key]
+static func arrays(id: String, k: String, lod: bool) -> Array: # только счёт, без видеокарты: можно в другом потоке
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RG_FLOAT); var Z: Dictionary = D.SIL[id]
 	if k == "head": patch(st, Vector2(240, 290), Vector2(120, 145), K, 24, 41, Rect2(0, 0, 1, 1), 0, 110.0 * K, Z.head, lod)
 	else:
 		var P: Dictionary = D.PARTS; var S := Vector2(P.size[0], P.size[1])
 		for i in BONES.size(): var c: Array = P.cell[BONES[i]]; var at: Array = P.at[BONES[i]]; var body := i < 2; patch(st, Vector2(c[0], c[1]), Vector2(c[3], c[4]), K / c[2], 16 if body else 8, 60 if body else 11, Rect2(at[0] / S.x, at[1] / S.y, c[0] / S.x, c[1] / S.y), i, 110.0 * K / c[2], Z[BONES[i]], lod)
-	var m := st.commit(); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); GRID[key] = m; return m
+	return st.commit_to_arrays()
+static func pack(a: Array) -> ArrayMesh:
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); m.custom_aabb = AABB(Vector3(-0.7, -0.4, -0.7), Vector3(1.4, 2.3, 1.6)); return m
 
 func shell(id: String, part: String, mk: String, par: Node3D) -> MeshInstance3D:
 	var m := ShaderMaterial.new(); m.shader = BODY; m.set_shader_parameter("tex", img("res://people/%s_%s.png" % [id, part])); m.set_shader_parameter("rel", img("res://people/%s_%sn.png" % [id, part])); m.set_shader_parameter("rig", mk == "body"); m.set_shader_parameter("ktex", img("res://people/%s_k.png" % id)); m.set_shader_parameter("krel", img("res://people/%s_kn.png" % id))

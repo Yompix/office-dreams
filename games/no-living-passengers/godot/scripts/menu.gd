@@ -11,6 +11,9 @@ func _ready() -> void:
 	list_f.picked.connect(_pick); foot = Label.new(); foot.add_theme_font_override("font", mono); foot.add_theme_font_size_override("font_size", 18); foot.add_theme_color_override("font_color", UI.CREAM); foot.add_theme_constant_override("outline_size", 7); foot.add_theme_color_override("font_outline_color", UI.INK); foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; foot.mouse_filter = MOUSE_FILTER_IGNORE; skin.add_child(foot)
 	punch = Punch.new(); punch.fnt = fnt; punch.mono = mono; skin.add_child(punch); punch.done.connect(func(): open(from)); punch.changed.connect(_changed); shelf = ScrollContainer.new(); shelf.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; shelf.theme = game.ui.theme; skin.add_child(shelf); visible = false
 func _changed(k: String) -> void:
+	if k == "lang": # из главного меню — сразу; посреди ночи — со следующей, чтобы не потерять ход
+		if from != "main" or not D.due(): return
+		lock = true; await get_tree().create_timer(0.35).timeout; game.relang("set"); return
 	if k == "win": Pc.window()
 	if k == "ori": game.apply_ori(); game.fit()
 	if k == "gfx": D.cfg.hino = 0; D.save_cfg(); game.gfx_cfg()
@@ -32,7 +35,7 @@ func back() -> void:
 	elif mode == "main" and not D.web: get_tree().quit()
 func rows() -> Array:
 	var R := []; var sv: Variant = D.load_k("save"); var e: Variant = D.load_k("ends"); var n: int = e.size() if e is Dictionary else 0
-	if mode == "pause": return [{"t": D.t("Продолжить"), "id": "resume"}, {"t": D.t("Журнал"), "id": "book"}, {"t": D.t("Настройки"), "id": "set"}, {"t": D.t("Выйти в меню"), "id": "quit"}]
+	if mode == "pause": return [{"t": D.t("Продолжить"), "id": "resume"}, {"t": D.t("Журнал"), "id": "book"}, {"t": D.t("Настройки"), "id": "set"}] + ([{"t": D.t("Сменить язык сейчас"), "id": "relang"}] if D.due() else []) + [{"t": D.t("Выйти в меню"), "id": "quit"}]
 	if mode == "sure": return [{"t": D.t("Да, начать"), "id": "wipe"}, {"t": D.t("Нет, назад"), "id": "back"}]
 	var ck: Variant = D.load_k("chk")
 	if sv is Dictionary and int(sv.get("night", 9)) < 7: R.append({"t": D.t("Продолжить"), "id": "cont"})
@@ -49,7 +52,7 @@ func fit() -> void:
 			var lw := minf(s.size.x * 0.5, s.size.y * 0.29 * Logo.W / Logo.H); logo.put(lw, Vector2(x0, s.position.y + s.size.y * 0.07)); var y0 := logo.position.y + logo.size.y + 16 if mode == "main" else s.position.y + s.size.y * 0.2; var rh := minf(58, (s.end.y - 62 - y0) / maxi(1, R.size())) if mode == "main" else 58.0; list_f.setup(R, s.size.x * 0.46, int(rh * 0.72), rh, hd); list_f.position = Vector2(x0, y0)
 		else:
 			logo.put(s.size.x - 40, Vector2(s.position.x + 20, s.position.y + s.size.y * 0.075)); var rh := 66.0; list_f.setup(R, s.size.x - 60, 44, rh, hd); list_f.position = Vector2(x0, s.end.y - list_f.size.y - 76)
-		foot.text = D.t("Лучше играть в наушниках. В игре есть скримеры.") if mode == "main" else D.t("Старое сохранение сотрётся. Открытые концовки останутся.") if mode == "sure" else D.t("Игра сохраняется в начале каждой ночи."); foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; foot.size = Vector2(s.size.x - x0 - 20, 30); foot.position = Vector2(x0 + 6, s.end.y - 46)
+		foot.text = D.t("Лучше играть в наушниках. В игре есть скримеры.") if mode == "main" else D.t("Старое сохранение сотрётся. Открытые концовки останутся.") if mode == "sure" else D.t("Язык сменится со следующей ночи. Если сменить сейчас, ночь начнётся заново.") if D.due() else D.t("Игра сохраняется в начале каждой ночи."); foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; foot.size = Vector2(s.size.x - x0 - 20, 30); foot.position = Vector2(x0 + 6, s.end.y - (46 if land or not D.due() else 62))
 	elif mode == "set": punch.fit(s); base.set = punch.position.y
 	elif mode in ["ends", "about"]: shelf.position = s.position; shelf.size = s.size; base.shelf = s.position.y
 ## каждая часть экрана сама едет к своей цели: разделы сменяются без рывка, и переход можно перебить на ходу
@@ -77,9 +80,8 @@ func _pick(i: int) -> void:
 	if id in ["set", "ends", "about"]: open(id)
 	elif id == "resume": close()
 	elif id == "lang":
-		D.cfg.lang = D.LANGS[(D.LANGS.find(D.lang) + 1) % D.LANGS.size()]; D.save_cfg(); D.set_lang(D.cfg.lang); D.again = true
-		if D.web: JavaScriptBridge.eval("try{localStorage.setItem('nlp-lang','%s')}catch(e){}" % D.lang)
-		await game.ui.fade(true); get_tree().reload_current_scene()
+		open("set"); if game.pc: game.pc.row = 0
+	elif id == "relang": close(); game.relang("cont")
 	elif id == "exit": get_tree().quit()
 	elif id == "quit": close(); game.title()
 	elif id == "book":

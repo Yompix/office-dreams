@@ -285,9 +285,27 @@ func show_close(tex: Texture2D, frame: int, cols: int, rows: int, p: String) -> 
 	pal(close_m, p); close.visible = true; close_fr.visible = true
 func set_shut(k: float) -> void: shut = k; ink.visible = k > 0.001; var m: ShaderMaterial = ink.material; m.set_shader_parameter("k", k); m.set_shader_parameter("px", size)
 ## сцена зарастает штрихом и проступает обратно
+var fade_n := 0; var before := Callable() # before — подготовить людей и комнату, пока закрыто
 func fade(on: bool) -> void:
+	fade_n += 1; var me := fade_n
 	if (shut > 0.5) == on: set_shut(1.0 if on else 0.0); return
+	if not on and before.is_valid():
+		await get_tree().process_frame; if me != fade_n: return # сцену иногда ставят сразу после этой строки: дать ей встать
+		await before.call(); if me != fade_n: return # пока готовили, сцену сменили: откроет уже следующий
 	Snd.fx("slide", 0.0, -8.0); var t := create_tween(); t.tween_method(set_shut, shut, 1.0 if on else 0.0, 0.42 if on else 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await t.finished
+
+## закрыто дольше обычного (браузер, слабый телефон): катится колесо, видно, что игра жива
+var whl: Control
+func wheel(on: bool) -> void:
+	if not on:
+		if whl: whl.queue_free(); whl = null
+		return
+	if whl: return
+	var c := Control.new(); whl = c; c.mouse_filter = MOUSE_FILTER_IGNORE; c.set_anchors_preset(PRESET_CENTER); add_child(c); c.draw.connect(func():
+		var a := Time.get_ticks_msec() * 0.004; c.draw_arc(Vector2.ZERO, 30, 0, TAU, 40, CREAM, 5.0, true); c.draw_circle(Vector2.ZERO, 7, CREAM)
+		for i in 8: var v := Vector2.from_angle(a + i * TAU / 8); c.draw_line(v * 7, v * 28, CREAM, 2.5, true)
+		c.draw_line(Vector2.from_angle(a) * 18, Vector2.from_angle(a) * 18 + Vector2(46, 0), RED, 5.0, true); c.draw_line(Vector2(-60, 35), Vector2(60, 35), CREAM, 2.0))
+	get_tree().process_frame.connect(c.queue_redraw)
 
 func say_show(n: String, t: String) -> void:
 	D.lg("говорит " + n if n != "" else "мысль", t, 0.8 + t.length() / 14.0); say_n.text = n; say_wait = false; say_k = 0.0; say_t.text = t; say_t.visible_characters = 0; say_p.visible = true; layout()

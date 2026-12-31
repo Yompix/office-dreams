@@ -337,6 +337,7 @@ func fired() -> void:
 
 # ================= СТУК =================
 const CROWD := ["m07", "f10", "m11", "f17", "m03", "f02", "m09", "f12"]
+const CAST := {"knock": CROWD + ["me"], "fired": ["me0", "me", "m11", "f10", "m07", "f17"], "keeper": ["vera7", "me0"], "empty": ["me0", "me"], "loop": ["me0", "me", "vera1"], "fake": ["vera1", "vera1c", "me0"]}
 func knock() -> void:
 	if g.by_hunt: await caught(); return
 	Snd.music("dread"); var N: int = g.G.night; plan("w7", [], still(13.5, 1.55, 0.72, 16.0, 1.45, 0.76, 1.0), {"power": 0.8}); g.ui.fade(false); if not await w(0.4): return

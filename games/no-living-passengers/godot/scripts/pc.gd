@@ -156,7 +156,7 @@ func sets(v: Vector2i) -> void:
 	if v.x == 0 or row >= p.ROWS.size(): Snd.fx("tick"); return
 	var q: Array = p.ROWS[row]; var lo := 0; var hi: int = 5 if q[2] is int else q[2].size() - 1
 	if q[0] == "look": lo = 1
-	var n := clampi(int(D.cfg[q[0]]) + v.x, lo, hi); if n != int(D.cfg[q[0]]): p.set_v(q[0], n)
+	var n := clampi(Punch.val(q[0]) + v.x, lo, hi); if n != Punch.val(q[0]): p.set_v(q[0], n)
 
 func line(i: int) -> Rect2: var r := menu.list_f.line(i); r.position += menu.list_f.global_position; return r
 func _draw() -> void:

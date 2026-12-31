@@ -19,7 +19,7 @@ var cabs: Array[Node3D] = []
 var win: MeshInstance3D
 var winm: ShaderMaterial
 var snow: MultiMeshInstance3D
-var figs := {}
+var figs := {}; var lazy := false; var late := {}; var t_late := 0.0
 var prints: MultiMeshInstance3D # следы на снегу: каждый лежит там, где ступили, и через полминуты его заносит
 var pr := []
 var pr_i := 0; var pr_m := 0
@@ -185,7 +185,11 @@ func _door(d: Dictionary) -> Dictionary:
 	return {"n": n, "x": d.x, "box": b}
 
 ## st: room, actors, items, doors, locked, power, beam, hold, step, amb, gain, heat, out_speed
+var hold := false # экран закрыт, идёт заготовка (game.gd prep): комнату и людей пока не собираем
+func room_tex(id: String) -> Array: return D.W.rooms[id].s.keys().map(func(k): return "res://tex/%s.png" % k.trim_suffix("!").trim_suffix("^").get_slice("~", 0))
 func sync(st: Dictionary, dt: float) -> void:
+	if hold: return
+	t_late += dt; if late.size() and Fig.Q.is_empty() and Fig.RUN.is_empty(): late.clear()
 	load_room(st.room); time += dt; var pw: float = st.get("power", 1.0); var amb: float = (R.amb + st.get("amb", 0.0)) * (0.4 + 0.6 * pw); var out := bool(R.out); var fixed := out or room == "loco"; var gain: float = st.get("gain", 1.0)
 	var see: float = 0.24 * pw * pw if not out and R.amb > 0.055 else 0.0 # при свете люди в вагоне не сливаются с тёмной стеной; мигнуло — снова тени
 	for i in lamps.size():
@@ -212,6 +216,9 @@ func sync(st: Dictionary, dt: float) -> void:
 	var seen := {}; var cp := cam.global_position; Fig.fwd = -cam.global_transform.basis.z
 	for a: Dictionary in st.get("actors", []):
 		var k: String = a.key; seen[k] = 1; var f: Fig = figs.get(k)
+		if f == null and lazy and not Fig.ready(a.look): # появился посреди игры, а рисунки ещё не распакованы: покажется через несколько кадров, зато игра не замрёт
+			if not late.has(k): late[k] = t_late; Fig.want([a.look])
+			if t_late - late[k] < 0.7: continue
 		if f == null: f = Fig.new(); root.add_child(f); f.setup(a.look, a.get("size", 1.0)); figs[k] = f
 		f.sync(a, cp, time, amb + (0.2 if out else 0.03 + see), R.fog * (1.0 - see), gain * (1.3 if out else 0.84 + see * 1.6), float(D.cfg.jit)); if out and a.get("tracks", false): _trail(a, f)
 	if prints.visible: _prints(st, amb, gain)

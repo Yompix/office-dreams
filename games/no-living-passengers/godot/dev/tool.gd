@@ -4,6 +4,7 @@ var game: Node
 var out := "/tmp/tm"
 func _ready() -> void:
 	out = D.args.get("out", out); DirAccess.make_dir_recursive_absolute(out)
+	if D.args.has("watch"): var wa: Node = load("res://dev/watch.gd").new(); wa.g = game; add_child(wa)
 	match D.args.tool:
 		"shots": shots()
 		"bot": load("res://dev/bot.gd").new().play(self)
@@ -18,6 +19,9 @@ func _ready() -> void:
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
 		"twitch": var tq: Node = load("res://dev/twitch.gd").new(); add_child(tq); tq.run(self)
+		"langt": var lt: Node = load("res://dev/langt.gd").new(); get_tree().root.add_child.call_deferred(lt); lt.run.call_deferred()
+		"cardt": add_child(load("res://dev/cardt.gd").new())
+		"prept": add_child(load("res://dev/prept.gd").new())
 		"speed": var sp: Node = load("res://dev/speed.gd").new(); add_child(sp); sp.run(self)
 		"run": load("res://dev/run.gd").new().run(self)
 		"use": var us: Node = load("res://dev/use.gd").new(); add_child(us); us.run(self)

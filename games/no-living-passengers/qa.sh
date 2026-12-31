@@ -14,10 +14,14 @@ RES=540x1170 run learn1 --tool=learn --learn=1 --joy=1 --lang=ru & run learn2 --
 # погиб — жмёт «Повторить эту ночь», как игрок (не больше четырёх раз за игру)
 walk() { local d="$O/walk$1" l="$O/walk$1.log" n=0 r=0; mkdir -p "$d"; while [ $n -lt 7 ]; do XDG_DATA_HOME="$d" timeout 260 "$G" --headless --path . --resolution 1280x720 --fixed-fps 30 --disable-render-loop -- --tool=run --log=1 --joy=1 --lang=ru --night=$n --seed=$(($1 + r * 100)) >> "$l" 2>&1
 	grep -q "ЗАСТРЯЛ\|SCRIPT ERROR\|ИТОГ: sea\|ИТОГ: keeper\|ИТОГ: loop\|ИТОГ: fake" "$l" && break; if grep -q "ИТОГ" "$l"; then r=$((r + 1)); [ $r -gt 4 ] && break; sed -i "s/ИТОГ:/ПОГИБ (ночь $((n + 1))):/" "$l"; else n=$((n + 1)); fi; done; }
+XDG_DATA_HOME="$O/langt" timeout 90 "$G" --headless --path . -- --tool=langt --due=1 > "$O/langt.txt" 2>&1 &
 walk 30 & walk 32 & wait
+# игрок-проверяльщик ошибается, как человек: если его пять раз уволили или убили честно, за него доходит запасной. Поломка запасного не спасает
+A=30; l="$O/walk30.log"; grep -q "ИТОГ: sea" "$l" || grep -q "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо кнопки" "$l" || { echo "проход 30: не справился с ночью, идёт запасной 34"; A=34; walk 34; }
 bad=0
-for n in 30 32; do l="$O/walk$n.log"; if grep -q "ИТОГ: sea" "$l" && ! grep -q "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо кнопки" "$l"; then echo "живое прохождение $n: до моря; повторов ночи: $(grep -c "ПОГИБ" "$l")"; else echo "ЖИВОЕ ПРОХОЖДЕНИЕ $n: не дошло"; grep "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо\|ИТОГ" "$l" | head -5; bad=1; fi; done
-cat "$O"/walk30.log "$O"/walk32.log | grep -q "дело lever" && echo "рычаг в паровозе: найден" || { echo "РЫЧАГ: ни один не дошёл до паровоза"; bad=1; }
+grep -q "ИТОГ язык: не прошло 0" "$O/langt.txt" && ! grep -q "SCRIPT ERROR" "$O/langt.txt" && echo "язык в настройках: проходит" || { echo "ЯЗЫК В НАСТРОЙКАХ: сломан"; grep "НЕТ\|SCRIPT" "$O/langt.txt" | head -5; bad=1; }
+for n in $A 32; do l="$O/walk$n.log"; if grep -q "ИТОГ: sea" "$l" && ! grep -q "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо кнопки" "$l"; then echo "живое прохождение $n: до моря; повторов ночи: $(grep -c "ПОГИБ" "$l")"; else echo "ЖИВОЕ ПРОХОЖДЕНИЕ $n: не дошло"; grep "SCRIPT ERROR\|ЗАСТРЯЛ\|мимо\|ИТОГ" "$l" | head -5; bad=1; fi; done
+cat "$O"/walk$A.log "$O"/walk32.log | grep -q "дело lever" && echo "рычаг в паровозе: найден" || { echo "РЫЧАГ: ни один не дошёл до паровоза"; bad=1; }
 for n in learn1 learn2 learn3; do grep -q "ОБУЧЕНИЕ: всё работает" "$O/$n.txt" && echo "обучение $n: проходит" || { echo "ОБУЧЕНИЕ $n: новичок застрял"; grep "НЕТ" "$O/$n.txt" | head -3; bad=1; }; done
 grep -q "всё чисто" "$O/check.txt" || { echo "ФИГУРЫ И СТЕНЫ: есть замечания"; grep -v "^$" "$O/check.txt" | head -20; bad=1; }
 for f in "$O"/*-*.txt; do

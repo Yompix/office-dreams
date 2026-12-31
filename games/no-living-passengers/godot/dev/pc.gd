@@ -17,7 +17,7 @@ func run(tool: Node) -> void:
 	if D.args.has("night"): await night(pc); print("ИТОГ ночь: не прошло %d" % bad); get_tree().quit(); return
 	g.splash(); await w(0.6); await key(KEY_SPACE); await w(0.8); ok("заставка пропускается клавишей", not g.splash_on and g.menu.visible); await w(1.5)
 	await key(KEY_DOWN); await key(KEY_DOWN); await shot("menu"); var R: Array = g.menu.list_f.rows; ok("стрелки в меню: %s" % R[pc.row].id, R[pc.row].id == "set")
-	await key(KEY_ENTER); await w(0.8); ok("Enter открыл настройки", g.menu.mode == "set"); var m0 := int(D.cfg.mus); await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_LEFT); await w(0.4); ok("громкость стрелками %d → %d" % [m0, D.cfg.mus], int(D.cfg.mus) == m0 - 1); await key(KEY_RIGHT); await w(0.4); await shot("set"); await key(KEY_ESCAPE); await w(0.3); ok("Esc назад в меню", g.menu.mode == "main")
+	await key(KEY_ENTER); await w(0.8); ok("Enter открыл настройки", g.menu.mode == "set"); var m0 := int(D.cfg.mus); await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_LEFT); await w(0.4); ok("громкость стрелками %d → %d" % [m0, D.cfg.mus], int(D.cfg.mus) == m0 - 1); await key(KEY_RIGHT); await w(0.4); await shot("set"); await key(KEY_ESCAPE); await w(0.3); ok("Esc назад в меню", g.menu.mode == "main")
 	await key(KEY_ESCAPE); await w(0.2); ok("Esc из меню не закрывает игру", g.menu.mode == "main")
 	g.G = g.FRESH.duplicate(true); g.G.night = 0; g.run += 1; g.menu.close(); g.go(false)
 	var t := 0.0
