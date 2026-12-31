@@ -11,7 +11,7 @@ const Pay = require('./donpay.js');
 
 const SITE = 'https://yompix.github.io/studio/donate/';
 const MIN = 10, MAX = 10000, WINDOW = 30 * 60e3, KEEP_NEW = 7 * 86400e3;
-const DEF = { min: 50, dur: 9, vol: 70, showMsg: true, filter: true, paused: false, skip: 0, goal: { on: false, title: '', need: 1000, cur: 'XTR', from: 0 } };
+const DEF = { min: 50, dur: 9, vol: 70, showMsg: true, filter: true, paused: false, card: '', skip: 0, goal: { on: false, title: '', need: 1000, cur: 'XTR', from: 0 } };
 const GOAL_CUR = ['XTR', 'USD', 'EUR', 'UAH', 'PLN'];
 
 const kvGet = (ctx, k) => { const r = ctx.db.get('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; };
@@ -93,7 +93,7 @@ async function create(ctx, b, now) {
   const c = cfgOf(ctx), id = rid(9), m = String(b.m || 'stars'), base = { id, ts: now, st: 'new', name: tidy(b.name, 24), msg: tidy(b.msg, 200), lang: String(b.lang || '').slice(0, 5) };
   ctx.db.run("DELETE FROM don WHERE st='new' AND ts<?", now - KEEP_NEW);
   if (m !== 'stars') {
-    const s = Pay.start(ctx, m, b, id, now, SITE); if (s.err) return { ok: false, err: s.err };
+    const s = Pay.start(ctx, m, b, id, now, SITE, c); if (s.err) return { ok: false, err: s.err };
     insert(ctx, Object.assign(base, s.row));
     return Object.assign({ ok: true, id, m, amt: s.row.amt, cur: s.row.cur }, s.out);
   }
@@ -130,6 +130,23 @@ const hooks = (ctx) => ({
   refund: async (charge) => { const r = ctx.db.get("SELECT * FROM don WHERE charge=? AND st='paid'", charge); if (!r) return; ctx.db.run("UPDATE don SET st='refund' WHERE id=?", r.id); ctx._donPub = null; await tell(ctx, `↩️ PayPal вернул донат ${money(r.amt, r.cur)} (${e(r.name || 'без имени')}). Из списка и цели он убран.`); },
   pending: async (id, amt, cur, why) => { const k = 'pend:' + id; if (ctx._donSeenP && ctx._donSeenP.has(k)) return; (ctx._donSeenP = ctx._donSeenP || new Set()).add(k); await tell(ctx, `⏳ Донат ${money(amt, cur)} ждёт в PayPal${why ? ' (' + e(why) + ')' : ''}. Зайди в PayPal и прими платёж, тогда он выйдет на стриме.`); },
 });
+/* Перевод по ссылке банка (ПУМБ и другие): банк нам о нём не сообщает. Человек нажал «Я перевёл» → владельцу приходит вопрос с кнопками. */
+async function sent(ctx, id) {
+  const r = ctx.db.get("SELECT * FROM don WHERE id=? AND m='card' AND st='new'", id); if (!r) return false;
+  if (r.want) return true;   // уже спросили
+  ctx.db.run("UPDATE don SET want='asked' WHERE id=?", id);
+  for (const o of owners(ctx)) await ctx.tg.call('sendMessage', { chat_id: o, parse_mode: 'HTML', text: `🏦 <b>${e(r.name || 'Без имени')}</b> пишет, что перевёл <b>${money(r.amt, r.cur)}</b> по ссылке банка.\nКод в комментарии: <code>${r.ref}</code>${r.msg ? '\n«' + e(r.msg) + '»' : ''}\n\nПроверь приложение банка: деньги пришли?`, reply_markup: { inline_keyboard: [[{ text: '✅ Пришли', callback_data: 'don:ok:' + id }, { text: '❌ Нет', callback_data: 'don:no:' + id }]] } }).catch(() => null);
+  return true;
+}
+async function onButton(ctx, q) {
+  ensure(ctx); const ans = (t) => ctx.tg.call('answerCallbackQuery', { callback_query_id: q.id, text: t }).catch(() => null), m = /^don:(ok|no):([\w-]{12})$/.exec(String(q.data || ''));
+  if (!m || !owners(ctx).map(String).includes(String(q.from.id))) return ans('');
+  const r = ctx.db.get("SELECT * FROM don WHERE id=? AND m='card'", m[2]); if (!r) return ans('Этой заявки уже нет');
+  if (r.st === 'paid') return ans('Уже засчитан');
+  if (m[1] === 'ok') { ctx.db.run("UPDATE don SET st='new' WHERE id=?", r.id); await settle(ctx, r.id, { charge: 'card:' + r.id, m: 'card', cur: r.cur, amt: r.amt, usd: r.amt * (Pay.rates(ctx)[r.cur] || 0) }); } else ctx.db.run("UPDATE don SET st='no' WHERE id=?", r.id);
+  await ans(m[1] === 'ok' ? 'Засчитал, выходит на стрим' : 'Не засчитываю');
+  if (q.message) await ctx.tg.call('editMessageText', { chat_id: q.message.chat.id, message_id: q.message.message_id, parse_mode: 'HTML', text: `${m[1] === 'ok' ? '💛 Засчитан' : '❌ Не засчитан'}: ${money(r.amt, r.cur)}, ${e(r.name || 'без имени')} (${r.ref})` + (m[1] === 'ok' ? '' : '\nЕсли деньги придут позже, нажми кнопку ещё раз.'), ...(m[1] === 'ok' ? {} : { reply_markup: { inline_keyboard: [[{ text: '✅ Всё-таки пришли', callback_data: 'don:ok:' + r.id }]] } }) }).catch(() => null);
+}
 const tick = (ctx, now) => { ensure(ctx); return Pay.tick(ctx, hooks(ctx), now); };
 // можно ли принять платёж: счёт наш, ещё не оплачен, сумма та же
 function validCheckout(ctx, q) {
@@ -159,11 +176,12 @@ function ownerLinks(ctx, fresh) {
 
 /* ---------- панель ---------- */
 const int = (v, a, b, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
+const byHand = (r) => !r.charge || r.charge.startsWith('card:');   // подтвердил сам владелец, не платёжная система
 function panelView(ctx) {
   const c = cfgOf(ctx), S = (from) => ctx.db.get("SELECT COALESCE(SUM(usd),0) AS usd, COALESCE(SUM(CASE WHEN cur='XTR' THEN amt END),0) AS stars, COUNT(*) AS n FROM don WHERE st='paid' AND paid>=?", from);
   const now = ctx.now(), t = (ctx.db.get('SELECT MAX(ts) AS t FROM don_ev') || {}).t;
   return { ok: true, cfg: c, goal: goalView(ctx, c), curs: Pay.HAND.filter((k) => Pay.rates(ctx)[k]), ways: Pay.methods(ctx, c).map((x) => x.id), obs: keys(ctx).obs, sum: { day: S(now - 86400e3), month: S(now - 30 * 86400e3), all: S(0) }, seen: ctx._donSeen && now - ctx._donSeen < 15e3, lastEv: t || 0,
-    list: ctx.db.all("SELECT id, paid, amt, cur, name, msg, held, hidden, charge FROM don WHERE st='paid' ORDER BY paid DESC, rowid DESC LIMIT 60").map((r) => ({ id: r.id, ts: r.paid, amt: r.amt, cur: r.cur, name: r.name, msg: r.msg, held: r.held || '', hidden: !!r.hidden, hand: !r.charge })) };
+    list: ctx.db.all("SELECT id, paid, amt, cur, name, msg, held, hidden, charge FROM don WHERE st='paid' ORDER BY paid DESC, rowid DESC LIMIT 60").map((r) => ({ id: r.id, ts: r.paid, amt: r.amt, cur: r.cur, name: r.name, msg: r.msg, held: r.held || '', hidden: !!r.hidden, hand: byHand(r) })) };
 }
 function panelAct(ctx, b, now) {
   const c = cfgOf(ctx), row = b.id && ctx.db.get("SELECT * FROM don WHERE id=? AND st='paid'", String(b.id));
@@ -175,6 +193,7 @@ function panelAct(ctx, b, now) {
       if ('dur' in v) c.dur = int(v.dur, 5, 30, c.dur);
       if ('vol' in v) c.vol = int(v.vol, 0, 100, c.vol);
       for (const k of ['showMsg', 'filter', 'paused']) if (k in v) c[k] = !!v[k];
+      if ('card' in v) { const u = String(v.card || '').trim(); if (u && !/^https:\/\/[^\s"'<>\\]{5,400}$/.test(u)) return { ok: false, err: 'link' }; c.card = u; }
       saveCfg(ctx, c); break;
     }
     case 'goal': {
@@ -194,7 +213,7 @@ function panelAct(ctx, b, now) {
       insert(ctx, { id, ts: now, paid: now, st: 'paid', m: 'hand', cur, amt, usd: amt * R, name: tidy(b.name, 24), msg: tidy(b.msg, 200) });
       event(ctx, id, now); break;
     }
-    case 'del': if (!row || row.charge) return { ok: false, err: 'gone' }; ctx.db.run('DELETE FROM don WHERE id=?', row.id); break;   // удалить можно только вписанное вручную
+    case 'del': if (!row || !byHand(row)) return { ok: false, err: 'gone' }; ctx.db.run('DELETE FROM don WHERE id=?', row.id); break;   // удалить можно только вписанное или подтверждённое вручную
     default: return { ok: false, err: 'act' };
   }
   ctx._donPub = null;
@@ -238,6 +257,10 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     const r = await create(ctx, b, now);
     return out(r, r.ok ? 200 : r.err === 'telegram' ? 502 : 400);
   }
+  if (req.method === 'POST' && what === 'sent') {
+    if (slow(ctx, 't:' + ip, 6, 60e3)) return out({ ok: false, err: 'slow' }, 429);
+    const b = await body(); return out(b && await sent(ctx, String(b.id)) ? { ok: true } : { ok: false, err: 'gone' });
+  }
   // PayPal сообщает о платеже; подпись проверяем обратным запросом к PayPal
   if (req.method === 'POST' && what === 'ipn') {
     let raw = ''; try { raw = String(await readBody(req, 32768)); } catch { return out({ ok: false }, 400); }
@@ -262,4 +285,4 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   return out({ ok: false, err: 'route' }, 404);
 }
 
-module.exports = { handle, tick, validCheckout, onPayment, ownerLinks, ensure, reason, tidy, DEF, MIN, MAX };
+module.exports = { handle, tick, onButton, validCheckout, onPayment, ownerLinks, ensure, reason, tidy, DEF, MIN, MAX };

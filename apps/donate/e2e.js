@@ -65,7 +65,12 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   await pp.goto(U + '?back=0&' + Q); await w(500); assert.match(await pp.textContent('#err'), /отменили/); await pp.click('#go'); await pp.waitForFunction(() => document.body.textContent === 'PayPal'); const sq = new URL(went).searchParams;
   await pp.goto(U + '?back=1&' + Q); await pp.waitForSelector('#pay:not([hidden])'); await w(300); await pp.screenshot({ path: OUT + '/y2.png', fullPage: true });
   await fetch(base + '/api/don/ipn', { method: 'POST', body: new URLSearchParams({ custom: sq.get('custom'), receiver_email: sq.get('business'), payment_status: 'Completed', mc_currency: 'EUR', mc_gross: sq.get('amount'), txn_id: 'E1' }).toString() }); await pp.waitForFunction(() => /Спасибо/.test(document.getElementById('pt').textContent), null, { timeout: 9000 });
-  console.log('✓ крипта и PayPal: до «спасибо»');
+  // ссылка банка: код, «Деньги отправлены», кнопка владельца в боте
+  require('../../server/donate.js').ownerLinks(ctx); await httpJson(base, 'POST', '/api/don/panel', { act: 'cfg', v: { card: 'https://bank.example/zbir/abc' } }, { authorization: 'Bearer ' + P }); ctx._donPub = null;
+  const bk = await mk({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'uk-UA' }); await bk.goto(U + '?' + Q); await bk.click('[data-w="card"]'); await bk.fill('#name', 'Олег'); await bk.click('#go'); await bk.waitForSelector('#hnd:not([hidden])'); await w(200); await bk.screenshot({ path: OUT + '/b1.png', fullPage: true }); await wide(bk, 'bank');
+  await bk.click('#sent'); await bk.waitForSelector('#wait:not([hidden])'); await bk.reload(); await bk.waitForSelector('#wait:not([hidden])'); await w(200); await bk.screenshot({ path: OUT + '/b2.png', fullPage: true });
+  const ask = env.mock.calls.filter((c) => c.method === 'sendMessage' && c.body.reply_markup && /Пришли/.test(JSON.stringify(c.body.reply_markup))).pop().body; await wh({ callback_query: { id: 'cb', from: { id: 777 }, data: ask.reply_markup.inline_keyboard[0][0].callback_data, message: { message_id: 1, chat: { id: 777 } } } }); await bk.waitForFunction(() => /Дякуємо|Дякую/.test(document.getElementById('pt').textContent), null, { timeout: 9000 });
+  console.log('✓ крипта, PayPal и ссылка банка: до «спасибо»');
   // внутри Telegram: окно оплаты поверх страницы, tg:// не нужен
   const tgp = await mk({ viewport: { width: 390, height: 844 }, isMobile: true, locale: 'ru-RU', userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
   await tgp.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'text/javascript', body: "window.Telegram={WebApp:{isVersionAtLeast:()=>true,ready(){},expand(){},openInvoice(u,cb){window.__inv=u;window.__cb=cb;}}};" }));
@@ -73,8 +78,9 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   console.log('✓ внутри Telegram: openInvoice и «спасибо»');
   }
   // все языки на узком экране
+  await httpJson(base, 'POST', '/api/don/panel', { act: 'cfg', v: { card: 'https://bank.example/zbir/abc' } }, { authorization: 'Bearer ' + P }); ctx._donPub = null;
   if (part('langs'))
-  for (const l of ['ru', 'uk', 'en', 'es', 'pt', 'de', 'fr', 'pl', 'tr', 'it', 'zh', 'ja', 'ko']) { const x = await mk({ viewport: { width: 360, height: 740 }, isMobile: true }); await x.goto(U + '?lang=' + l + '&' + Q); await w(350); await wide(x, l); if (['de', 'ja'].includes(l)) await x.screenshot({ path: OUT + `/l_${l}.png`, fullPage: true }); for (const m of ['paypal', 'mono', 'crypto']) { await x.click(`[data-w="${m}"]`); await w(60); await wide(x, l + ' ' + m); } await x.click('#go'); await x.waitForSelector('#cry:not([hidden])'); await w(150); await wide(x, l + ' pay'); await x.context().close(); }
+  for (const l of ['ru', 'uk', 'en', 'es', 'pt', 'de', 'fr', 'pl', 'tr', 'it', 'zh', 'ja', 'ko']) { const x = await mk({ viewport: { width: 360, height: 740 }, isMobile: true }); await x.goto(U + '?lang=' + l + '&' + Q); await w(350); await wide(x, l); if (['de', 'ja'].includes(l)) await x.screenshot({ path: OUT + `/l_${l}.png`, fullPage: true }); for (const m of ['paypal', 'mono', 'card', 'crypto']) { await x.click(`[data-w="${m}"]`); await w(60); await wide(x, l + ' ' + m); } await x.click('#go'); await x.waitForSelector('#cry:not([hidden])'); await w(150); await wide(x, l + ' pay'); await x.context().close(); }
   assert.deepEqual(errs, []);
   await br.close(); clearInterval(clk); st.close(); await env.close(); console.log('всё прошло: ' + (PART || 'целиком'));
 })().catch((e) => { console.error('✗', e); process.exit(1); });

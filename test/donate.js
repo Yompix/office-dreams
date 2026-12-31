@@ -141,6 +141,17 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
     await ipn({ payment_status: 'Refunded', parent_txn_id: 'P1', txn_id: 'P2', mc_gross: '-10.00' }); assert.equal(row(a.id).st, 'refund'); ctx._donPub = null; assert.ok(!JSON.stringify((await get('page')).json).includes('Anna'));
     const y = await nw({ m: 'paypal', cur: 'JPY', amt: 1000 }); assert.equal(new URL(y.url).searchParams.get('amount'), '1000'); ctx._donRL.clear(); assert.equal((await post('new', { m: 'paypal', cur: 'RUB', amt: 1000 })).json.err, 'method');
   });
+  await test('bank link (PUMB): shown only when set; the owner confirms with one button; strangers cannot', async () => {
+    assert.equal((await post('panel', { act: 'cfg', v: { card: 'javascript:alert(1)' } }, panel)).json.err, 'link'); ctx._donRL.clear(); assert.equal((await post('new', { m: 'card', cur: 'UAH', amt: 100 })).json.err, 'method');
+    await post('panel', { act: 'cfg', v: { card: 'https://bank.example/zbir/abc' } }, panel); ctx._donPub = null; assert.ok((await get('page')).json.methods.some((m) => m.id === 'card'));
+    const a = await nw({ m: 'card', cur: 'UAH', amt: 200, name: 'Олег', msg: 'с ПУМБ' }); assert.equal(a.url, 'https://bank.example/zbir/abc'); assert.match(a.code, /^YD/);
+    const n0 = calls('sendMessage').length; assert.ok((await post('sent', { id: a.id })).json.ok); assert.ok((await post('sent', { id: a.id })).json.ok); assert.equal((await post('sent', { id: 'nope' })).json.ok, false);
+    const ms = calls('sendMessage').slice(n0); assert.equal(ms.length, 1, 'asked once'); assert.ok(ms[0].chat_id === 777 && ms[0].text.includes(a.code));
+    const press = (from, d) => wh({ callback_query: { id: 'c' + up, from: { id: from }, data: d, message: { message_id: 5, chat: { id: 777 } } } });
+    await press(5, 'don:ok:' + a.id); assert.equal((await paid(a.id)).paid, false); await press(777, 'don:no:' + a.id); assert.equal((await paid(a.id)).paid, false);
+    await press(777, 'don:ok:' + a.id); await press(777, 'don:ok:' + a.id); await press(777, 'don:no:' + a.id); assert.equal((await paid(a.id)).paid, true); assert.equal(ctx.db.get("SELECT COUNT(*) AS n FROM don WHERE charge=?", 'card:' + a.id).n, 1);
+    const x = await nw({ m: 'crypto', coin: 'ton', amt: 5 }); await press(777, 'don:ok:' + x.id); assert.equal((await paid(x.id)).paid, false, 'only bank transfers are confirmed by hand');
+  });
   await test('a goal in hryvnias counts everything at the current rate', async () => {
     env.advance(1000); await post('panel', { act: 'goal', v: { on: true, title: 'Сервер', need: 5000, cur: 'UAH', reset: true } }, panel); env.advance(1000);
     await post('panel', { act: 'add', name: 'И', amt: 300, cur: 'UAH' }, panel); const j = (await post('panel', { act: 'add', name: 'И', amt: 10, cur: 'USD' }, panel)).json; assert.deepEqual([j.goal.have, j.goal.cur], [700, 'UAH']);

@@ -49,6 +49,7 @@ async function refreshRates(ctx, now = Date.now()) {
 /* ---------- что показать на странице ---------- */
 function methods(ctx, c) {
   const R = rates(ctx), out = [{ id: 'stars', min: c.min, max: 10000 }];
+  if (c.card) out.push({ id: 'card', curs: [{ c: 'UAH', r: R.UAH || 0.023 }], minUsd: 0.2, maxUsd: 600 });   // ссылка на сбор в любом банке; приход подтверждает владелец
   if (monoJar()) out.push({ id: 'mono', curs: [{ c: 'UAH', r: R.UAH || 0.023 }], minUsd: 0.2, maxUsd: 600 });
   if (PP() && ctx.cfg.publicUrl) out.push({ id: 'paypal', curs: FIAT.filter((k) => R[k]).map((k) => ({ c: k, r: R[k], whole: WHOLE.includes(k) })), minUsd: 1, maxUsd: 2000 });
   const coins = Object.entries(COINS).filter(([, v]) => R[v.sym]).map(([id, v]) => ({ id, sym: v.sym, net: v.net, r: R[v.sym] }));
@@ -58,8 +59,8 @@ function methods(ctx, c) {
 const units = (u, dec) => { const s = String(u).padStart(dec + 1, '0'); return (s.slice(0, -dec) + '.' + s.slice(-dec)).replace(/\.?0+$/, ''); };
 
 /* счёт: { url } или { coin, … } плюс что записать в строку доната */
-function start(ctx, m, b, id, now, page) {
-  const R = rates(ctx), amt = Number(b.amt), M = methods(ctx, { min: 1 }).find((x) => x.id === m);
+function start(ctx, m, b, id, now, page, c) {
+  const R = rates(ctx), amt = Number(b.amt), M = methods(ctx, c).find((x) => x.id === m);
   if (!M || m === 'stars') return { err: 'method' };
   if (!Number.isFinite(amt) || amt <= 0) return { err: 'amount' };
   if (m === 'crypto') {
@@ -78,6 +79,7 @@ function start(ctx, m, b, id, now, page) {
   const cur = String(b.cur), Q = M.curs.find((x) => x.c === cur); if (!Q) return { err: 'method' };
   const v = Q.whole ? Math.round(amt) : Math.round(amt * 100) / 100; if (v * Q.r < M.minUsd * 0.98 || v * Q.r > M.maxUsd) return { err: 'amount' };
   const row = { m, cur, amt: v, usd: v * Q.r, want: null, ref: 'YD' + crypto.randomBytes(4).toString('hex').toUpperCase() };
+  if (m === 'card') return { row, out: { url: c.card, code: row.ref } };
   if (m === 'mono') return { row, out: { url: `https://send.monobank.ua/jar/${encodeURIComponent(monoJar())}?a=${v}&t=${encodeURIComponent('Yompix ' + row.ref)}` } };
   const q = new URLSearchParams({ cmd: '_xclick', business: PP(), item_name: 'Yompix Games — support', amount: v.toFixed(Q.whole ? 0 : 2), currency_code: cur, custom: 'don:' + id, no_shipping: '1', no_note: '1', charset: 'utf-8', notify_url: ctx.cfg.publicUrl.replace(/\/$/, '') + '/api/don/ipn', return: page + '?back=1', cancel_return: page + '?back=0' });
   return { row, out: { url: 'https://www.paypal.com/cgi-bin/webscr?' + q } };

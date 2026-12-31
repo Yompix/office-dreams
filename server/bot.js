@@ -382,6 +382,7 @@ async function handleUpdate(ctx, up) {
       await handleMessage(ctx, up.message);
     } else if (up.callback_query) {
       const q = up.callback_query, d = String(q.data || '');
+      if (d.startsWith('don:')) return await require('./donate.js').onButton(ctx, q);   // 31 дек: «деньги пришли?» по переводу на карту
       const lc = String((q.from && q.from.language_code) || '').slice(0, 2), L = lc === 'uk' ? 1 : ['ru', 'be', 'kk', 'ky', 'uz', 'tg', 'tk', 'hy', 'az'].includes(lc) ? 0 : 2; const P7 = (a) => L7.pick(a, q.from && q.from.language_code);
       if (d === 'poll:up') {
         await require('./poll.js').onCallback(ctx, q, ctx.now());
