@@ -122,7 +122,7 @@ func overlay(dt: float) -> void:
 
 func ambient(dt: float) -> void: # вагон гудит на ходу, на перроне ветер; изредка порыв, скрип или гудок вдалеке
 	var free: bool = not shot.is_empty() or G.is_empty(); var r: String = shot.get("room", "perron0") if free else rid(); var out: bool = menu.visible or bool(D.W.rooms[r].out); var go: float = shot.get("st", {}).get("speed", 1.0) if free else 0.0 if G.night == 6 else 1.0
-	Snd.bed("" if r == "splash" else "yard" if out else "train" if go > 0.1 else "", dt, 1.0 if out else 1.25 if r == "loco" else 1.0, 0.0 if free or not r in ["w7", "loco"] or r == "w7" and float(G.get("heat", 0.0)) <= 0.02 else clampf(1.15 - Vector2(X - (2.2 if r == "w7" else 5.6), Z - 1.6).length() / 3.6, 0.0, 1.0))
+	Snd.bed("" if r == "splash" else "yard" if out else "train" if go > 0.1 else "", dt, 1.0 if out else 1.25 if r == "loco" else 1.0, 1.0 if resting and G.heat > 0.02 else 0.0 if free or not r in ["w7", "loco"] or r == "w7" and float(G.get("heat", 0.0)) <= 0.02 else clampf(1.15 - Vector2(X - (2.2 if r == "w7" else 5.6), Z - 1.6).length() / 3.6, 0.0, 1.0))
 	next_amb -= dt
 	if next_amb > 0: return
 	next_amb = randf_range(11, 22)
@@ -997,7 +997,7 @@ func night() -> void:
 ## часы в мире: на станции — сколько до отхода в 23:00, в поезде — время ночи; рядом слышно, как тикают
 var tick_s := -1
 func clocks() -> void:
-	var tr := room.begins_with("w") or room == "loco"; w3.now = 82800.0 + T * 25200.0 if tr and not G.is_empty() and shot.is_empty() or resting else 82800.0 - maxf(0.0, sec) if not G.is_empty() and clock_on else 82620.0 + tick_t
+	var tr := room.begins_with("w") or room == "loco"; w3.now = 82620.0 + tick_t if G.is_empty() else 82800.0 + clampf(T, 0.0, 1.0) * 25200.0 if tr else 82800.0 - maxf(0.0, sec)
 	w3.tick_real = tick_t if tr else -1.0; var i := floori(tick_t if tr else w3.now); if i == tick_s: return
 	tick_s = i; if menu.visible or not shot.is_empty() or not line.is_empty(): return
 	var d := 9.0; for p: Vector3 in w3.clock_at(): d = minf(d, Vector2(p.x - X, p.z - Z).length())
@@ -1162,7 +1162,7 @@ func scare(look: String, from := {}) -> void:
 	if kind == 1 and not far.call(3.2): kind = 0
 	var g := man({"look": look, "id": -7, "rider": true}, 0, 0, {"key": "scr%d" % scare_n, "room": room, "fix": true, "still": true, "puff": false, "wide": true, "act": "knife", "lit": 0.12}); var near := 0.46 if hard else 1.1; cine = my
 	var put_at := func(d: float) -> void: g.x = ox + sin(cs.ya) * d; g.z = oz + cos(cs.ya) * d; g.face = cs.ya + PI
-	var cs0 := {"ya": ya, "back": 0.0, "roll": 0.0, "pitch": 0.0}; cs = cs0; var st := {"doors": doors, "power": 0.02, "gain": 0.12 if room == "perron" else 1.0, "beam": 0.0, "locked": G.cab.map(func(c): return c.lock) if G.has("cab") else [0, 0, 0, 0]}; var L := act.filter(func(a): return a.room == room and not is_same(a, from) and Vector2(a.x - ox, a.z - oz).length() > 1.7)
+	var cs0 := {"ya": ya, "back": 0.0, "roll": 0.0, "pitch": 0.0}; cs = cs0; var st := {"doors": doors, "power": 0.02, "gain": 0.12 if room == "perron" else 1.0, "beam": 0.0, "heat": G.get("heat", 1.5), "locked": G.cab.map(func(c): return c.lock) if G.has("cab") else [0, 0, 0, 0]}; var L := act.filter(func(a): return a.room == room and not is_same(a, from) and Vector2(a.x - ox, a.z - oz).length() > 1.7)
 	set_shot({"room": rid(), "wide": true, "actors": L, "st": st, "cam": func(_t): return {"x": ox - sin(cs0.ya) * cs0.back, "y": 1.6 - duck, "z": oz - cos(cs0.ya) * cs0.back, "yaw": cs0.ya, "pitch": cs0.pitch, "roll": cs0.roll, "fov": 1.05}})
 	var on_off := func(p: float) -> void: st.power = p; st.gain = maxf(p, 0.12) if room == "perron" else 1.0; Snd.fx("flick", 0.0, vol - 4.0)
 	Snd.duck(0.12); on_off.call(0.02); await wait_s(0.5); if my != run: return
@@ -1184,7 +1184,7 @@ var cs := {}; var cine := -1 # на испуге кнопок и чисел на
 ## попутчик добрался до человека: ты это слышишь, а когда лампа загорается — видишь, кто стоит в дверях купе
 func kill_seen(p: Dictionary, v: Dictionary, i: int) -> void:
 	var my := run; var cx := 6.0 + i * 2.0; var sd := -1.0 if i > 1 else 1.0; var vol := 0.0 if D.cfg.scare else -8.0; var shut: bool = G.cab[i].lock; hush()
-	var D1 := doors.duplicate(); D1[i] = 0.0 if shut else 1.0; var st := {"doors": D1, "power": 0.02, "beam": 0.0, "locked": G.cab.map(func(c): return c.lock)}; var k := man({"look": p.look, "id": -8, "rider": true}, cx, 1.22, {"key": "kl%d" % scare_n, "room": "w7", "fix": true, "still": true, "puff": false, "wide": true, "act": "knife", "lit": 0.1}); scare_n += 1; k.face = atan2(sd * 2.1, -0.62); cine = my
+	var D1 := doors.duplicate(); D1[i] = 0.0 if shut else 1.0; var st := {"doors": D1, "power": 0.02, "beam": 0.0, "heat": G.heat, "locked": G.cab.map(func(c): return c.lock)}; var k := man({"look": p.look, "id": -8, "rider": true}, cx, 1.22, {"key": "kl%d" % scare_n, "room": "w7", "fix": true, "still": true, "puff": false, "wide": true, "act": "knife", "lit": 0.1}); scare_n += 1; k.face = atan2(sd * 2.1, -0.62); cine = my
 	set_shot({"room": "w7", "wide": true, "actors": [], "st": st, "cam": func(t): return {"x": cx + sd * (2.1 - 0.05 * t), "y": 1.55, "z": 0.6, "yaw": atan2(-sd * 2.1, 0.62), "pitch": -0.05, "fov": 1.0}})
 	Snd.duck(0.15); Snd.fx("flick", 0.0, vol); await wait_s(0.7); if my != run: return
 	Snd.fx("stab", 0.0, vol - 5.0, 0.9); Snd.fx("gasp" if v.g == "m" else "gasp_f", 0.08, vol - 5.0); Snd.fx("fall", 0.9, vol - 6.0); await wait_s(1.7); if my != run: return
@@ -1338,8 +1338,8 @@ func _night_spots() -> Array:
 ## всё сделано — присел у печки, и время летит до первого же события
 static func rest_cam() -> Callable: return still(2.42, 1.14, 0.3, atan2(-0.2, 1.3), -0.14, 1.12)
 func _rest() -> void:
-	var my := run; var n0 := ev.size(); var h0: float = G.heat; var go := {"on": true}; resting = true; set_shot({"room": "w7", "wide": false, "cam": rest_cam(), "ease": 1, "st": {"heat": h0}}); ui.clr(); ui.add(ui.btn(D.t("Встать"), "go", func(): go.on = false, "", false, "back")); Snd.fx("coal")
-	while my == run and go.on and T < 0.985 and ev.size() == n0 and knock_d.is_empty() and not hunting and kills.is_empty() and (G.heat > 0.25 or h0 <= 0.25): await get_tree().process_frame
+	var my := run; var n0 := ev.size(); var h0: float = G.heat; var go := {"on": true}; var rst := {"heat": h0, "power": power()}; resting = true; set_shot({"room": "w7", "wide": false, "cam": rest_cam(), "ease": 1, "st": rst}); ui.clr(); ui.add(ui.btn(D.t("Встать"), "go", func(): go.on = false, "", false, "back")); Snd.fx("coal")
+	while my == run and go.on and T < 0.985 and ev.size() == n0 and knock_d.is_empty() and not hunting and kills.is_empty() and (G.heat > 0.25 or h0 <= 0.25): rst.heat = G.heat; rst.power = power(); await get_tree().process_frame
 	resting = false; if my == run: ui.clr(); walk_view(); was_shot = false # встал, а не перескочил
 	if my == run and G.heat <= 0.25 and h0 > 0.25: ui.slip(D.t("ПЕЧКА"), D.t("Еле тлеет. Подбрось угля."))
 var resting := false
@@ -1354,7 +1354,7 @@ func _tea() -> void:
 func _drink(at: Vector3) -> void:
 	var my := run; var L := []; for i in 9: L.append("tea_a%d" % i); L.append("tea_c%d" % i)
 	for j in 3: for i in 5: L.append("tea_t%d%d" % [j, i])
-	var keep := []; for i in L.size(): keep.append(w3.tex(L[i])); if i % 6 == 5: await get_tree().process_frame # картинки — заранее, чтобы рука не дёргалась
+	var keep := []; for i in L.size(): keep.append(w3.hand(L[i])); if i % 6 == 5: await get_tree().process_frame # картинки — заранее, чтобы рука не дёргалась
 	if my != run: return
 	var p0 := pitch; var pr := {"st": 1.0, "bl": 0.0}; var put := func(n: String, q: float, dy := 0.0) -> void: w3.sip = {"n": n, "q": q, "dy": dy, "st": pr.st, "bl": pr.bl}
 	var go := func(f: Callable, a: float, b: float, s: float) -> void: var tw := create_tween(); tw.tween_method(func(k: float): if my == run: f.call(k), a, b, s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await tw.finished
@@ -1582,7 +1582,8 @@ func finale() -> void:
 func ending(k: String) -> void:
 	reading = false; w3.sip = {}; Snd.hold = false; aim_l = false; lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); if my != run: return # вышел в меню, пока темнело: сохранение цело
 	ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
-	Snd.music("sea" if k in ["sea", "keeper"] else "st4"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
+	if not k in ["knock", "empty", "fake"]: Snd.music("sea" if k in ["sea", "keeper"] else "st4") # у этих трёх своя музыка с первой секунды
+	var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
 	fin = Finale.new(); await fin.play(self, k); fin = null
 	if my != run: return
 	if k == "sea": set_shot({"room": "sea", "wide": true, "actors": [], "cam": still(5.8, 1.7, 2.4, 0.0, 0.02, 1.0)})
@@ -1649,7 +1650,7 @@ func title() -> void:
 	for i in 5: L.append({"key": "t%d" % i, "look": q[i][0], "sd": i + 2, "x": q[i][1], "z": q[i][2], "pose": "stand", "puff": i != 2, "still": i == 2, "tracks": i != 2, "size": 1.0, "p": {}})
 	var sv: Variant = D.load_k("save"); var at: int = clampi(int(sv.get("night", 0)), 0, 6) if sv is Dictionary else 0 # в меню — та станция, до которой доехали
 	set_shot({"room": "perron%d" % at, "wide": true, "actors": L, "cam": func(t): var mc: Dictionary = menu.cam; var wide := ui.size.x > ui.size.y; return {"x": 1.9 + sin(t * 0.09) * 0.35 + mc.x, "y": 1.55, "z": 1.9, "yaw": (1.55 if wide else 1.36) + sin(t * 0.13) * 0.04 + mc.yaw, "pitch": 0.06 + mc.pitch, "fov": 0.98 + mc.fov}}); Snd.music("menu"); menu.open("main")
-func play_new() -> void: G = FRESH.duplicate(true); run += 1; save(); go(true)
+func play_new() -> void: G = FRESH.duplicate(true); missed = false; run += 1; save(); go(true)
 func play_cont(from := "save") -> void: var o: Variant = D.load_k(from); if o is Dictionary: G = revive(o); run += 1; save(); go(false)
 func go(intro: bool) -> void:
 	var my := run; menu.close()

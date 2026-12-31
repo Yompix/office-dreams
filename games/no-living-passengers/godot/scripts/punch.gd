@@ -14,6 +14,13 @@ func fit(area: Rect2) -> void:
 		if not q[2] is int:
 			var n: int = q[2].size(); var st := (cw - lw - 30) / n
 			if n > 2 and cw < 460: st += 7.0; lw -= 16.0
+			if n > 3 and mono: # четыре слова: место каждому по длине, буквы мельче ровно настолько, чтобы влезло
+				lw -= 26.0; var fs := 19; var ws := func(z: int) -> Array: return range(n).map(func(j): return 30.0 + mono.get_string_size(D.t(q[2][j]), HORIZONTAL_ALIGNMENT_LEFT, -1, z).x)
+				var sum := func(z: int) -> float: return ws.call(z).reduce(func(a, b): return a + b, 0.0)
+				var room := cw - lw - 44.0; while fs > 14 and sum.call(fs) + 4.0 * (n - 1) > room: fs -= 1
+				var gap := minf(24.0, (room - sum.call(fs)) / (n - 1)); var xx := x0 + lw + 15
+				for j in n: spots.append([Vector2(xx, y + rh / 2), q[0], j, D.t(q[2][j]), rh, y, x0, fs]); xx += ws.call(fs)[j] + gap
+				continue
 			for j in n: spots.append([Vector2(x0 + lw + 15 + st * j, y + rh / 2), q[0], j, D.t(q[2][j]), rh, y, x0])
 	stub_r = Rect2(14, H - 60, W - 28, 50); tool_p = Vector2(W + 60, H * 0.5); queue_redraw()
 func _process(dt: float) -> void:
@@ -37,7 +44,7 @@ func _draw() -> void:
 		draw_arc(p, 13, 0, TAU, 20, INK, 2.0)
 		if hit: _hole(p, 13)
 		if lev: if not hit: draw_string(fnt, p + Vector2(-13, 8), s[3], HORIZONTAL_ALIGNMENT_CENTER, 26, 21, Color(INK, 0.7))
-		if not lev: draw_string(mono, p + Vector2(19, 6), s[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, INK if hit else Color(INK, 0.65))
+		if not lev: draw_string(mono, p + Vector2(19, 6), s[3], HORIZONTAL_ALIGNMENT_LEFT, -1, s[7] if s.size() > 7 else 19, INK if hit else Color(INK, 0.65))
 	draw_dashed_line(Vector2(6, H - 66), Vector2(W - 6, H - 66), RED, 3.0, 9.0); draw_string(fnt, Vector2(0, H - 24), D.t("НАЗАД"), HORIZONTAL_ALIGNMENT_CENTER, W, 26, RED)
 	for b in bits: draw_circle(b[0], 6, CREAM.lightened(0.2)); draw_arc(b[0], 6, 0, TAU, 10, INK, 1.0)
 	if tool_on > 0: _tool(tool_p, 1.0 if tool_on > 0.16 and tool_on < 0.3 else 0.0)

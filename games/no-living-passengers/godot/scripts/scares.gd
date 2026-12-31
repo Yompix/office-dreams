@@ -60,7 +60,7 @@ func begin(k: String) -> void:
 	if k == "lure": call_lure(); return
 	on = k; say(k)
 	match k:
-		"face": ghost(Folk.pick(["f17", "m07", "f10", "vera1", "priest"]), front_win(), -0.055, {"flat": 0.07, "fix": true, "face": 0.0, "odd": 0.55, "y": 0.02}); o.k = 0; Snd.fx("tick", 0.2)
+		"face": ghost(Folk.pick(["f17", "m07", "f10", "vera1", "priest"]), front_win() + 0.17, -0.11, {"flat": 0.07, "fix": true, "face": 0.0, "odd": 0.55, "y": 0.02}); o.k = 0; Snd.fx("tick", 0.2)
 		"hands": o.x = front_win(); o.v = g.S.scares.hands.find(tx); g.w3.hands_clr(); o.i = 0
 		"steps": o.s = 0.0; o.side = 1.0; o.idle = 0.0; g.w3.no_prints(); g.w3.pr_room = "w7"; g.w3.prints.visible = true
 		"turn": blink(0.3); o.L = []

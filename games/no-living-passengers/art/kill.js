@@ -1,9 +1,9 @@
 /* Смерть от ножа от первого лица: смотрим вниз на себя. Слои — настоящая геометрия (кисти из hand3d.js), снимок ложится в наш рисованный лист.
-   Глаз в нуле, x вправо, y вниз, z вперёд, метры; взгляд опущен на TH. Лист 640×720, рана — в точке W.
+   Глаз в нуле, x вправо, y вниз, z вперёд, метры; взгляд опущен на TH. Лист 900×1000 (с запасом: шинель и рукава должны уходить за край любого экрана), рана — в точке W.
    coat — шинель; arm — рука чужого с ножом; r0 r1 l0 l1 — наши руки: тянутся и зажимают; fall — рука на полу. У слоя с кровью (…_b) в альфе — когда до точки дойдёт кровь */
 (() => {
 'use strict';
-const { V, rot, Shot, ink, idx, own, pos, pose, POSE, lampPose, REST, D } = Hand3, W0 = 640, H0 = 720, F = 500, CX = 320, CY = 330, TH = 55 * D, C = Math.cos(TH), S1 = Math.sin(TH);
+const { V, rot, Shot, ink, idx, own, pos, pose, POSE, lampPose, REST, D } = Hand3, W0 = 900, H0 = 1000, F = 500, CX = 450, CY = 330, TH = 55 * D, C = Math.cos(TH), S1 = Math.sin(TH);
 const cam = p => [p[0], p[1] * C - p[2] * S1, p[2] * C + p[1] * S1], back = p => [p[0], p[1] * C + p[2] * S1, p[2] * C - p[1] * S1], prj = p => [CX + F * p[0] / p[2], CY + F * p[1] / p[2]], scr = p => prj(cam(p));
 POSE.press = { f: [[14, 26, 14], [16, 28, 15], [18, 30, 16], [22, 32, 18]], sp: [3, 1, -2, -5], t: [8, 16, 14, 18] }; POSE.want = { f: [[4, 20, 10], [8, 24, 12], [12, 26, 13], [18, 28, 14]], sp: [8, 2, -4, -10], t: [-8, 8, 8, 12] }; POSE.limp = { f: [[14, 30, 14], [18, 36, 16], [22, 40, 18], [28, 44, 20]], sp: [6, 1, -3, -8], t: [10, 10, 14, 22] };
 const h2 = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }, ns = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = t => t * t * (3 - 2 * t), U = s(u), Q = s(v); return (h2(a, b) * (1 - U) + h2(a + 1, b) * U) * (1 - Q) + (h2(a, b + 1) * (1 - U) + h2(a + 1, b + 1) * U) * Q; }, fbm = (x, y) => ns(x, y) * .6 + ns(x * 2.3 + 7, y * 2.3) * .4;
@@ -55,5 +55,5 @@ for (const k in HANDS) { LAY[k] = () => { const P = pad(); ours(P, ...HANDS[k]);
 const BIG = 1.12; function hold(P, x, y, px, o) { const S = Shot(P.w, P.h, ([a, b]) => [x + a * px, y + b * px]), q = { at: [0, 0, .5], ze: [.3, -.95, -.12], roll: o.roll ?? 118, diag: 42, bend: 24, ext: 0 }, h0 = fist(q); q.at = [-h0.A[0], -h0.A[1], .5]; const h = fist(q); S.mesh(h.u, idx, 1, own, pos); const la = (p, d, pr, m) => S.lathe(p, d, pr, m, 0);
   la(h.A, [0, 1, 0], [[-.02, .021], [0, .024], [.04, .026]], 1); la(V.add(q.at, h.ze, -.062), h.ze, [[0, .0001], [0, .0105], [.004, .0125], [.03, .0118], [.09, .0112], [.118, .0125], [.119, .0001]], 2); const [v, I] = blade(S, V.add(q.at, h.ze, .056), V.mul(h.ze, BIG), V.mul(h.edge, 1.25), h.sd, .0016); S.mesh(new Float32Array(v), I, 3, 0);
   ink(P, S, { 1: { r: 1, t: [o.t - .5, .56], lo: o.t * .5, d: .1 }, 2: { r: 6, t: [.35, .5], d: .4, flow: 0 }, 3: { r: 5, t: [1.1, .3], d: .15, flow: 0 } }, { line: 2 }); if (P.H) { let far = 0; for (let k = 0; k < S.mt.length; k++) if (S.mt[k]) far = Math.max(far, S.z[k]); for (let k = 0; k < S.mt.length; k++) if (S.mt[k]) P.H[k] = Math.max(1, 6 + (far - S.z[k]) * px * .28); } return h; }
-window.Kill = { hold, geo: { f: F, c: [CX, CY], th: TH, w: WND, hold: HOLD, kd: KD }, LAY, W: W0, H: H0, fist, blade, at: { w: scr(WND), k: [scr(HOLD), scr(V.add(HOLD, KD, -.1)), scr(V.add(HOLD, KD, -.3))], f: F, c: [CX, CY], th: TH } };
+window.Kill = { hold, geo: { f: F, s: [W0, H0], c: [CX, CY], th: TH, w: WND, hold: HOLD, kd: KD }, LAY, W: W0, H: H0, fist, blade, at: { w: scr(WND), k: [scr(HOLD), scr(V.add(HOLD, KD, -.1)), scr(V.add(HOLD, KD, -.3))], f: F, c: [CX, CY], th: TH } };
 })();

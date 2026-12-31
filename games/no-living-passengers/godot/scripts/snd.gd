@@ -61,17 +61,20 @@ func bed(n: String, dt: float, k := 1.0, fire := 0.0) -> void: # fire — ого
 
 func note(n: int, delay := 0.0) -> void: fx("note", delay, 2.0, pow(2.0, (n - 69) / 12.0))
 
+var mt: Array[Tween] = [null, null] # у каждого плеера своё затухание: старое не должно выключить новую тему
 var at := {} # где остановилась каждая тема: ночь после охоты продолжается, а не начинается заново
 func music(n: String) -> void:
 	if cur == n: return
 	if D.args.has("log"): print("музыка: ", cur, " → ", n)
-	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]; var quick := n in ["hunt", ""]
-	if a.playing: at[cur] = a.get_playback_position(); var t := create_tween(); t.tween_property(a, "volume_db", -50.0, 0.5 if quick else 1.6); t.tween_callback(a.stop)
+	var a := mus[mi]; var ai := mi; mi = 1 - mi; var b := mus[mi]; var quick := n in ["hunt", ""]
+	if a.playing: at[cur] = a.get_playback_position(); if mt[ai]: mt[ai].kill()
+	if a.playing: var t := create_tween(); mt[ai] = t; t.tween_property(a, "volume_db", -50.0, 0.5 if quick else 1.6); t.tween_callback(a.stop)
 	cur = n
 	if n == "": return
 	var s: AudioStreamOggVorbis = load("res://snd/%s.ogg" % n); if s == null: return
 	s.loop = true
-	b.stream = s; b.volume_db = -40.0; b.play(at.get(n, 0.0) if n in ["night", "dread", "siege"] else 0.0); create_tween().tween_property(b, "volume_db", 2.0, 0.3 if quick else 0.8 if n in ["siege", "kill"] else 2.0)
+	if mt[mi]: mt[mi].kill()
+	b.stream = s; b.volume_db = -40.0; b.play(at.get(n, 0.0) if n in ["night", "dread", "siege"] else 0.0); mt[mi] = create_tween(); mt[mi].tween_property(b, "volume_db", 2.0, 0.3 if quick else 0.8 if n in ["siege", "kill"] else 2.0)
 
 ## пока звучит записанный голос, музыка чуть тише
 func _process(dt: float) -> void:

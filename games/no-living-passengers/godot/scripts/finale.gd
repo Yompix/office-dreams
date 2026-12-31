@@ -393,8 +393,11 @@ func stabbed(a: Dictionary, st: Dictionary, key := "caught_rest") -> bool:
 	Snd.music(""); Snd.fx("stab", 0.0, vol + 2.0); Snd.fx("gasp", 0.05, vol); g.buzz(260); ez(func(v: float): eyes(v * 0.8, v * 0.3, v * 0.72), 1.0, 0.0, 0.45, Tween.TRANS_QUAD, Tween.EASE_OUT) # от боли зажмурился
 	cam_to("x", float(ck.x) + 0.13, 0.09, Tween.TRANS_QUAD, Tween.EASE_OUT); cam_to("roll", 0.07, 0.09); cam_to("pitch", 0.09, 0.08); if not await w(0.13): return false
 	# взгляд вниз: нож в животе
-	go_b.merge({"k": 1, "arm": 1, "out": 0.0, "blood": 0.0, "lit": 0.95}, true); cam_to("pitch", -1.2, 0.5, Tween.TRANS_CUBIC); cam_to("roll", -0.02, 0.6); cam_to("fov", 0.86, 0.5); if not await w(0.3): return false
-	a.act = "lost"; gore_to("blood", 0.16, 1.1); if not await w(0.75): return false
+	go_b.merge({"k": 1, "arm": 0, "out": 0.0, "blood": 0.0, "lit": 0.95}, true); cam_to("pitch", -1.2, 0.5, Tween.TRANS_CUBIC); cam_to("roll", -0.02, 0.6); cam_to("fov", 0.86, 0.5); 
+	for i in 30: # крупную руку с ножом подставляем в тот же кадр, когда прячем правую руку фигуры
+		if go_b.get("top", false): break
+		if not await w(0.01): return false
+	go_b.arm = 1; a.act = "lost"; gore_to("blood", 0.16, 1.1); if not await w(0.75): return false
 	Snd.fx("twist", 0.0, vol - 2.0); gore_to("tw", 0.1, 0.35); g.buzz(90); ez(func(v: float): go_b.sh = Vector2(sin(v * 40.0) * 3.0, sin(v * 31.0) * 2.0) * (1.0 - v), 0.0, 1.0, 0.5); if not await w(0.75): return false
 	# вытаскивает
 	go_b.bl = 1; Snd.fx("pull", 0.0, vol); gore_to("out", 0.34, 0.8, Tween.TRANS_QUAD, Tween.EASE_IN); gore_to("tw", 0.0, 0.7); gore_to("blood", 0.62, 2.6, Tween.TRANS_QUAD, Tween.EASE_OUT); bpm = 104.0; Snd.music("kill"); if not await w(0.62): return false

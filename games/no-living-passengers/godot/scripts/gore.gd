@@ -11,17 +11,18 @@ func lay(n: String) -> TextureRect:
 func scr(p: Vector3) -> Vector3: var c := cos(g.th); var s := sin(g.th); var z := p.z * c + p.y * s; return Vector3(g.c[0] + g.f * p.x / z, g.c[1] + g.f * (p.y * c - p.z * s) / z, z)
 ## лист L ставится так, чтобы его точка p легла на экран в at; k — масштаб
 func put(n: String, p: Vector2, at: Vector2, k: float, rot := 0.0) -> TextureRect:
-	var r := lay(n); r.visible = true; r.size = Vector2(640, 720) * k; r.pivot_offset = p * k; r.position = at - p * k; r.rotation = rot; return r
+	var r := lay(n); r.visible = true; r.size = Vector2(g.s[0], g.s[1]) * k; r.pivot_offset = p * k; r.position = at - p * k; r.rotation = rot; return r
 func sync(b: Dictionary, s: Vector2, f: float, pitch: float, roll: float, lit: float, t: float) -> void:
 	visible = not b.is_empty(); for q: TextureRect in L.values(): q.visible = false
 	if not visible: return
-	size = s; var u := maxf(f / float(g.f) * 1.32, s.y / 760.0); var mid := s / 2.0
+	size = s; var u := maxf(maxf(f / float(g.f) * 1.32, s.y / 760.0), s.x / 860.0); var mid := s / 2.0
 	if b.get("fall", 0.0) > 0.0: # рука упала перед глазами
 		var e := smoothstep(0.0, 1.0, float(b.fall)); var fu := minf(u, s.x / 440.0); var q := put("fall", Vector2(g.c[0], g.c[1]), mid + (Vector2(20, minf(84.0, s.x * 0.24 / fu - 140.0)) + Vector2(240, -150) * (1.0 - e)).rotated(roll) * fu, fu * 1.05, roll); (q.material as ShaderMaterial).set_shader_parameter("lit", lit); return
 	var dy := pitch + float(g.th); if b.get("k", 0) == 0 or absf(dy) > 1.2: return
 	var c := Vector2(g.c[0], g.c[1]); var o: Vector2 = mid + Vector2(0, tan(dy) * f * 1.32) + (b.get("sh", Vector2.ZERO) as Vector2) * u; var at := func(p: Vector2) -> Vector2: return o + (p - c) * u
 	var w := scr(v3(g.w)); var W := Vector2(w.x, w.y); var br := sin(t * 2.3) * 2.5 * float(b.get("tr", 0.0))
 	var q := put("coat", W, at.call(W), u); var m: ShaderMaterial = q.material; m.set_shader_parameter("blood", float(b.get("blood", 0.0))); m.set_shader_parameter("lit", lit)
+	b["top"] = o.y - c.y * u <= 0.0 # верх листа ушёл за экран: срез чужой руки не виден
 	if b.get("arm", 0):
 		var h0 := scr(v3(g.hold)); var kd := v3(g.kd); var h := scr(v3(g.hold) - kd * float(b.get("out", 0.0))); var H0 := Vector2(h0.x, h0.y); var k := h0.z / h.z; var tw: float = b.get("tw", 0.0)
 		q = put("arm_b" if b.get("bl", 0) else "arm", H0, at.call(Vector2(h.x, h.y)), u * k, tw); m = q.material; m.set_shader_parameter("lit", lit); var d := (W - H0).normalized(); m.set_shader_parameter("cut", Vector4(0, 0, 0, 0))

@@ -151,7 +151,7 @@ func _prints(st: Dictionary, amb: float, gain: float) -> void:
 func _windows() -> void:
 	var m := ArrayMesh.new(); var P := PackedVector3Array()
 	for w in R.win:
-		var x: float = w[0]; var z: float = w[4]; var y: float = w[3]; var A := Vector3(x - 0.55, y + 0.06, z); var B := Vector3(x + 0.55, y + 1.0, z)
+		var x: float = w[0]; var z: float = w[4] + signf(float(w[4]) - float(w[1])) * 0.08; var y: float = w[3]; var A := Vector3(x - 0.68, y - 0.06, z); var B := Vector3(x + 0.68, y + 1.12, z) # чуть за рамой: между стеклом и лесом помещается лицо снаружи
 		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = WINDOW; winm.set_shader_parameter("fine", hi); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
 
@@ -235,7 +235,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	if gore: gore.sync(gb, Vector2(size), size.y / 2.0 / tan_v, cam.rotation.x, cam.rotation.z, float(gb.get("lit", 1.0)), time)
 	if gore and gb.is_empty(): gore.queue_free(); gore = null # картинки большие: держим в памяти только на время сцены
 	if not sip.is_empty(): # пьёт сам: от «стакан в руке» (q = 0) до губ (q = 1), точка схода листа (0.8, 0.2) едет к середине экрана
-		var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var q: float = sip.q; var v0 := Vector2(s.x * (0.45 if s.x > s.y else 0.36) + 0.5 * u, s.y - 1.65 * u); var v := v0.lerp(s / 2.0, q) + Vector2(0, (float(sip.get("dy", 0.0)) - (0.5 * q if s.x > s.y else 0.0)) * u + sin(time * 1.5) * 0.004 * s.y)
+		var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var q: float = sip.q; var v0 := Vector2(s.x * (0.45 if s.x > s.y else 0.36) + 0.5 * u, s.y * (1.0 - float(st.get("lift", 0.0))) - 1.65 * u); var v := v0.lerp(s / 2.0, q) + Vector2(0, (float(sip.get("dy", 0.0)) - (0.5 * q if s.x > s.y else 0.0)) * u + sin(time * 1.5) * 0.004 * s.y)
 		held.visible = true; held.texture = hand(sip.n); held.size = Vector2(2.5, 2.6) * u; held.position = v - Vector2(0.8, 0.2) * u; held_n = "tea"; held_k = 1.0; (held.material as ShaderMaterial).set_shader_parameter("lit", 0.8 if pw > 0.5 else 0.5)
 		if steam == null: steam = ColorRect.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/steam.gdshader"); steam.material = sm; held.get_parent().add_child(steam)
 		var gy := lerpf(1.02, 0.72, q) # край стакана на листе

@@ -212,9 +212,9 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"cap": T = [Vector3(-52, 26, 238).rotated(Vector3.UP, ca), Vector3(52, 30, 238).rotated(Vector3.UP, ca)]; hand = ["hk", "hk"]; k = 5.0 # берётся за чужую фуражку с двух сторон
 		# нож: идёт — держит низко, клинком вперёд; замах — кисть у бедра сзади, локоть назад; удар — рука выброшена к тебе. "lost" — правой руки не видно: она нарисована крупно (kill.js)
 		"knife": T[0] = Vector3(-w + 4, SY + 196, 130); hand[0] = "hf"
-		"wind": T[0] = Vector3(-w - 14, SY + 170, 24); hand[0] = "hf"; k = 9.0; if a.get("grab", false): T[1] = Vector3(48, 128, 262).rotated(Vector3.UP, ca); hand[1] = "hk"
-		"stab": T[0] = Vector3(-24, SY + 128, 262).rotated(Vector3.UP, ca); hand[0] = "hf"; k = 30.0; T[1] = Vector3(48, 128, 262).rotated(Vector3.UP, ca); hand[1] = "hk"
-		"lost": T[1] = Vector3(48, 128, 262).rotated(Vector3.UP, ca); hand = ["", "hk"]
+		"wind": T[0] = Vector3(-w - 14, SY + 170, 24); hand[0] = "hf"; k = 9.0; if a.get("grab", false): T[1] = Vector3(66, SY + 74, 168).rotated(Vector3.UP, ca); hand[1] = "hk"
+		"stab": T[0] = Vector3(-24, SY + 128, 262).rotated(Vector3.UP, ca); hand[0] = "hf"; k = 30.0; T[1] = Vector3(66, SY + 74, 168).rotated(Vector3.UP, ca); hand[1] = "hk"
+		"lost": T[1] = Vector3(66, SY + 74, 168).rotated(Vector3.UP, ca); hand = ["", "hk"]
 		"capk": T = [Vector3(-w - 2, SY + 230, 60), Vector3(30, 22, 240).rotated(Vector3.UP, ca)]; hand = ["hf", "hk"]; k = 5.0 # нож опущен, второй рукой снимает фуражку
 		"keep": T[0] = Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
 		"show": T = [Vector3(-46, 196, 190).rotated(Vector3.UP, ca), Vector3(46, 196, 190).rotated(Vector3.UP, ca)]; hand = ["hb", "hb"]
