@@ -72,7 +72,7 @@ class Pad {
       if (t > .72) i = 3; else if (t > .5) i = f < (.72 - t) * 2.5 ? 2 : 3; else if (t > .3) i = f < (.5 - t) * 3 ? 1 : 2; else if (t > .1) i = f < (.3 - t) * 4 ? 0 : 1; else i = t > .05 && f < .2 ? 1 : 0;
       out[k] = r === 4 ? (i > 1 ? P[4] : i ? (f < .55 ? P[4] : P[0]) : P[0]) : P[i]; } return out; }
   // для 3D: R — тон, G — узор штриха, B — красное, A — есть/нет. Свет и 4 краски считает шейдер
-  pack(out) { const { w, h, tone, ink, reg, dir } = this, sd = this.seed, jx = sd * 37 & NM, jy = sd * 71 & NM; for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) { const r = reg[k]; if (!r) { out[k] = 0; continue; } const n = smooth[(y + jy & NM) * NS + (x + jx & NM)], u = (x * COS[dir[k]] + y * SIN[dir[k]]) / 4 + n * .8, f = (u - Math.floor(u)) * 255 | 0, t = ink[k] ? 0 : Math.max(8, Math.min(255, (tone[k] + (n - .5) * .1) * 200)) | 0; out[k] = (255 << 24 | (r === 4 && !ink[k] ? 255 : 0) << 16 | f << 8 | t) >>> 0; } return out; }
+  pack(out) { const { w, h, tone, ink, reg, dir } = this, sd = this.seed, jx = sd * 37 & NM, jy = sd * 71 & NM; for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) { const r = reg[k]; if (!r) { out[k] = 0; continue; } const n = smooth[(y + jy & NM) * NS + (x + jx & NM)], u = (x * COS[dir[k]] + y * SIN[dir[k]]) / 4 + n * .8, f = Math.abs((u - Math.floor(u)) * 2 - 1) * 255 | 0 /* штрих — треугольная волна: её можно сглаживать вдали, и стены на ходу не рябят */, t = ink[k] ? 0 : Math.max(8, Math.min(255, (tone[k] + (n - .5) * .1) * 200)) | 0; out[k] = (255 << 24 | (r === 4 && !ink[k] ? 255 : 0) << 16 | f << 8 | t) >>> 0; } return out; }
 }
 window.Draw = { Pad, PAL, P32, noise, smooth };
 })();

@@ -12,7 +12,8 @@ var neck: Node3D
 var hm: ShaderMaterial
 var bm: ShaderMaterial
 ## кости по порядку — имена клеток атласа (People.CELL)
-const BONES := ["body", "bsit", "ua", "fa", "ua", "fa", "th", "sh", "th", "sh", "tc", "tc", "hr", "hr", "hg", "he", "he", "bag", "ht", "hp", "hc", "hk", "hk", "hb", "hb", "ho", "ho"]
+const FREE := ["claw", "cap", "show", "none", "wind", "stab", "lost", "capk", "knife"] # обе руки заняты делом: портфеля в них нет
+const BONES := ["body", "bsit", "ua", "fa", "ua", "fa", "th", "sh", "th", "sh", "tc", "tc", "hr", "hr", "hg", "he", "he", "bag", "ht", "hp", "hc", "hk", "hk", "hb", "hb", "ho", "ho", "hf"]
 var B: PackedVector4Array = []
 var W := 86.0
 var SY := 134.0 # высота плечевого сустава: у длиннолицых плечи ниже
@@ -117,6 +118,8 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	var lk := clampf(-off * (0.72 if not walk else 0.35), -1.0, 1.0) if absf(off) < 1.9 else 0.0 # спиной к тебе — смотрит, куда идёт
 	rotation.y = yaw + (0.0 if still else sin(t * 0.33 + sd * 1.7) * 0.05)
 	neck.rotation.y = lerp_angle(neck.rotation.y, lk + (0.0 if still else sin(t * 0.41 + sd * 3.1) * 0.07), 0.12); neck.rotation.x = 0.0 if still else sin(t * 0.9 + sd) * 0.018
+	if a.get("act", "") == "sip": neck.rotation.x += cu_h; neck.rotation.y *= 1.0 - 0.6 * clampf(cu_r, 0.0, 1.0)
+	else: cu_t = -1.0; cu_r = 0.0; cu_v = 0.0; cu_g = 0.0; cu_m = ""; cu_h = 0.0
 	var far := Vector2(cam.x - a.x, cam.z - a.z).length()
 	if far > 1.4 and pt >= 0.0 and posed and (position - cam).dot(fwd) < -0.6: return # за спиной: не видно, и считать незачем
 	posed = true; if rough != (far > LOD + (0.0 if rough else 0.5)): rough = not rough; body.mesh = made(look, "body", rough); head.mesh = made(look, "head", rough)
@@ -127,6 +130,7 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 	if odd > 0.0: h = "w10" if odd > 0.9 else "w8" if odd > 0.6 else "w5"
 	elif p.get("slip", false): h = "slip"
 	elif p.get("vis", "") != "": h = p.vis
+	elif cu_m != "": h = cu_m
 	elif a.get("wide", false): h = "wide"
 	elif a.get("shut", false) or not a.get("still", false) and absi(hash(Vector2i(int(t * 7.0), int(sd)))) % 30 == 0: h = "blink"
 	var i: int = HEAD[h]
@@ -139,6 +143,22 @@ func sync(a: Dictionary, cam: Vector3, t: float, amb: float, fog: float, gain: f
 		lit_was = lt; for m: ShaderMaterial in [bm, hm]: m.set_shader_parameter("amb", amb + a.get("lit", 0.0)); m.set_shader_parameter("fog", fog); m.set_shader_parameter("gain", gain); m.set_shader_parameter("jit", jit * (0.0 if not near else 0.0035 if m == hm else 0.0012))
 		var sm: ShaderMaterial = shadow.material_override; sm.set_shader_parameter("amb", amb); sm.set_shader_parameter("fog", fog); sm.set_shader_parameter("gain", gain)
 	puff.visible = a.get("puff", false); (puff.material_override as ShaderMaterial).set_shader_parameter("ph", sd * 0.77)
+
+# ---------- чай: держит, подносит, дует, отпивает в два глотка, выдыхает, опускает ----------
+var cu_t := -1.0; var cu_r := 0.0; var cu_v := 0.0; var cu_g := 0.0; var cu_h := 0.0; var cu_m := ""
+## куда идёт кисть с кружкой. Край кружки приходит точно к губам, а кисть встаёт там, где ей велит наклон
+func cup(dt: float, talk: bool, sd: float) -> Vector3:
+	if cu_t < 0.0: cu_t = fposmod(sd * 1.7, 2.6)
+	cu_t += minf(dt, 0.1); if talk and cu_t < 7.4: cu_t = 0.0 # говорит — кружка опущена
+	if cu_t > 10.5 + fposmod(sd * 0.9, 3.0): cu_t = 0.0
+	var c := cu_t; var up := 0.0 if c < 2.6 or c > 7.4 else 0.86 if c < 4.9 else 1.0 if c < 6.9 else 0.8
+	var a := (up - cu_r) * 26.0 - cu_v * 9.0; cu_v += a * minf(dt, 0.05); cu_r += cu_v * minf(dt, 0.05) # пружина: ни рывка, ни остановки на полпути
+	var gulp := maxf(0.0, sin((c - 5.35) * PI / 0.72)) if c > 5.35 and c < 6.79 else 0.0; cu_g = lerpf(cu_g, (0.55 + 0.3 * gulp) if c > 5.2 and c < 6.85 else 0.12 if up > 0.5 else 0.0, 1.0 - exp(-dt * 7.0))
+	cu_h = lerpf(cu_h, 0.13 if c > 3.3 and c < 4.9 else -0.1 - 0.05 * gulp if c > 5.2 and c < 6.85 else 0.05 if c >= 2.6 and c < 3.3 else 0.0, 1.0 - exp(-dt * 5.0))
+	cu_m = "u" if c > 3.7 and c < 4.7 else "blink" if c > 5.3 and c < 6.7 else "a" if c > 7.1 and c < 7.7 else ""
+	var y := cup_y(-1.0); var r := clampf(cu_r, 0.0, 1.05); var rim := Vector3(-30, 266 - 42, 144).lerp(Vector3(-30, 48, 66), r); rim.z += sin(clampf(r, 0.0, 1.0) * PI) * 34.0 # дугой, чтобы не по пуговицам
+	return Vector3(rim.x, rim.y + 45.0 * y.y, rim.z - 45.0 * y.z)
+func cup_y(m: float) -> Vector3: return Vector3(m * 0.05, cos(0.3 * (1.0 - cu_r) + cu_g), -sin(0.3 * (1.0 - cu_r) + cu_g)).normalized()
 
 # ---------- суставы ----------
 func put(i: int, o: Vector3, x: Vector3, y: Vector3, z: Vector3) -> void: B[i * 3] = Vector4(x.x, x.y, x.z, o.x); B[i * 3 + 1] = Vector4(y.x, y.y, y.z, o.y); B[i * 3 + 2] = Vector4(z.x, z.y, z.z, o.z)
@@ -184,9 +204,15 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"give": T[0] = Vector3(-92, a.get("gy", 142 if wide else 176), 286).rotated(Vector3.UP, ca); hand[0] = a.get("doc", "hg"); k = 8.0
 		"ask": T[0] = Vector3(-86, 104 if wide else 146, 280).rotated(Vector3.UP, ca); hand[0] = "ho"; k = 8.0
 		"none": T = [Vector3(-w * 0.95, 236, 150), Vector3(w * 0.95, 236, 150)]; hand = ["ho", "ho"]
-		"sip": T[0] = Vector3(-30, 92, 74) if fmod(t + sd, 7.0) < 2.2 else Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
+		"sip": T[0] = cup(dt, talk, sd); hand[0] = "hc"; k = 60.0
 		"blow": T[0] = Vector3(-26, 84, 92); hand[0] = a.get("doc", "ht"); k = 6.0 # свисток у губ
 		"cap": T = [Vector3(-52, 26, 238).rotated(Vector3.UP, ca), Vector3(52, 30, 238).rotated(Vector3.UP, ca)]; hand = ["hk", "hk"]; k = 5.0 # берётся за чужую фуражку с двух сторон
+		# нож: идёт — держит низко, клинком вперёд; замах — кисть у бедра сзади, локоть назад; удар — рука выброшена к тебе. "lost" — правой руки не видно: она нарисована крупно (kill.js)
+		"knife": T[0] = Vector3(-w + 4, SY + 196, 130); hand[0] = "hf"
+		"wind": T[0] = Vector3(-w - 14, SY + 170, 24); hand[0] = "hf"; k = 9.0; if a.get("grab", false): T[1] = Vector3(48, 128, 262).rotated(Vector3.UP, ca); hand[1] = "hk"
+		"stab": T[0] = Vector3(-24, SY + 128, 262).rotated(Vector3.UP, ca); hand[0] = "hf"; k = 30.0; T[1] = Vector3(48, 128, 262).rotated(Vector3.UP, ca); hand[1] = "hk"
+		"lost": T[1] = Vector3(48, 128, 262).rotated(Vector3.UP, ca); hand = ["", "hk"]
+		"capk": T = [Vector3(-w - 2, SY + 230, 60), Vector3(30, 22, 240).rotated(Vector3.UP, ca)]; hand = ["hf", "hk"]; k = 5.0 # нож опущен, второй рукой снимает фуражку
 		"keep": T[0] = Vector3(-30, 266, 158); hand[0] = "hc"; k = 3.5
 		"show": T = [Vector3(-46, 196, 190).rotated(Vector3.UP, ca), Vector3(46, 196, 190).rotated(Vector3.UP, ca)]; hand = ["hb", "hb"]
 		"shield": T[0] = Vector3(-8, 14, 118); hand[0] = "he"; k = 11.0
@@ -194,20 +220,22 @@ func pose(a: Dictionary, t: float, dt: float, mv: Vector2, sit: bool, still: boo
 		"bag": T[1] = Vector3(w * 0.5, 262, 190)
 	for s in 2:
 		var m := -1.0 if s == 0 else 1.0; if wr[s] == Vector3.ZERO: wr[s] = T[s]
-		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st not in ["show", "none", "claw", "cap", "bag"] if s == 1 else st == "" and gw < 0.3); var pole := Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" and (s == 1 or gw < 0.3) else Vector3(m * 0.3, -0.75, -0.6) if hand[s] == "ho" else Vector3(m * 0.75, -0.75, -0.45)
+		wr[s] = wr[s].lerp(T[s], 1.0 - exp(-dt * k)); var S: Vector3 = tilt.call(P.call(m * (w - 12), SY, -4)); var v: Vector3 = wr[s]; var E: Vector3 = tilt.call(P.call(v.x, v.y, v.z)); var fold: bool = base == "cross" and (st != "bag" and st not in FREE if s == 1 else st == "" and gw < 0.3); var pole := Vector3(-0.35, -1.0, -0.1) if s == 0 and st == "stab" else Vector3(-0.4, 0.1, -1.0) if s == 0 and st == "wind" else Vector3(m * 0.55, -0.9, 0.12) if fold else Vector3(-1.0, -0.35, 0.25) if s == 0 and st in ["reach", "stow"] else Vector3(m * 0.3, -0.3, -1.0) if base in ["stand", "bag"] and hand[s] == "hr" and (s == 1 or gw < 0.3) else Vector3(m * 0.3, -0.75, -0.6) if hand[s] == "ho" else Vector3(m * 0.75, -0.75, -0.45)
 		if pl[s] == Vector3.ZERO: pl[s] = pole
 		pl[s] = (pl[s] as Vector3).lerp(pole, 1.0 - exp(-dt * 7.0)); var J := mid(S, E, L.ua * K, L.fa * K, pl[s])
 		var ref := Vector3(0, 0.55, 0.84); bone(2 + s * 2, S, J[0], ref); bone(3 + s * 2, J[0], J[1], ref)
-		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20, "hk": 21, "hb": 23, "ho": 25} if s == 0 else {"hr": 13, "he": 15, "hk": 22, "hb": 24, "ho": 26}; var kind: String = hand[s]
+		if s == 0 and st == "lost": hide_b(2); hide_b(3)
+		var hi: Dictionary = {"hr": 12, "he": 16, "hg": 14, "ht": 18, "hp": 19, "hc": 20, "hk": 21, "hb": 23, "ho": 25, "hf": 27} if s == 0 else {"hr": 13, "he": 15, "hk": 22, "hb": 24, "ho": 26}; var kind: String = hand[s]
 		for q: String in hi: if q != kind: hide_b(hi[q])
 		fk[s] = float(fold) if fk[s] < 0.0 else move_toward(fk[s], float(fold), dt * 2.6)
 		if kind == "hr": var d0: Vector3 = (J[1] - J[0]).normalized(); var d1: Vector3 = (tilt.call(P.call(-m * w * 0.9, SY + (118 if s == 0 else 86), 48 if s == 0 else 30)) - J[1]).normalized(); bone(12 + s, J[1], J[1] + d0.lerp(d1, smoothstep(0.0, 1.0, fk[s])), ref, m)
+		elif kind == "hf": bone(27, J[1], J[0], Vector3(0, 0.62, 0.78)) if absf(((J[1] - J[0]) as Vector3).normalized().dot(Vector3(0, 0.62, 0.78))) < 0.96 else bone(27, J[1], J[0], Vector3(0, 1, 0))
 		elif kind != "": # ладонь стоит, чуть откинута; пальцы вверх
 			var y := Vector3(m * 0.08, 0.94, -0.3).normalized(); if kind == "ho": y = Vector3(m * 0.06, 0.97, 0.22).normalized() # ладонью вверх, к тебе
 			var z := (Vector3(0, 0.3, 1.0) - y * y.dot(Vector3(0, 0.3, 1.0))).normalized()
 			if not kind in ["he", "hk", "hb", "ho"]: put(hi[kind], J[1], y.cross(z), y, z)
 			else: put(hi[kind], J[1], y.cross(z) * m, y, z)
-	if base == "bag" and not sit and st not in ["claw", "cap", "show", "none"]: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); var ba := lerpf(0.4, 1.35, go); put(17, c, Vector3(cos(ba), 0, sin(ba)), Vector3.UP, Vector3(-sin(ba), 0, cos(ba))) # в ходьбе портфель вдоль ноги
+	if base == "bag" and not sit and st not in FREE: var c: Vector3 = tilt.call(P.call(wr[1].x, wr[1].y + 44, wr[1].z)); var ba := lerpf(0.4, 1.35, go); put(17, c, Vector3(cos(ba), 0, sin(ba)), Vector3.UP, Vector3(-sin(ba), 0, cos(ba))) # в ходьбе портфель вдоль ноги
 	else: hide_b(17)
 	# ноги; полы пальто идут за коленом. Садится: стопы стоят, таз уходит назад на лавку
 	var kilt := 0.0

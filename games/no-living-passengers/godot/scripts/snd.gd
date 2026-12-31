@@ -2,7 +2,7 @@ extends Node
 ## Звук: музыка с плавной сменой, эффекты, речь «слогами» — один ход времени ведёт голос, текст и рот.
 const VOW := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "y", "и": "i", "й": "i", "a": "a", "o": "o", "u": "u", "e": "e", "i": "i", "y": "i"}
 const VIS := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "i", "и": "i", "й": "i", "м": "m0", "п": "m0", "б": "m0", "ф": "f", "в": "f", "с": "s", "з": "s", "ц": "s", "ч": "s", "ш": "s", "щ": "s", "ж": "s", "л": "l", "н": "l", "т": "l", "д": "l", "р": "l", "к": "k", "г": "k", "х": "k", "a": "a", "o": "o", "u": "u", "e": "e", "i": "i", "y": "i", "m": "m0", "p": "m0", "b": "m0", "f": "f", "v": "f", "w": "u", "s": "s", "z": "s", "c": "s", "j": "s", "l": "l", "n": "l", "t": "l", "d": "l", "r": "l", "k": "k", "g": "k", "q": "k", "x": "k", "h": "k"}
-const VARY := {"step": 3, "snow": 3, "flap": 3}
+const VARY := {"step": 4, "snow": 4, "paper": 4, "boot": 2, "knock": 2, "breath": 2}
 var pool: Array[AudioStreamPlayer] = []
 var mus: Array[AudioStreamPlayer] = []
 var vo: Array[AudioStreamPlayer] = []
@@ -24,7 +24,10 @@ func _ready() -> void:
 	for i in 2: mus.append(_pl("Music")); vo.append(_pl("Voice")); probe.append(_pl("Voice"))
 	bank = FileAccess.get_file_as_bytes("res://data/voice.bin"); ix = D.rj("res://data/voice.json")
 	apply()
+	if OS.has_feature("web"): # вкладку спрятали — тишина, вернулись — звук
+		vis = JavaScriptBridge.create_callback(func(_a): AudioServer.set_bus_mute(0, bool(JavaScriptBridge.eval("document.hidden", true)))); JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", vis)
 
+var vis: JavaScriptObject
 func _pl(bus: String) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); p.bus = bus; add_child(p); return p
 
@@ -46,17 +49,27 @@ func fx(n: String, delay := 0.0, vol := 0.0, pitch := 1.0) -> void:
 	for p in pool:
 		if not p.playing: p.stream = cache[k]; p.volume_db = vol; p.pitch_scale = pitch; p.play(); return
 
+## фон места: вагон на ходу, ветер на перроне. Играет сам по кругу, при смене места перетекает
+const BED := {"train": -9.0, "yard": -8.0, "fire": -14.0}
+var beds := {}
+func bed(n: String, dt: float, k := 1.0) -> void:
+	if n != "" and not beds.has(n): var q := _pl("Fx"); q.stream = load("res://snd/%s.ogg" % n); if q.stream: q.stream.loop = true; q.volume_db = -60.0; q.play(randf_range(0.0, 8.0)); beds[n] = [q, 0.0]
+	for m: String in beds:
+		var b: Array = beds[m]; b[1] = move_toward(b[1], k if m == n else 0.0, dt * (0.9 if m == n else 1.4)); var q: AudioStreamPlayer = b[0]; q.volume_db = float(BED[m]) + linear_to_db(b[1] + 0.0001); var off: bool = b[1] <= 0.0 and m != n
+		if q.stream_paused != off: q.stream_paused = off
+
 func note(n: int, delay := 0.0) -> void: fx("note", delay, 2.0, pow(2.0, (n - 69) / 12.0))
 
 var at := {} # где остановилась каждая тема: ночь после охоты продолжается, а не начинается заново
 func music(n: String) -> void:
 	if cur == n: return
-	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]; var quick := n == "hunt"
+	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]; var quick := n in ["hunt", ""]
 	if a.playing: at[cur] = a.get_playback_position(); var t := create_tween(); t.tween_property(a, "volume_db", -50.0, 0.5 if quick else 1.6); t.tween_callback(a.stop)
 	cur = n
 	if n == "": return
-	var s: AudioStreamOggVorbis = load("res://snd/%s.ogg" % n); s.loop = true
-	b.stream = s; b.volume_db = -40.0; b.play(at.get(n, 0.0) if n == "night" else 0.0); create_tween().tween_property(b, "volume_db", 2.0, 0.3 if quick else 2.0)
+	var s: AudioStreamOggVorbis = load("res://snd/%s.ogg" % n); if s == null: return
+	s.loop = true
+	b.stream = s; b.volume_db = -40.0; b.play(at.get(n, 0.0) if n in ["night", "dread", "siege"] else 0.0); create_tween().tween_property(b, "volume_db", 2.0, 0.3 if quick else 0.8 if n in ["siege", "kill"] else 2.0)
 
 ## пока звучит записанный голос, музыка чуть тише
 func _process(dt: float) -> void:

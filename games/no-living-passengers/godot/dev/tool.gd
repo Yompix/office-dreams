@@ -27,6 +27,8 @@ func _ready() -> void:
 		"act3": var a3: Node = load("res://dev/act3.gd").new(); add_child(a3); a3.run(self)
 		"end": var en: Node = load("res://dev/end.gd").new(); add_child(en); en.run(self)
 		"gust": var gu: Node = load("res://dev/gust.gd").new(); add_child(gu); gu.run(self)
+		"bug": var bg: Node = load("res://dev/bug.gd").new(); add_child(bg); bg.run(self)
+		"wall": var wl: Node = load("res://dev/wall.gd").new(); add_child(wl); wl.run(self)
 		"scare": var sr: Node = load("res://dev/scare.gd").new(); add_child(sr); sr.run(self)
 		"perf": var pf: Node = load("res://dev/perf.gd").new(); add_child(pf); pf.run(self)
 		"hands": var hn: Node = load("res://dev/hands.gd").new(); add_child(hn); hn.run(self)

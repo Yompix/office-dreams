@@ -68,7 +68,7 @@ func frozen() -> void:
 func knock() -> void:
 	dark(); await w(0.7); for i in 3: Snd.fx("knock", 0, 6); await w(0.46)
 	cap("DON'T OPEN", 1.2, 0.5, "DON'T")
-func scare() -> void: await w(0.36); g.scare_look = "widow"; g.scare_t = 0.0; g.scare_n = 0; g.scaring = true; Snd.fx("scare", 0, 3)
+func scare() -> void: await w(0.36); await g.scare("widow")
 func title() -> void:
 	shot("perron4", [man("me", 5.0, 2.2, {"still": true})], func(t): return c(1.4 + t * 0.09, 1.5, 1.7, 1.42, 0.05, 1.0), {"gain": 0.75}); var b := dark(); b.color.a = 0.5; var f := Logo.new(); f.auto = false; top.add_child(f); var s: Vector2 = g.ui.size; var lw := s.x * (0.72 if land else 0.92); f.put(lw, Vector2((s.x - lw) / 2, s.y * (0.4 if land else 0.38) - lw * 0.194)); f.k = 0.0; await w(0.5); f.create_tween().tween_property(f, "k", 1.0, 1.25); await w(2.0)
 	var e: Label = g.ui._lab(40 if land else 38, UI.CREAM, true); e.text = "YOMPIX GAMES"; e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(e); e.size = Vector2(s.x, 50); e.position = Vector2(0, f.position.y + f.size.y + 34); e.modulate.a = 0; e.create_tween().tween_property(e, "modulate:a", 1.0, 0.35); await w(1.4)

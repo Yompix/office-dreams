@@ -227,7 +227,8 @@ func tidy(clean := false) -> void:
 		elif a.key == "gleb": a.x = 3.12; a.z = 1.05; a.fix = false; a.act = ""; a.erase("face")
 		elif clean and a.has("cab") and a.pose != "sit": g.sit_down(a); a.fix = false; a.act = ""; a.leave = 0
 func begin(i: int, sec := 26.0) -> void:
-	tidy(); things = []; var n := 0; var seen := {}; var w: Dictionary = S.waves[i]; wave = w.duplicate(); wave.i = i; wave.left = sec * (1.6 if D.cfg.slow else 1.0); wave.all = wave.left; tt = 0.0; Snd.music("hunt"); g.buzz(250); Snd.fx("flick"); g.ui.slip(w.slip[0], w.slip[1]); g.sc.drop()
+	if g.act.any(func(a): return a.has("helper")): g.sc.drop(); g.sc.dark = 0.45; Snd.fx("flick") # помощник уходит к себе в темноте, а не пропадает на глазах
+	tidy(); things = []; var n := 0; var seen := {}; var w: Dictionary = S.waves[i]; wave = w.duplicate(); wave.i = i; wave.left = sec * (1.6 if D.cfg.slow else 1.0); wave.all = wave.left; tt = 0.0; Snd.music("hunt"); g.buzz(250); Snd.fx("flick"); g.ui.slip(w.slip[0], w.slip[1]); var dk: float = g.sc.dark; g.sc.drop(); g.sc.dark = dk
 	if w.say != "": g.say(D.t("Попутчик") if w.look == "insurer" and not "insurer" in g.G.guests else w.name, w.say, false, {"g": w.g, "pitch": 0.74 if w.voice == "radio" else 0.95, "id": w.voice, "odd": w.voice != "radio"})
 	match w.post:
 		"stove":
@@ -341,7 +342,7 @@ func serve() -> void:
 func clear() -> void: # напавших нет: дверь, лампы и люди на местах
 	var n := 1
 	banish()
-	g.mv.d1 = 0.0; g.dim = false; g.G.dark = 0; g.sc.dark = 0.15; Snd.fx("flick"); Snd.music("night")
+	g.mv.d1 = 0.0; g.dim = false; g.G.dark = 0; g.sc.dark = 0.15; Snd.fx("flick"); Snd.music("siege")
 	for a in g.act: if a.get("leave", 0): a.leave = 0; a.back = g.T + 0.004 * n; n += 1
 	for a in g.act: if a.has("cab") and a.get("back", 0.0) == 9.0 and a.pose != "sit" and not a.has("round"): a.back = g.T + 0.004 * n; n += 1; a.fix = false; a.act = "" # расходятся по одному
 	wave = {}; gap = 1.5 if sq in [2, 6] else 6.0
@@ -352,11 +353,11 @@ func done() -> void:
 	if w.has("re"): var n := Folk.story("gleb" if w.re[0] == "gleb" else "vera7", 4); n.name = D.t("Густав") if w.re[0] == "gleb" else D.t("Нора"); g.say(n, w.re[1])
 func fail() -> void:
 	var my: int = g.run; var w := wave; var G: Dictionary = g.G; g.hush()
+	if w.post == "door" and G.locks < 1 and G.batt < 1: clear(); G.over = true; g.hunter = w.look; g.ending("knock"); return # дверь настежь, и посветить нечем
 	if w.post == "door":
 		if G.locks > 0: G.locks -= 1; clear(); Snd.fx("bad"); g.ui.slip(S.post.bad.door[0], S.post.bad.door[1]); return
 		clear(); await g.scare(w.look); if my != g.run: return
-		if G.batt > 0: G.batt -= 1; g.ui.slip(D.t("ТАМБУР"), D.t("Свет в лицо, дверь на засов. Потрачен один заряд.")); g.walk_view(); return
-		G.over = true; g.ending("knock"); return
+		G.batt -= 1; g.ui.slip(D.t("ТАМБУР"), D.t("Свет в лицо, дверь на засов. Потрачен один заряд.")); g.walk_view(); return
 	if w.post == "stove": G.heat = minf(G.heat, 0.2)
 	if w.post == "light": G.batt = maxi(0, G.batt - 1)
 	clear(); var L: Array = g.humans().filter(func(x): return not x.c.lock); if L.is_empty(): Snd.fx("wind"); g.ui.slip(D.t("НИКОГО"), D.t("Прошли по вагону, подёргали двери и вышли.")); return

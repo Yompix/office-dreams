@@ -1,7 +1,7 @@
 // Иней на стекле: перья растут от рамы к середине; rubs — где провели ладонью (x, y, z, когда)
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
-uniform sampler2D tex : filter_nearest_mipmap, repeat_disable; uniform vec4 rubs[32]; uniform float now = 0.0; uniform float pw = 1.0; uniform int view = 0; uniform vec4 hands[4]; uniform int hn = 0;
+uniform sampler2D tex : filter_linear_mipmap, repeat_disable; uniform vec4 rubs[32]; uniform float now = 0.0; uniform float pw = 1.0; uniform int view = 0; uniform vec4 hands[4]; uniform int hn = 0;
 varying vec3 w; varying vec2 q; varying flat vec2 k;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }

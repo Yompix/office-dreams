@@ -1,16 +1,16 @@
 // Человек: рисунок натянут на объёмную форму (высота и нормали из art/draw.js puff/relief). Две половины — перед и спина, поэтому сбоку видна толщина, а лампы лепят складки, щёки и нос
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, ambient_light_disabled;
-uniform sampler2D tex : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D tex : filter_linear_mipmap, repeat_disable;
 uniform sampler2D rel : filter_linear, repeat_disable;
 uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0);
 // спина: затылок и пальто сзади (people/*_k.png), контур тот же. kr: сдвиг и масштаб UV; kr0 — голова или пальто стоя, kr1 — пальто сидя
-uniform sampler2D ktex : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D ktex : filter_linear_mipmap, repeat_disable;
 uniform sampler2D krel : filter_linear, repeat_disable;
 uniform vec4 kr0 = vec4(0.0);
 uniform vec4 kr1 = vec4(0.0);
 uniform bool rig = false; // тело: у каждой части своя кость (3 строки: оси + сдвиг); голова — без костей
-uniform vec4 bones[81];
+uniform vec4 bones[84];
 uniform float amb = 0.1;
 uniform float fog = 0.04;
 uniform float gain = 1.0;
@@ -47,7 +47,7 @@ void fragment() {
 	float face = max(0.0, dot(N, V));
 	float t = s.r * 1.275 * gain * exp(-max(0.0, length(VERTEX) - 2.0) * fog) * 0.5;
 	if (back > 0.5) t *= 0.86;
-	s.g = fract(s.g + lz * (rig ? 80.0 : 134.0) * edge); // в профиль рисунок растянут вглубь: штрих идёт дальше по глубине, а не полосами поперёк
+	s.g = 1.0 - abs(fract(s.g * 0.5 + lz * (rig ? 80.0 : 134.0) * edge) * 2.0 - 1.0); // в профиль рисунок растянут вглубь: штрих идёт дальше по глубине, а не полосами поперёк
 	t *= 0.25 + 0.75 * smoothstep(0.02, 0.3, face); // край, уходящий от глаз, темнеет — форма круглая
 	NORMAL = N; ALBEDO = vec3(t, 0.0, 0.0);
 	EMISSION = vec3(t * amb * (0.62 + 0.38 * face), s.g, s.b);

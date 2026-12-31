@@ -103,7 +103,8 @@ func layout() -> void:
 		else: var h := minf(need, s.size.y * 0.6); desk_p.size = Vector2(s.size.x, h); desk_p.position = Vector2(s.position.x, s.end.y - h + h * sl)
 	var fw := s.size.x - (dw() if land and desk_p.visible else 0.0)
 	if say_p.visible:
-		var w := minf(minf(fw - 24, 640), act_r.position.x - s.position.x - 24.0 if land and act.show and not desk_p.visible else 9999.0); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y - pad_h - (58 if info.visible and pad_h == 0 else 0); say_p.position = Vector2(minf(s.position.x + (fw - w) / 2, act_r.position.x - w - 12.0 if land and act.show and not desk_p.visible else 9999.0), b - say_p.size.y - 12)
+		var jx := joy_o.x + 80.0 if land and joy_show and not desk_p.visible else s.position.x + 12.0 # лёжа окно речи не ложится на джойстик
+		var w := maxf(260.0, minf(minf(fw - 24, 640), (act_r.position.x if act.show else s.end.x) - jx - 12.0 if land and not desk_p.visible else 9999.0)); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y - pad_h - (58 if info.visible and pad_h == 0 else 0); say_p.position = Vector2(maxf(jx if land else 0.0, minf(s.position.x + (fw - w) / 2, act_r.position.x - w - 12.0 if land and act.show and not desk_p.visible else 9999.0)), b - say_p.size.y - 12)
 	chips.position = s.position + Vector2(14, 78); chips.size = Vector2(fw - 28, 0)
 	var f := area(); var k := minf(f.size.x * 0.92 / 208.0, (f.size.y - 16) / 190.0); close.size = Vector2(208, 190) * k; close.position = f.get_center() - close.size / 2; close_fr.position = close.position - Vector2(5, 5); close_fr.size = close.size + Vector2(10, 10)
 	var q := maxf(size.x / 240.0, size.y / 290.0) * 1.1 if size.x < size.y else size.y / 290.0 * 1.5; full.size = Vector2(240, 290) * q; full.pivot_offset = full.size * Vector2(0.5, 0.45); full.position = size / 2 - full.pivot_offset
@@ -126,7 +127,8 @@ func _process(_d: float) -> void:
 	if not desk_p.visible: desk_m = true
 	if desk_p.visible or say_p.visible: layout()
 	if slip_p.visible and not desk_p.visible and info.visible and not hud.task_r.size.is_zero_approx(): slip_p.position.y = maxf(slip_p.position.y, hud.task_r.end.y + 8) # листок с делом стал выше — записка подвинулась
-	if slip_p.visible: slip_p.size.y = 0
+	if slip_p.visible:
+		slip_p.size.y = 0; if land and desk_p.visible: slip_p.position.y = safe.end.y - slip_p.size.y - 12 # высоту первой записки движок узнаёт только на следующем кадре
 	if modal.visible: _card_fit()
 	if say_p.visible: say_k += _d; say_p.queue_redraw()
 
@@ -283,10 +285,6 @@ func show_close(tex: Texture2D, frame: int, cols: int, rows: int, p: String) -> 
 	if not close.visible: # картинка подносится к глазам, а не возникает
 		for q: Control in [close, close_fr]: q.pivot_offset = Vector2(q.size.x * 0.5, q.size.y * 1.1); q.scale = Vector2(0.45, 0.45); q.rotation = 0.12; var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); t.tween_property(q, "scale", Vector2.ONE, 0.32); t.tween_property(q, "rotation", 0.0, 0.32)
 	pal(close_m, p); close.visible = true; close_fr.visible = true
-func show_full(look: String, frame: int) -> void:
-	full.visible = look != ""; full_bg.visible = look != ""
-	if look == "": return
-	var a := AtlasTexture.new(); a.atlas = load("res://people/%s_h.png" % look); a.region = Rect2(frame % 4 * 240, (frame >> 2) * 290, 240, 290); full.texture = a; pal(full_m, "blood")
 func set_shut(k: float) -> void: shut = k; ink.visible = k > 0.001; var m: ShaderMaterial = ink.material; m.set_shader_parameter("k", k); m.set_shader_parameter("px", size)
 ## сцена зарастает штрихом и проступает обратно
 func fade(on: bool) -> void:

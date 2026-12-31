@@ -11,6 +11,7 @@ I = {  # имя: (папка, тихий слой, громкий слой, са
  'cello': ('Strings/Cello Section/susvib/*', '_v1_', '_v3_', 34, 80), 'cspic': ('Strings/Cello Section/spic/*', '_v1_', '_v2_', 34, 80), 'cpizz': ('Strings/Cello Section/pizzT/*', '_v1_', '_v2_', 34, 80), 'ctrem': ('Strings/Cello Section/trem/*', '_v1_', '_v2_', 34, 80),
  'violin': ('Strings/Solo Violin/Arco Vib/*', '_p.', '_f.', 54, 100), 'vtrem': ('Strings/Violin Section/Trem/*', '_v1', '_v2', 54, 100), 'pizz': ('Strings/Viola Section/pizz/*', '_v1_', '_v2_', 46, 90),
  'clar': ('Woodwinds/Clarinet/susLong/*', '_v1_', '_v2_', 48, 92), 'clars': ('Woodwinds/Clarinet/stac/*', '_v1_', '_v2_', 48, 92), 'bsn': ('Woodwinds/Bassoon/vib/*', '_v1_', '_v2_', 33, 74), 'bsns': ('Woodwinds/Bassoon/stac/*', '_v1_', '_v2_', 33, 74),
+ 'btrem': ('Strings/Solo Contrabass/Trem/*', '_v1', '_v2', 22, 60),
  'tuba': ('Brass/Tuba/stac/*', '_v1_', '_v2_', 26, 60), 'mute': ('Brass/Trumpet/harmonM-sus/*', '_v1_', '_v3_', 52, 88), 'harp': ('Strings/Harp/*', '_m', '_m', 23, 104)}
 NN = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
 def wav(p):
@@ -43,7 +44,7 @@ def bank(n):
 HITS = {}
 def hit(pat, r):
     if pat not in HITS:
-        L = sorted(glob.glob(f'{V}/VSCO 1 Percussion/**/{os.path.basename(pat)}', recursive=True)); HITS[pat] = [wav(p) for p in L]; HITS[pat] = [x / (np.abs(x).max() + 1e-9) * .5 for x in HITS[pat]]
+        L = sorted(glob.glob(f'{V}/VSCO 1 Percussion/**/{os.path.basename(pat)}', recursive=True)) or sorted(glob.glob(f'{V}/Percussion/{os.path.basename(pat)}')); HITS[pat] = [wav(p) for p in L]; HITS[pat] = [x / (np.abs(x).max() + 1e-9) * .5 for x in HITS[pat]]
         if not L: sys.exit('нет ударных: ' + pat)
     return HITS[pat][r.integers(len(HITS[pat]))]
 class Tape:
@@ -61,7 +62,7 @@ class Tape:
         if slide: c = c * 2 ** (slide * np.exp(-u / .07) / 12) # подъезд к ноте
         p = np.cumsum(c); p -= p[0]; ln = len(x) - 2
         if p[-1] > ln: # запись короче ноты: середина повторяется с перекрытием
-            if ln > SR * 1.2 and ins in ('cello', 'basso', 'violin', 'clar', 'bsn', 'mute', 'ctrem', 'vtrem'):
+            if ln > SR * 1.2 and ins in ('cello', 'basso', 'violin', 'clar', 'bsn', 'mute', 'ctrem', 'vtrem', 'btrem'):
                 a, e = int(ln * .35), int(ln * .8); w = int((e - a) * .3); y = [x[:e]]; seg = x[a:e].copy(); fi = np.linspace(0, 1, w)
                 while sum(map(len, y)) < p[-1] + SR: y[-1] = y[-1].copy(); y[-1][-w:] = y[-1][-w:] * np.sqrt(1 - fi) + seg[:w] * np.sqrt(fi); y.append(seg[w:])
                 x = np.concatenate(y); ln = len(x) - 2
@@ -224,7 +225,35 @@ def sea():  # тема Норы наконец в мажоре и доходит
     M = [(0, 69, 1.5), (1.5, 72, .5), (2, 70, 1), (3, 69, 1), (4, 67, 3), (7, 64, .9), (8, 65, 1.5), (9.5, 69, .5), (10, 72, 1), (11, 74, 1), (12, 72, 3.5), (16, 74, 1.5), (17.5, 77, .5), (18, 76, 1), (19, 74, 1), (20, 72, 2), (22, 69, 1.8), (24, 70, 1.5), (25.5, 69, .5), (26, 67, 1), (27, 65, .9), (28, 67, 1.5), (29.5, 64, .5), (30, 65, 1.9)]
     T.mel('clar', M, 0, 0, .45, .62, .15, .4); T.mel('cello', M, 32, -12, .55, .72, .1, .36); T.mel('violin', M, 64, 12, .5, .52, .3, .42); T.mel('clar', [(4, 72, 3), (12, 67, 3), (20, 65, 3), (28, 64, 1.8), (30, 65, 1.8)], 64, 0, .35, .4, .1, .4)
     return T.out('sea', 2.8, 3800)
-ALL = [menu, st0, st1, st2, st3, st4, night, hunt, sea]
+def dread():  # тихо и плохо: тебя кто-то ждёт. Без пульса — скрип смычка по тарелке, трение по барабану, две виолончели в полутоне; иногда обломок темы Норы, фальшивый
+    T = Tape(48, 60, 303, .01, 2)
+    T.mel('btrem', [(0, 26, 15.9), (16, 25, 15.9), (32, 27, 15.9)], 0, 0, .35, .55, 0, .35, leg=1.05)
+    T.mel('ctrem', [(4, 50, 10), (20, 49, 10), (34, 51, 12)], 0, 0, .3, .3, -.4, .5); T.mel('ctrem', [(7, 51, 7), (23, 50, 7), (38, 52, 8)], 0, 0, .3, .3, .4, .5)
+    T.mel('vtrem', [(10, 86, 5), (27, 85, 5), (42, 87, 5.5)], 0, 0, .25, .16, .5, .7)
+    for q, n, g in ((1, 'susCymb1-bow-1.wav', .13), (12, 'susCymb1-bow-3.wav', .12), (24.5, 'susCymb1-bow-2.wav', .13), (36, 'susCymb1-bow-4.wav', .12)): T.hit(n, q, g, .3 if q % 8 else -.4, .75, rate=.62)
+    for q, k in ((6, 1), (17, 2), (30, 3), (45, 4)): T.hit(f'bassdrum_rub{k}_v1.wav', q, .34, -.2 if k % 2 else .25, .55, rate=.8)
+    T.hit('gongscrape_pp.wav', 21, .16, -.3, .7, rate=.7); T.hit('gongscrape_mf.wav', 40, .13, .3, .7, rate=.6)
+    for q, m in ((3, 26), (19, 25), (35, 27)): T.note('piano', m, q, 6, .3, .8, 0, .6, rel=.8)
+    for q, m in ((13.5, 81), (14.6, 84), (15.8, 82), (29.4, 80), (30.7, 77), (43.4, 81), (44.7, 84), (46.2, 83)): T.note('piano', m, q, 2.4, .22, .3, .35, .85, rel=.6)
+    return T.out('dread', 4.2, 2600, 1.1, lo=26, rms=.085)
+def kill():  # после удара: гул в ушах, одна виолончель доигрывает тему Норы всё ниже и медленнее
+    T = Tape(40, 56, 404, .01, 1)
+    T.mel('btrem', [(0, 26, 39)], 0, 0, .3, .5, 0, .3); T.mel('basso', [(0, 38, 9.6), (10, 37, 9.6), (20, 34, 9.6), (30, 33, 9.4)], 0, 0, .35, .5, .1, .4)
+    T.mel('cello', [(3, 57, 2.6), (6, 60, 2.2), (8.5, 58, 2.4), (11.5, 57, 3), (15, 53, 4.5), (21, 55, 2.4), (24, 53, 2.6), (27, 49, 3), (31, 50, 6.5)], 0, 0, .4, .62, -.12, .5)
+    T.mel('vtrem', [(1, 81, 9), (12, 80, 9), (24, 77, 10)], 0, 0, .2, .13, .4, .8); T.hit('susCymb1-bow-2.wav', 0, .16, .2, .8, rate=.55); T.hit('susCymb1-bow-4.wav', 19, .12, -.3, .8, rate=.5); T.hit('bassdrum_rub2_v1.wav', 9, .3, 0, .5, rate=.7); T.hit('bassdrum_rub4_v1.wav', 26, .3, 0, .5, rate=.66)
+    return T.out('kill', 4.6, 2200, 1.1, lo=26, rms=.085)
+def siege():  # осада и тёмный обход: они рядом, но ещё не бросились — низкий шаг, удары по коже, струны поднимаются и срываются
+    T = Tape(64, 88, 505, .004, 2)
+    for bar in range(16):
+        q = bar * 4; a = [26, 26, 27, 26, 25, 25, 27, 28][bar % 8]
+        T.note('btrem', a, q, 3.95, .45, .55, 0, .3); T.note('cspic', a + 12, q, .3, .6, .6, -.2, .25); T.note('cspic', a + 12, q + 1.5, .25, .4, .5, -.2, .25); T.note('cspic', a + 13, q + (3.5 if bar % 2 else 2.5), .25, .5, .5, -.2, .25)
+        T.hit('bdrum_mp*.wav', q, .4, 0, .3); T.hit('bdrum_pp*.wav', q + 1.5, .3, 0, .3)
+        if bar % 4 == 3: T.hit('bdrum_roll_short*.wav', q + 2, .22, .1, .45); T.hit('susCymb1-cresc-Short_v1.wav', q + 1.6, .12, .3, .5)
+        if bar % 8 == 5: T.hit('gongscrape_mf.wav', q, .14, -.4, .6, rate=.8)
+    for k in range(4): T.mel('ctrem', [(0, 50 + k, 7.9), (8, 51 + k, 7.6)], k * 16, 0, .4 + k * .08, .34, -.35, .4); T.mel('vtrem', [(4, 74 + k, 5.5), (10, 75 + k, 5.6)], k * 16, 0, .3 + k * .08, .22, .4, .5)
+    for q in (14, 30, 46, 61): T.mel('cello', [(0, 57, .5), (.6, 60, .5), (1.2, 58, 1.5)], q, 0, .5, .3, .35, .5)
+    return T.out('siege', 2.2, 3000, 1, lo=28, rms=.09)
+ALL = [dread, kill, siege, menu, st0, st1, st2, st3, st4, night, hunt, sea]
 if __name__ == '__main__':
     W = [f for f in ALL if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]]
     with ProcessPoolExecutor(int(os.environ.get('J', 3))) as ex:

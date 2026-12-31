@@ -20,7 +20,7 @@ func play(game: Node, k: String) -> void:
 	clear()
 func stop() -> void: skip = true; g.hush()
 func clear() -> void:
-	tick = Callable(); go = []; g.mine = {}; g.mv = {}; g.zoom = Callable()
+	tick = Callable(); go = []; g.mine = {}; g.mv = {}; g.zoom = Callable(); eyes()
 	for c in [bars, top]: c.queue_free()
 	queue_free()
 func lay() -> void:
@@ -339,7 +339,7 @@ func fired() -> void:
 const CROWD := ["m07", "f10", "m11", "f17", "m03", "f02", "m09", "f12"]
 func knock() -> void:
 	if g.by_hunt: await caught(); return
-	Snd.music("hunt"); var N: int = g.G.night; plan("w7", [], still(13.5, 1.55, 0.72, 16.0, 1.45, 0.76, 1.0), {"power": 0.8}); g.ui.fade(false); if not await w(0.4): return
+	Snd.music("dread"); var N: int = g.G.night; plan("w7", [], still(13.5, 1.55, 0.72, 16.0, 1.45, 0.76, 1.0), {"power": 0.8}); g.ui.fade(false); if not await w(0.4): return
 	for i in (3 if N < 3 else 2): Snd.fx("knock"); g.buzz(80); g.glitch = 0.02; if not await w(0.62): return
 	var at: Vector3 = g.w3.mpt("d1", Vector3(0.68, 1.09, 0.06)); await g.hand("q", at, 0.0, 1.0, 0.5); if not ok(): return
 	Snd.fx("lock"); Snd.fx("door", 0.15); g.swing("d1", 1.0, 0.8); g.hand("q", at, 1.0, 0.0, 0.4); Snd.fx("wind", 0.3); if not await w(1.4): return
@@ -355,29 +355,93 @@ func knock() -> void:
 	visor.visible = true; vk = 1.0; Snd.fx("crowd"); if not await w(0.7): return
 	if not await says(A[0].p, "knock_in", 0.7): return
 	# фуражку снимают с твоей головы
-	g.hush(); to(A[0], [Vector2(10.15, 0.72)], 0.6, PI / 2); if not await w(0.6): return
-	A[0].act = "cap"; if not await w(0.55): return
-	create_tween().tween_property(self, "vk", 0.0, 0.7); Snd.fx("paper"); if not await w(0.9): return
+	g.hush(); to(A[0], [Vector2(10.0, 0.72)], 0.6, PI / 2); ck = {"x": 10.9, "y": 1.55, "z": 0.72, "yaw": -PI / 2, "pitch": -0.03, "roll": 0.0, "fov": 1.0}; go_b = {}; g.shot.cam = func(_q: float) -> Dictionary: return ck
+	A[0].act = "knife"; visor.visible = false; if not await w(1.0): return
+	tick = pulse; crowd = A.slice(1); if not await stabbed(A[0], S0): return
+	bpm = 0.0; tick = Callable(); eyes(0.0, 0.0, 1.0); go_b = {}; S0.erase("gore"); crowd = []
+	g.ui.fade(true); if not await w(0.5): return
+	eyes(); g.ui.fade(false); Snd.music("dread")
 	visor.visible = false; var cn := who("me", "cn", "m", D.t("Проводник")); cn.rider = true; var c := man(cn, 9.9, 0.72, {"face": PI / 2, "fix": true, "still": true, "puff": false, "odd": 0.35}); A[0] = c; plan("w7", A, dolly(Vector3(11.0, 1.55, 0.72), Vector3(10.8, 1.55, 0.72), Vector3(9.9, 1.5, 0.72), Vector3(9.9, 1.5, 0.72), 3.0, 0.85), {"power": 0.6}); Snd.fx("tick")
 	if not await w(0.4) or not await says(cn, "knock_ticket", 0.4): return
 	c.odd = 1.0; Snd.fx("bad", 0.0, -8.0); g.glitch = 0.05; if not await w(0.9): return
 	# снаружи: во всех дверях и на подножке одна и та же фуражка
 	A = []; for i in 7: A.append(man(who("me", "o%d" % i), 2.0 if i == 0 else 3.4 + i * 1.3, -0.4 if i == 0 else 1.0, {"y": 0.54 if i == 0 else 0.0, "face": 0.2, "fix": true, "still": true, "puff": false, "odd": 0.55}))
 	plan("perron4", A, dolly(Vector3(4.4, 1.6, 3.4), Vector3(6.4, 1.7, 5.4), Vector3(3.6, 1.5, 0.6), Vector3(6.4, 1.4, 0.8), 5.0, 1.0)); Snd.fx("whistle", 0.4); await w(4.6)
+# ---------- нож: удар, руки на животе, плывёт в глазах, колени, пол ----------
+var ck := {}; var go_b := {}; var beat := 0.0; var bpm := 0.0; var pool: MeshInstance3D
+## глаза: плывёт, темнеет по краям, веки
+func eyes(swim := 0.0, tun := 0.0, lid := 0.0) -> void: for q: Array in [["swim", swim], ["tun", tun], ["lid", lid]]: g.post.set_shader_parameter(q[0], q[1])
+func ez(f: Callable, a: Variant, b: Variant, s: float, tr := Tween.TRANS_SINE, e := Tween.EASE_IN_OUT) -> void: create_tween().tween_method(f, a, b, s).set_trans(tr).set_ease(e)
+func cam_to(k: String, v: float, s: float, tr := Tween.TRANS_SINE, e := Tween.EASE_IN_OUT) -> void: ez(func(x: float): ck[k] = x, float(ck[k]), v, s, tr, e)
+func gore_to(k: String, v: float, s: float, tr := Tween.TRANS_SINE, e := Tween.EASE_IN_OUT) -> void: ez(func(x: float): go_b[k] = x, float(go_b.get(k, 0.0)), v, s, tr, e)
+func bleed_floor(at: Vector3, r: float, s: float) -> void:
+	var m := ArrayMesh.new(); var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var n := 48
+	for i in n:
+		for q: int in [-1, i, (i + 1) % n]:
+			var a := q * TAU / n; var l := 0.0 if q < 0 else 1.0 + 0.16 * sin(a * 3.0 + 1.0) + 0.1 * sin(a * 7.0) + 0.06 * sin(a * 11.0 + 2.0); var v := Vector3(cos(a) * l, 0, sin(a) * l * 0.8); V.append(v); N.append(Vector3.UP); U.append(Vector2(v.x, v.z) * 14.0 + Vector2(0.5, 0.5)); C.append(Color(1, 1, 1))
+	var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_NORMAL] = N; A[Mesh.ARRAY_TEX_UV] = U; A[Mesh.ARRAY_COLOR] = C; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
+	pool = MeshInstance3D.new(); pool.mesh = m; var q := Fig.mat(g.w3.tex("red")); q.set_shader_parameter("amb", 0.42); q.set_shader_parameter("fog", 0.0); pool.material_override = q; pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; pool.position = at; pool.scale = Vector3(0.02, 1, 0.02); g.w3.root.add_child(pool); var P := pool; ez(func(x: float): if is_instance_valid(P): P.scale = Vector3(x, 1.0, x), 0.02, r, s, Tween.TRANS_QUAD, Tween.EASE_OUT)
+var crowd := []
+func pulse(dt: float) -> void: # сердце: слышно, видно и чувствуется
+	if bpm <= 0.0: return
+	beat += dt * bpm / 60.0; if beat >= 1.0: beat -= 1.0; Snd.fx("heart", 0.0, 1.0 if bpm > 60.0 else -3.0); g.buzz(35)
+## a — кто бьёт (стоит лицом к камере, камера смотрит на него вдоль −x), st — состояние плана с "power". take — после удара забирает фуражку
+func stabbed(a: Dictionary, st: Dictionary, key := "caught_rest") -> bool:
+	var hard: bool = D.cfg.scare; var vol := 0.0 if hard else -9.0; var p: Dictionary = a.p; st.gore = go_b; a.act = "wind"; a.grab = true; if not await w(0.42): return false
+	# удар
+	a.act = "stab"; var x0: float = a.x; ez(func(v: float): a.x = v, x0, float(ck.x) - 0.6, 0.1, Tween.TRANS_QUAD, Tween.EASE_IN); if not await w(0.085): return false
+	Snd.music(""); Snd.fx("stab", 0.0, vol + 2.0); Snd.fx("gasp", 0.05, vol); g.buzz(260); ez(func(v: float): eyes(v * 0.8, v * 0.3, v * 0.72), 1.0, 0.0, 0.45, Tween.TRANS_QUAD, Tween.EASE_OUT) # от боли зажмурился
+	cam_to("x", float(ck.x) + 0.13, 0.09, Tween.TRANS_QUAD, Tween.EASE_OUT); cam_to("roll", 0.07, 0.09); cam_to("pitch", 0.09, 0.08); if not await w(0.13): return false
+	# взгляд вниз: нож в животе
+	go_b.merge({"k": 1, "arm": 1, "out": 0.0, "blood": 0.0, "lit": 0.95}, true); cam_to("pitch", -1.2, 0.5, Tween.TRANS_CUBIC); cam_to("roll", -0.02, 0.6); cam_to("fov", 0.86, 0.5); if not await w(0.3): return false
+	a.act = "lost"; gore_to("blood", 0.16, 1.1); if not await w(0.75): return false
+	Snd.fx("twist", 0.0, vol - 2.0); gore_to("tw", 0.1, 0.35); g.buzz(90); ez(func(v: float): go_b.sh = Vector2(sin(v * 40.0) * 3.0, sin(v * 31.0) * 2.0) * (1.0 - v), 0.0, 1.0, 0.5); if not await w(0.75): return false
+	# вытаскивает
+	go_b.bl = 1; Snd.fx("pull", 0.0, vol); gore_to("out", 0.34, 0.8, Tween.TRANS_QUAD, Tween.EASE_IN); gore_to("tw", 0.0, 0.7); gore_to("blood", 0.62, 2.6, Tween.TRANS_QUAD, Tween.EASE_OUT); bpm = 104.0; Snd.music("kill"); if not await w(0.62): return false
+	# руки сами хватаются за живот
+	Snd.fx("breath_hurt", 0.1, vol + 1.0); gore_to("l", 1.0, 0.34, Tween.TRANS_QUAD, Tween.EASE_OUT); create_tween().tween_callback(func(): gore_to("r", 1.0, 0.32, Tween.TRANS_QUAD, Tween.EASE_OUT)).set_delay(0.09); if not await w(0.44): return false
+	go_b.arm = 0; go_b.l = 1.8; go_b.r = 1.8; gore_to("l", 2.0, 0.15); gore_to("r", 2.0, 0.15); go_b.tr = 1.0; Snd.fx("cloth", 0.0, vol - 2.0); gore_to("wet", 0.95, 3.4, Tween.TRANS_QUAD, Tween.EASE_OUT); a.act = "knife"; a.grab = false; ez(func(v: float): eyes(v, v * 0.32), 0.0, 1.0, 2.2); if not await w(1.7): return false
+	# поднимаем глаза: он рядом и спокоен
+	a.odd = 0.0; cam_to("pitch", 0.02, 1.25, Tween.TRANS_CUBIC); cam_to("fov", 1.0, 1.2); cam_to("y", float(ck.y) - 0.12, 1.4); if not await w(1.15): return false
+	visor.visible = true; vk = 1.0; a.act = "capk"; if not await w(0.65): return false
+	create_tween().tween_property(self, "vk", 0.0, 0.8); Snd.fx("cloth", 0.0, vol - 6.0); if not await w(0.75): return false
+	visor.visible = false; a.act = "knife"; ez(func(v: float): eyes(1.0 + v * 0.5, 0.32 + v * 0.08), 0.0, 1.0, 2.0); if not await says(p, key, 0.35): return false
+	# колени подгибаются
+	bpm = 78.0; cam_to("y", 0.98, 0.62, Tween.TRANS_QUAD, Tween.EASE_IN); cam_to("pitch", -0.34, 0.6); cam_to("roll", 0.12, 0.6); if not await w(0.6): return false
+	Snd.fx("knees", 0.0, vol); g.buzz(140); cam_to("y", 1.03, 0.12, Tween.TRANS_QUAD, Tween.EASE_OUT); if not await w(0.14): return false
+	cam_to("y", 0.96, 0.5); cam_to("pitch", 0.1, 0.7); Snd.fx("breath_hurt", 0.05, vol - 3.0, 0.9); if not await w(0.75): return false
+	# и на бок
+	cam_to("y", 0.17, 0.72, Tween.TRANS_CUBIC, Tween.EASE_IN); cam_to("roll", 1.34, 0.76, Tween.TRANS_CUBIC, Tween.EASE_IN); cam_to("pitch", 0.05, 0.8); cam_to("z", float(ck.z) + 0.16, 0.7); go_b.k = 0; if not await w(0.72): return false
+	Snd.fx("fall", 0.0, vol + 1.0); g.buzz(320); ez(func(v: float): eyes(1.5, 0.3 + v * 0.3, v), 1.0, 0.0, 0.5)
+	cam_to("y", 0.2, 0.1, Tween.TRANS_QUAD, Tween.EASE_OUT); cam_to("roll", 1.27, 0.12); gore_to("fall", 1.0, 0.3, Tween.TRANS_QUAD, Tween.EASE_OUT); if not await w(0.12): return false
+	ez(func(v: float): st.power = v, float(st.power), 0.92, 1.6); cam_to("y", 0.165, 0.16, Tween.TRANS_QUAD, Tween.EASE_IN); cam_to("roll", 1.36, 0.3); bleed_floor(Vector3(float(ck.x) - 0.5, 0.008, float(ck.z) + 0.04), 0.5, 11.0); bpm = 52.0; ez(func(v: float): eyes(1.5 - v, 0.3, 0.1 * v), 0.0, 1.0, 1.5); if not await w(1.7): return false
+	# уходит не спеша. Веки тяжелеют
+	to(a, [Vector2(float(a.x) - 6.5, a.z)], 0.62); a.still = false; for q in crowd: to(q, [Vector2(float(q.x) - 6.5, q.z)], 0.62); q.still = false
+	Snd.fx("breath_last", 0.6, vol); if not await w(1.5): return false
+	for q: Array in [[0.12, 0.8, 0.55], [0.8, 0.25, 0.7], [0.25, 0.86, 0.6], [0.86, 0.45, 0.9], [0.45, 1.0, 1.3]]:
+		bpm = maxf(0.0, bpm - 8.0); ez(func(v: float): eyes(0.6 + v * 0.5, 0.32 + v * 0.35, v), q[0], q[1], q[2]); if not await w(float(q[2]) + 0.12): return false
+	bpm = 0.0; g.w3.root.visible = true; return await w(1.3)
 func caught() -> void:
-	Snd.music("hunt"); var look: String = g.hunter if g.hunter != "" else "m07"; var fem: bool = look.left(1) == "f" and look != "fz" or g.S.cast.get(look, {}).get("g", "") == "f"; var st := {"power": 0.16, "beam": 1.0, "hold": "lamp"}; plan("w7", [], still(8.0, 1.55, 0.72, 2.0, 1.4, 0.75, 1.0), st); g.ui.fade(false)
-	for b: float in [0.0, 1.0, 0.0, 1.0, 0.0]: 
-		st.beam = b; if not await w(0.42): return
-	st.beam = 0.0; st.power = 0.03
-	for i in 4: Snd.fx("empty"); if not await w(0.45 + i * 0.12): return
-	Snd.duck(0.0); Snd.fx("breath", 0.4, 2.0, 0.7); g.glitch = 0.03; if not await w(2.6): return
-	var p := who(look, "hn", "f" if fem else "m", D.t("Попутчица") if fem else D.t("Попутчик")); p.rider = true; var a := man(p, 7.05, 0.74, {"face": PI / 2, "fix": true, "still": true, "puff": false, "odd": 0.62}); plan("w7", [a], still(8.0, 1.55, 0.74, 7.05, 1.5, 0.74, 0.8), st); st.power = 0.75; Snd.fx("flick"); Snd.fx("scare", 0.0, -14.0); if not await w(0.5): return
-	st.power = 0.62; visor.visible = true; vk = 1.0; a.act = "cap"; if not await w(0.7): return
-	create_tween().tween_property(self, "vk", 0.0, 0.7); Snd.fx("paper"); if not await w(0.7): return
-	visor.visible = false; a.act = ""; a.odd = 0.0; st.power = 0.4; if not await says(p, "caught_rest", 0.6): return
-	Snd.duck(1.0); var D4 := {2: 0.0}; var cn := who("me", "cn", "m", D.t("Проводник")); cn.rider = true; var c := man(cn, 7.7, 0.62, {"puff": false, "still": false}); to(c, [Vector2(9.35, 0.62)], 0.8, 0.25); var s: Array = World.seat(2); var v := Folk.random("H", g.G); v.name = D.t("Из-за двери")
-	if not await dip(func(): plan("w7", [c, g.man(v, s[1].x, s[1].y, {"pose": "sit"})], still(12.4, 0.75, 0.62, 9.0, 1.3, 0.95, 0.95), {"power": 0.7, "view": 1, "amb": 0.06, "doors": D4})): return
-	if not await w(2.0): return
+	Snd.music("dread"); var look: String = g.hunter if g.hunter != "" else "m07"; var fem: bool = look.left(1) == "f" and look != "fz" or g.S.cast.get(look, {}).get("g", "") == "f"; var st := {"power": 0.16, "beam": 1.0, "hold": "lamp"}; ck = {"x": 8.0, "y": 1.55, "z": 0.74, "yaw": -PI / 2, "pitch": -0.03, "roll": 0.0, "fov": 1.0}; go_b = {}; plan("w7", [], func(_q: float) -> Dictionary: return ck, st); g.ui.fade(false)
+	for b: float in [0.0, 1.0, 0.0, 1.0, 0.0]:
+		st.beam = b; Snd.fx("click", 0.0, -8.0); if not await w(0.4): return
+	st.beam = 0.0; st.power = 0.02; st.hold = ""
+	for i in 3: Snd.fx("empty"); if not await w(0.5 + i * 0.15): return
+	# темно. Кто-то идёт по вагону и не торопится; лампа мигает — и каждый раз он ближе
+	var p := who(look, "hn", "f" if fem else "m", D.t("Попутчица") if fem else D.t("Попутчик")); p.rider = true; var a := man(p, 2.4, 0.74, {"face": PI / 2, "fix": true, "still": true, "puff": false, "odd": 0.0, "act": "knife"}); go = [a]; g.shot.actors = go
+	for q: Array in [[4.3, 3, 0.62, 0.5], [6.1, 3, 0.56, 0.34]]:
+		for i in int(q[1]): Snd.fx("boot", 0.0, -9.0 + (float(q[0]) - 4.3) * 2.6, 0.95); if not await w(float(q[2])): return
+		a.x = q[0]; st.power = 0.62; Snd.fx("flick", 0.0, -4.0); if not await w(float(q[3])): return
+		st.power = 0.02
+	Snd.fx("creak", 0.1, -6.0); if not await w(1.5): return
+	Snd.fx("breath_near", 0.0, 1.0); if not await w(1.4): return
+	a.x = 7.12; a.wide = true; st.power = 0.5; Snd.fx("flick"); Snd.fx("sting", 0.0, -3.0 if D.cfg.scare else -14.0); g.buzz(120)
+	tick = pulse
+	if not await stabbed(a, st): return
+	eyes(0.0, 0.0, 1.0); go_b = {}; st.erase("gore")
+	bpm = 0.0; var D4 := {2: 0.0}; var cn := who("me", "cn", "m", D.t("Проводник")); cn.rider = true; var c := man(cn, 7.7, 0.62, {"puff": false, "still": false}); to(c, [Vector2(9.35, 0.62)], 0.8, 0.25); var s: Array = World.seat(2); var v := Folk.random("H", g.G); v.name = D.t("Из-за двери")
+	if not await dip(func(): plan("w7", [c, g.man(v, s[1].x, s[1].y, {"pose": "sit"})], still(12.4, 0.75, 0.62, 9.0, 1.3, 0.95, 0.95), {"power": 0.7, "view": 1, "amb": 0.06, "doors": D4}); eyes()): return
+	Snd.music("night"); if not await w(2.0): return
 	Snd.fx("lock", 0.0, -6.0); if not await w(1.5): return
 	Snd.fx("lock", 0.0, -4.0); if not await says(v, "caught_who", 0.4): return
 	if not await says(cn, "caught_me", 0.4): return

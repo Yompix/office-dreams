@@ -13,5 +13,6 @@ func run(T: Node) -> void:
 		await T.snap("card_a", 75); await T.snap("card_b", 210); g.ui.modal.visible = false; g.title(); await T.fr(30); g.menu.open("ends"); await T.snap("card_m", 40); for c in g.menu.find_children("*", "ScrollContainer", true, false): c.scroll_vertical = 9999
 		await T.snap("card_n", 10); get_tree().quit(); return
 	var e := int(D.args.get("every", 45)); var n := 0; print("начало ", D.args.k); g.ending(D.args.k)
-	while not g.ui.modal.visible and n < 400: await T.snap("%s_%03d" % [D.args.k, n], e); n += 1
+	if D.args.has("from"): Engine.time_scale = 5.0; await T.fr(int(float(D.args.from) * 6.0)); Engine.time_scale = 1.0 # --from=20: проскочить начало, --max=20 кадров
+	while not g.ui.modal.visible and n < int(D.args.get("max", 400)): await T.snap("%s_%03d" % [D.args.k, n], e); n += 1
 	await T.snap("%s_card" % D.args.k, 40); print("готово, кадров ", n, " = ", n * e / 30.0, " с"); get_tree().quit()

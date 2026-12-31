@@ -4,7 +4,7 @@ var g: Node; var T: Node
 func run(t: Node) -> void:
 	T = t; g = t.game; var W: PackedStringArray = str(D.args.get("only", "face")).split(","); var st := int(D.args.get("step", 20)); var cnt := int(D.args.get("n", 8)); var v := int(D.args.get("v", 0))
 	g.G = g.FRESH.duplicate(true); g.run += 1; g.menu.close(); g.G.merge({"used": {}, "box": {}, "stat": {"left": [], "killed": [], "clean": true}, "heat": 1.4, "night": 2, "cab": [], "shift": ""}, true); for i in 4: g.G.cab.append({"p": [], "lock": false})
-	await T.fr(4)
+	g.G.over = false; g.a3.g = g; g.a3.reset(); await T.fr(4)
 	for k in W:
 		g.act = []; g.sc.drop(); g.shot = {}; g.focus = {}; g.cut = true; g.on = true; g.busy = false; g.room = "w7"; g.X = 5.2; g.Z = 0.95; g.yaw = PI / 2 + 0.55; g.pitch = 0.0; g.T = 0.3; g.ev = []; g.items = []; g.goal = {}; g.guide.stop()
 		for c in g.G.cab: c.p = []
@@ -21,6 +21,12 @@ func run(t: Node) -> void:
 		await T.fr(20); print("== ", k)
 		for i in v: Folk.deal("sc " + k, D.S.scares.get(k, [0, 1, 2]))
 		if k == "closer": await T.snap("closer%d_aa" % v, 4); print(g.act.map(func(a): return [a.p.st, a.x, a.z, a.get("way")])); g.closer(); await T.fr(60); print(g.act.map(func(a): return [a.p.st, a.x, a.z, a.get("way")]), " я ", g.X, g.Z, g.room, g.closer_t)
+		if k in ["lunge", "murder"]: # наскок (вид — --v=0..2) и убийство в купе (--cab=N, --lock=1)
+			g.X = float(D.args.get("x", "5.2")); g.Z = 0.75; g.yaw = PI / 2; g.scare_n = v
+			if k == "lunge": g.scare(str(D.args.get("look", "m07")))
+			else: var ci := int(D.args.get("cab", 1)); g.G.cab[ci].lock = D.args.has("lock"); var kr: Dictionary = g.G.cab[0].p[0]; g.kill(kr, g.G.cab[ci].p[-1], ci)
+			for i in cnt: await T.snap("%s%d_%02d" % [k, v, i], st)
+			continue
 		if k != "closer": g.sc.begin(k)
 		if k == "face": g.sc.a.x = 6.8
 		if k == "hands": g.sc.o.x = 6.8

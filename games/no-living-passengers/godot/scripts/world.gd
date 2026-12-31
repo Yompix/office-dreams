@@ -36,7 +36,7 @@ var beam_k := 0.0; var lit_was := Vector4(-9, 0, 0, 0); var mats_n := -1
 ## качество: 0 — всё, 1 — чуть мельче, 2 — ещё и без тени от фонаря, 3 — самое лёгкое
 var level := 0
 func quality(n: int) -> void: level = n; beam.shadow_enabled = n < 2; Fig.LOD = [4.5, 3.2, 2.2, 1.6][n]
-var held_n := ""; var held_k := 0.0; var held_y := 0.0; var held_l := 0.0 # что в руке, поднята ли, поворот камеры и отставание кисти
+var gore: Gore; var held_n := ""; var held_k := 0.0; var held_y := 0.0; var held_l := 0.0 # что в руке, поднята ли, поворот камеры и отставание кисти
 
 func _ready() -> void:
 	own_world_3d = true; render_target_update_mode = SubViewport.UPDATE_ALWAYS; msaa_3d = Viewport.MSAA_DISABLED; canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST; handle_input_locally = false; gui_disable_input = true
@@ -172,7 +172,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	load_room(st.room); time += dt; var pw: float = st.get("power", 1.0); var amb: float = (R.amb + st.get("amb", 0.0)) * (0.4 + 0.6 * pw); var out := bool(R.out); var fixed := out or room == "loco"; var gain: float = st.get("gain", 1.0)
 	var see: float = 0.24 * pw * pw if not out and R.amb > 0.055 else 0.0 # при свете люди в вагоне не сливаются с тёмной стеной; мигнуло — снова тени
 	for i in lamps.size():
-		var o: OmniLight3D = lamps[i]; var fl := 1.0 + 0.05 * sin(time * 9.0 + o.position.x * 3.0)
+		var o: OmniLight3D = lamps[i]; var fl := 1.0 + 0.007 * sin(time * 2.3 + o.position.x * 3.0) # сильнее нельзя: от каждого колебания шевелится штрих на стенах
 		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
 		if out and i == int(R.get("fire", -1)): fl = 1.25 + 0.3 * sin(time * 11.0) * sin(time * 7.3) + 0.12 * randf()
 		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
@@ -212,6 +212,10 @@ func sync(st: Dictionary, dt: float) -> void:
 		if q.z > 0: # кончики пальцев приходят точно к чужой руке; рукав уходит за край кадра, а не обрывается в воздухе
 			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; u = maxf(u, minf((s.x - hit.x) / 540.0, (s.y - hit.y) / 520.0)); var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
 			mine.size = mine.texture.get_size() * u; mine.pivot_offset = an * u; mine.rotation = mn.get("r", 0.0); mine.position = hit - an * u + off; mine.position.x = maxf(mine.position.x, 4.0 - (0.0 if mn.what in ["s", "s0", "x"] else 55.0) * u) # чужая рука ушла за край — нашу и бумагу всё равно видно
+	var gb: Dictionary = st.get("gore", {})
+	if not gb.is_empty() and gore == null: gore = Gore.new(); held.get_parent().add_child(gore)
+	if gore: gore.sync(gb, Vector2(size), size.y / 2.0 / tan_v, cam.rotation.x, cam.rotation.z, float(gb.get("lit", 1.0)), time)
+	if gore and gb.is_empty(): gore.queue_free(); gore = null # картинки большие: держим в памяти только на время сцены
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":
