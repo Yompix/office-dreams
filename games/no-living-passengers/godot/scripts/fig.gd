@@ -5,7 +5,7 @@ const KS := Vector2(688, 416) # размер листа со спиной (art/b
 const HEAD := {"m0": 0, "blink": 1, "a": 2, "e": 3, "i": 4, "o": 5, "u": 6, "f": 7, "s": 8, "l": 9, "k": 10, "slip": 11, "w5": 12, "w8": 13, "w10": 14, "wide": 15}
 static var MAT: Shader = preload("res://shaders/mat.gdshader")
 static var BODY: Shader = preload("res://shaders/body.gdshader")
-static var PUFF: Shader = preload("res://shaders/puff.gdshader")
+static var PUFF: Shader = preload("res://shaders/puff.gdshader"); static var PUFF_HI: Shader = preload("res://shaders/puff_hi.gdshader"); static var HI := false
 var body: MeshInstance3D
 var head: MeshInstance3D
 var neck: Node3D
@@ -95,7 +95,7 @@ func setup(id: String, k: float) -> void:
 	for q: Array in [[body, "body"], [head, "head"]]: var c := MeshInstance3D.new(); c.mesh = made(id, q[1], true); c.material_override = q[0].material_override; c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; q[0].add_child(c); cast.append(c)
 	puff = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = quad(1, 1); mm.instance_count = 10
 	for i in 10: mm.set_instance_transform(i, Transform3D.IDENTITY)
-	puff.multimesh = mm; puff.custom_aabb = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE); var pm := ShaderMaterial.new(); pm.shader = PUFF; puff.material_override = pm; puff.position = Vector3(0, 27 * K, 0.0); neck.add_child(puff)
+	puff.multimesh = mm; puff.custom_aabb = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE); var pm := ShaderMaterial.new(); pm.shader = PUFF_HI if HI else PUFF; puff.material_override = pm; puff.position = Vector3(0, 27 * K, 0.0); neck.add_child(puff)
 
 func flat(t: String, w: float, h: float) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); m.mesh = quad(w, h); m.rotation.x = -PI / 2; m.material_override = mat(img("res://tex/%s.png" % t)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.top_level = true; add_child(m); return m

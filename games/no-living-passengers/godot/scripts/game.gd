@@ -70,7 +70,7 @@ func gfx(n: int) -> void:
 	if n >= 0: bloom.clear()
 	else: post.set_shader_parameter("glow", bloom[2].get_texture())
 	fit()
-func gfx_cfg() -> void: pf = {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}; gfx([-1 if not (D.web and D.mob) and DisplayServer.get_name() != "headless" and not D.args.has("tool") else 0, 2, 0, -1][int(D.args.get("gfx", D.cfg.gfx))]) # «авто»: сначала красиво; не тянет — шаг вниз
+func gfx_cfg() -> void: pf = {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}; gfx([-1 if not D.cfg.hino and not (D.web and D.mob) and DisplayServer.get_name() != "headless" and not D.args.has("tool") else 0, 2, 0, -1][int(D.args.get("gfx", D.cfg.gfx))]) # «авто»: сначала красиво; не тянет — шаг вниз
 func perf(dt: float) -> void:
 	if D.cfg.gfx or pf.off or D.args.has("tool") or D.args.has("bot") or not get_window().has_focus(): return
 	var now := Time.get_ticks_usec(); dt = (now - int(pf.get("last", now))) / 1e6; pf.last = now # настоящее время кадра: в _process оно уже срезано до 0,1
@@ -81,7 +81,8 @@ func perf(dt: float) -> void:
 	var ms: float = pf.t / pf.n * 1000.0; pf.n = 0; pf.t = 0.0
 	if pf.was > 0.0: pf.bad = pf.bad + 1 if ms > pf.was * 0.94 else 0; pf.was = 0.0
 	if w3.level < 0: # высокая на пробу: не держит плавность — обычная, и больше не пробуем
-		if ms > (25.0 if D.mob else 20.5): gfx(0)
+		pf.bad = pf.bad + 1 if ms > (25.0 if D.mob else 20.5) else 0
+		if pf.bad >= 2: pf.bad = 0; D.cfg.hino = 1; D.save_cfg(); gfx(0)
 		return
 	if ms < (31.0 if D.mob else 20.5): return
 	if w3.level == 0: pf.base = ms
@@ -121,7 +122,7 @@ func overlay(dt: float) -> void:
 
 func ambient(dt: float) -> void: # вагон гудит на ходу, на перроне ветер; изредка порыв, скрип или гудок вдалеке
 	var free: bool = not shot.is_empty() or G.is_empty(); var r: String = shot.get("room", "perron0") if free else rid(); var out: bool = menu.visible or bool(D.W.rooms[r].out); var go: float = shot.get("st", {}).get("speed", 1.0) if free else 0.0 if G.night == 6 else 1.0
-	Snd.bed("" if r == "splash" else "yard" if out else "train" if go > 0.1 else "", dt, 1.0 if out else 1.25 if r == "loco" else 1.0)
+	Snd.bed("" if r == "splash" else "yard" if out else "train" if go > 0.1 else "", dt, 1.0 if out else 1.25 if r == "loco" else 1.0, 0.0 if free or not r in ["w7", "loco"] or r == "w7" and G.heat <= 0.02 else clampf(1.15 - Vector2(X - (2.2 if r == "w7" else 5.6), Z - 1.6).length() / 3.6, 0.0, 1.0))
 	next_amb -= dt
 	if next_amb > 0: return
 	next_amb = randf_range(11, 22)

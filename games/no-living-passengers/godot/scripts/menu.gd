@@ -13,7 +13,7 @@ func _ready() -> void:
 func _changed(k: String) -> void:
 	if k == "win": Pc.window()
 	if k == "ori": game.apply_ori(); game.fit()
-	if k == "gfx": game.gfx_cfg()
+	if k == "gfx": D.cfg.hino = 0; D.save_cfg(); game.gfx_cfg()
 	if k == "big": game.ui.rescale(1.18 if D.cfg.big else 1.0)
 func open(m: String) -> void:
 	mode = m; lock = false; visible = true; var brd := m in BRD; if m in ["main", "pause"]: from = m

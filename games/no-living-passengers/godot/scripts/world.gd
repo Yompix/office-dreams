@@ -37,10 +37,11 @@ var beam_k := 0.0; var lit_was := Vector4(-9, 0, 0, 0); var mats_n := -1
 var level := 0
 var hi := false; var dust: MultiMeshInstance3D
 func quality(n: int) -> void: # −1 — высокая: пыль в свете, сглаженные края
-	hi = n < 0; level = n; beam.shadow_enabled = n < 2; Fig.LOD = 9.0 if hi else [4.5, 3.2, 2.2, 1.6][n]; msaa_3d = Viewport.MSAA_4X if hi else Viewport.MSAA_DISABLED; fine()
+	hi = n < 0; Fig.HI = hi; level = n; beam.shadow_enabled = n < 2; Fig.LOD = 9.0 if hi else [4.5, 3.2, 2.2, 1.6][n]; msaa_3d = Viewport.MSAA_4X if hi else Viewport.MSAA_DISABLED; fine()
 	if hi and dust == null: dust = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 420; dust.multimesh = mm; dust.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400)); var dm := ShaderMaterial.new(); dm.shader = load("res://shaders/dust.gdshader"); dust.material_override = dm; dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(dust)
 	if dust: dust.visible = hi
 func fine() -> void:
+	for h: TextureRect in [held, mine]: h.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if hi else CanvasItem.TEXTURE_FILTER_NEAREST; (h.material as ShaderMaterial).set_shader_parameter("fine", hi)
 	(snow.material_override as ShaderMaterial).set_shader_parameter("fine", hi)
 	if winm: winm.set_shader_parameter("fine", hi)
 var steam: ColorRect; var sip := {} # {n — рисунок, q — насколько поднят, dy — опущен}
@@ -61,6 +62,7 @@ func _ready() -> void:
 
 func tex(n: String) -> Texture2D: return Fig.img("res://tex/%s.png" % n)
 
+func hand(n: String) -> Texture2D: return tex(n + "_h" if hi else n) # рука крупно: для высокой графики свой рисунок
 func load_room(id: String) -> void:
 	if id == room: return
 	lit_was.x = -9.0; room = id; R = D.W.rooms[id]; for c in root.get_children(): c.queue_free()
@@ -234,7 +236,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	if gore and gb.is_empty(): gore.queue_free(); gore = null # картинки большие: держим в памяти только на время сцены
 	if not sip.is_empty(): # пьёт сам: от «стакан в руке» (q = 0) до губ (q = 1), точка схода листа (0.8, 0.2) едет к середине экрана
 		var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var q: float = sip.q; var v0 := Vector2(s.x * (0.45 if s.x > s.y else 0.36) + 0.5 * u, s.y - 1.65 * u); var v := v0.lerp(s / 2.0, q) + Vector2(0, (float(sip.get("dy", 0.0)) - (0.5 * q if s.x > s.y else 0.0)) * u + sin(time * 1.5) * 0.004 * s.y)
-		held.visible = true; held.texture = tex(sip.n); held.size = Vector2(2.5, 2.6) * u; held.position = v - Vector2(0.8, 0.2) * u; held_n = "tea"; held_k = 1.0; (held.material as ShaderMaterial).set_shader_parameter("lit", 0.8 if pw > 0.5 else 0.5)
+		held.visible = true; held.texture = hand(sip.n); held.size = Vector2(2.5, 2.6) * u; held.position = v - Vector2(0.8, 0.2) * u; held_n = "tea"; held_k = 1.0; (held.material as ShaderMaterial).set_shader_parameter("lit", 0.8 if pw > 0.5 else 0.5)
 		if steam == null: steam = ColorRect.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/steam.gdshader"); steam.material = sm; held.get_parent().add_child(steam)
 		var gy := lerpf(1.02, 0.72, q) # край стакана на листе
 		steam.size = Vector2(1.5, 1.5) * u; steam.position = v + Vector2(lerpf(0.1, 0.0, q), gy) * u - Vector2(0.75, 1.42) * u; var sk := steam.material as ShaderMaterial; var st0: float = sk.get_shader_parameter("k") if sk.get_shader_parameter("k") != null else 0.0; sk.set_shader_parameter("k", move_toward(st0, float(sip.get("st", 0.0)), dt * 1.6)); var bl0: float = sk.get_shader_parameter("blow") if sk.get_shader_parameter("blow") != null else 0.0; sk.set_shader_parameter("blow", move_toward(bl0, float(sip.get("bl", 0.0)), dt * 2.5)); return
@@ -242,7 +244,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":
-		var lm := h != "tea"; var s := Vector2(size); var hn := "htea" if not lm else "hlamp" if s.x > s.y else "hlampp"; held.texture = tex(hn); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex[hn]; var b := sin(float(st.get("step", 0.0)) * 4.36) * 0.012 * s.y; var land := s.x > s.y
+		var lm := h != "tea"; var s := Vector2(size); var hn := "htea" if not lm else "hlamp" if s.x > s.y else "hlampp"; held.texture = hand(hn); var u := minf(s.x, s.y) * 0.41; var wh: Array = D.W.tex[hn]; var b := sin(float(st.get("step", 0.0)) * 4.36) * 0.012 * s.y; var land := s.x > s.y
 		held.size = Vector2(wh[0], wh[1]) * u; held.position = Vector2(s.x * (-float(st.get("side", 0.0)) + (0.5 if lm else 0.45) if land else 0.45 if lm else 0.36) + b + held_l * s.x, s.y * (1.0 - st.get("lift", 0.0)) - u * ((1.35 if land else 1.3) if lm else 1.2) + absf(b) + sin(time * 1.5) * 0.004 * s.y + pow(1.0 - held_k, 2.0) * held.size.y * 0.8); (held.material as ShaderMaterial).set_shader_parameter("lit", 1.0 if beam_k > 0.3 or pw > 0.5 else 0.5)
 
 ## fov — по короткой стороне экрана; ox, oy — куда на экране (–1..1) поставить точку на расстоянии d

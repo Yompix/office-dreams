@@ -2,7 +2,8 @@
    Все текстуры рисует Draw.Pad в тонах; свет, 4 краски и красный раскладывает шейдер. x — вдоль поезда, z — поперёк, y — вверх, метры. */
 (() => {
 'use strict';
-const { Pad, PAL } = Draw, PPM = 128, cv = document.createElement('canvas'); cv.id = 'gl';
+let PPM = 128, LW = 1; /* рисунки рук для высокой графики пекутся крупнее: см. HI в pack */
+const { Pad, PAL } = Draw, cv = document.createElement('canvas'); cv.id = 'gl';
 const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'default', preserveDrawingBuffer: false }); if (!gl) { window.World = null; return; }
 const VS = `#version 300 es
 in vec3 p;in vec2 uv;in vec3 n;uniform mat4 VP;out vec3 w;out vec2 v;out vec3 m;void main(){w=p;v=uv;m=n;gl_Position=VP*vec4(p,1.);}`;
@@ -82,12 +83,14 @@ const TX = Object.assign(Solid.TX, {
   rdial: [.2, .09, (P, w, h) => { R(P, 0, 0, w, h, { r: 5, t: 1.5, line: 1.6 }); for (let i = 0; i < 7; i++) P.pen([[3 + i * 3.2, 3], [3 + i * 3.2, i % 2 ? 5 : 7]], 1, 1, 1); R(P, w * .6, 2, 1.8, h - 4, { r: 4, t: 1.4 }); }], keys: [1.26, .18, (P, w, h) => { R(P, 0, 0, w, h, { r: 5, t: 1.15 }); for (let i = 0; i < 25; i++) P.pen([[i * w / 24, 0], [i * w / 24, h]], 1.4, 1.4, 1.4); }],
 });
 /* Фонарь от первого лица: анатомия и хват в hand3d.js. Глаз в нуле, z вперёд, y вниз, метры; (vx, vy) — точка схода на листе (середина экрана), (tx, ty) — где торец трубы */
-function lampHand(P, vx, vy, tx, ty, o = {}) { const F = 2.4, Z = .42, z0 = Z - .062; Hand3.lamp(P, ([x, y, z]) => [(vx + F * x / z) * PPM, (vy + F * y / z) * PPM], { at: [(tx - vx) / F * z0, (ty - vy) / F * z0, Z], r: .0185, roll: 36, diag: 50, bend: 36, ext: -8, line: 2.6, ...o }); }
-function mugHand(P, vx, vy, o) { const F = 2.4; Hand3.mug(P, ([x, y, z]) => [(vx + F * x / z) * PPM, (vy + F * y / z) * PPM], { at: [.075, .2, .42], r: .0075, up: [.03, -1, .12], side: [1, 0, .32], glass: [-1, 0, -.05], bend: 6, ext: -10, line: 2.6, ...o }); }
+function lampHand(P, vx, vy, tx, ty, o = {}) { const F = 2.4, Z = .42, z0 = Z - .062; Hand3.lamp(P, ([x, y, z]) => [(vx + F * x / z) * PPM, (vy + F * y / z) * PPM], { at: [(tx - vx) / F * z0, (ty - vy) / F * z0, Z], r: .0185, roll: 36, diag: 50, bend: 36, ext: -8, line: 2.6 * LW, ...o }); }
+function mugHand(P, vx, vy, o) { const F = 2.4; Hand3.mug(P, ([x, y, z]) => [(vx + F * x / z) * PPM, (vy + F * y / z) * PPM], { at: [.075, .2, .42], r: .0075, up: [.03, -1, .12], side: [1, 0, .32], glass: [-1, 0, -.05], bend: 6, ext: -10, line: 2.6 * LW, ...o }); }
 /* Сам пьёт чай: q 0 — стакан в руке, как htea; 1 — у губ; t 0…1 — запрокинут; lv — сколько чая осталось. Точка схода листа — середина экрана */
 const DR = { w: 2.5, h: 2.6, vx: .8, vy: .2 }; function drinkHand(P, q, t, lv) { const F = 2.4, L = (a, b) => a + (b - a) * q, A = L(.12, .16 + t * .95), x = L(.012, .0), y = L(.2, .128 - t * .022), z = L(.42, .205 - t * .02), g = L(.063, .066); // глаз от губ сантиметров на семь выше
-  Hand3.mug(P, ([X, Y, Z]) => [(DR.vx + F * X / Z) * PPM, (DR.vy + F * Y / Z) * PPM], { at: [x + g, y, z], r: .0075, up: [L(.03, .0), -Math.cos(A), L(.12, 0) - (q > 0 ? Math.sin(A) * q : 0)], side: [1, 0, L(.32, .15)], glass: [-1, 0, -.05], bend: L(6, 4), ext: L(-10, -26), line: 2.6, tea: lv }); }
-function pack(n) { const [mw, mh, f] = TX[n], w = Math.round(mw * (mw > 5 ? 64 : PPM)), h = Math.round(mh * (mw > 5 ? 64 : PPM)), P = new Pad(w, h); P.seed = n.length * 3 + n.charCodeAt(0) % 7; P.wob = .9; f(P, w, h); return [w, h, P.pack(new Uint32Array(w * h))]; }
+  Hand3.mug(P, ([X, Y, Z]) => [(DR.vx + F * X / Z) * PPM, (DR.vy + F * Y / Z) * PPM], { at: [x + g, y, z], r: .0075, up: [L(.03, .0), -Math.cos(A), L(.12, 0) - (q > 0 ? Math.sin(A) * q : 0)], side: [1, 0, L(.32, .15)], glass: [-1, 0, -.05], bend: L(6, 4), ext: L(-10, -26), line: 2.6 * LW, tea: lv }); }
+const HI = Object.keys(TX).filter(n => /^(hlampp?|htea|tea_[act]\d+)$/.test(n)); for (const n of HI) TX[n + '_h'] = TX[n];
+function pack(n) { if (n.endsWith('_h') && PPM === 128) { PPM = 256; LW = 1.75; try { return pack(n); } finally { PPM = 128; LW = 1; } }
+  const [mw, mh, f] = TX[n], w = Math.round(mw * (mw > 5 ? 64 : PPM)), h = Math.round(mh * (mw > 5 ? 64 : PPM)), P = new Pad(w, h); P.seed = n.length * 3 + n.charCodeAt(0) % 7; P.wob = .9; if (PPM > 128) P.hs = 6; f(P, w, h); return [w, h, P.pack(new Uint32Array(w * h))]; }
 function T(n) { if (tex[n]) return tex[n]; const [mw, mh, , wrap] = TX[n], [w, h, px] = pack(n); const t = gl.createTexture(); t.w = mw; t.h = mh; upload(t, w, h, px, wrap); return tex[n] = t; }
 /* ---------- сборка комнат ---------- */
 /* Формы, фаски, трубы, тела вращения — art/solid.js (там же список с аргументами). Плоских «картинок на стене» здесь быть не должно. */

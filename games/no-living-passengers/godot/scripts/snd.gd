@@ -52,10 +52,11 @@ func fx(n: String, delay := 0.0, vol := 0.0, pitch := 1.0) -> void:
 ## фон места: вагон на ходу, ветер на перроне. Играет сам по кругу, при смене места перетекает
 const BED := {"train": -9.0, "yard": -8.0, "fire": -14.0}
 var beds := {}
-func bed(n: String, dt: float, k := 1.0) -> void:
+func bed(n: String, dt: float, k := 1.0, fire := 0.0) -> void: # fire — огонь рядом, поверх фона места
+	if fire > 0.0 and not beds.has("fire"): bed("fire", 0.0)
 	if n != "" and not beds.has(n): var q := _pl("Fx"); q.stream = load("res://snd/%s.ogg" % n); if q.stream: q.stream.loop = true; q.volume_db = -60.0; q.play(randf_range(0.0, 8.0)); beds[n] = [q, 0.0]
 	for m: String in beds:
-		var b: Array = beds[m]; b[1] = move_toward(b[1], k if m == n else 0.0, dt * (0.9 if m == n else 1.4)); var q: AudioStreamPlayer = b[0]; q.volume_db = float(BED[m]) + linear_to_db(b[1] + 0.0001); var off: bool = b[1] <= 0.0 and m != n
+		var b: Array = beds[m]; b[1] = move_toward(b[1], maxf(fire if m == "fire" else 0.0, k if m == n else 0.0), dt * (0.9 if m == n else 1.4)); var q: AudioStreamPlayer = b[0]; q.volume_db = float(BED[m]) + linear_to_db(b[1] + 0.0001); var off: bool = b[1] <= 0.0 and m != n and (m != "fire" or fire <= 0.0)
 		if q.stream_paused != off: q.stream_paused = off
 
 func note(n: int, delay := 0.0) -> void: fx("note", delay, 2.0, pow(2.0, (n - 69) / 12.0))
@@ -63,6 +64,7 @@ func note(n: int, delay := 0.0) -> void: fx("note", delay, 2.0, pow(2.0, (n - 69
 var at := {} # где остановилась каждая тема: ночь после охоты продолжается, а не начинается заново
 func music(n: String) -> void:
 	if cur == n: return
+	if D.args.has("log"): print("музыка: ", cur, " → ", n)
 	var a := mus[mi]; mi = 1 - mi; var b := mus[mi]; var quick := n in ["hunt", ""]
 	if a.playing: at[cur] = a.get_playback_position(); var t := create_tween(); t.tween_property(a, "volume_db", -50.0, 0.5 if quick else 1.6); t.tween_callback(a.stop)
 	cur = n

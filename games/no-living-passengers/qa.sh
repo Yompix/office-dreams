@@ -11,7 +11,7 @@ printf '%s\n' "wise 21 ru" "kind 5 ru" "cruel 3 en" "random 9 ru" "keeper 21 en"
 RES=540x1170 run learn1 --tool=learn --learn=1 --joy=1 --lang=ru & run learn2 --tool=learn --learn=1 --joy=1 --lang=en & run learn3 --tool=learn --learn=1 --joy=1 --lang=en --skip=5 & wait
 # живое прохождение: ходит ногами и касается экрана, как игрок; семь ночей с обычных сохранений, до рычага и моря
 # погиб — жмёт «Повторить эту ночь», как игрок (не больше четырёх раз за игру)
-walk() { local d="$O/walk$1" l="$O/walk$1.log" n=0 r=0; mkdir -p "$d"; while [ $n -lt 7 ]; do XDG_DATA_HOME="$d" timeout 260 "$G" --headless --path . --resolution 1280x720 --fixed-fps 30 --disable-render-loop -- --tool=run --joy=1 --lang=ru --night=$n --seed=$(($1 + r * 100)) >> "$l" 2>&1
+walk() { local d="$O/walk$1" l="$O/walk$1.log" n=0 r=0; mkdir -p "$d"; while [ $n -lt 7 ]; do XDG_DATA_HOME="$d" timeout 260 "$G" --headless --path . --resolution 1280x720 --fixed-fps 30 --disable-render-loop -- --tool=run --log=1 --joy=1 --lang=ru --night=$n --seed=$(($1 + r * 100)) >> "$l" 2>&1
 	grep -q "ЗАСТРЯЛ\|SCRIPT ERROR\|ИТОГ: sea\|ИТОГ: keeper\|ИТОГ: loop\|ИТОГ: fake" "$l" && break; if grep -q "ИТОГ" "$l"; then r=$((r + 1)); [ $r -gt 4 ] && break; sed -i "s/ИТОГ:/ПОГИБ (ночь $((n + 1))):/" "$l"; else n=$((n + 1)); fi; done; }
 walk 30 & walk 32 & wait
 bad=0
