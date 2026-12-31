@@ -96,8 +96,9 @@ const Bot = require('../server/bot.js');
     assert.equal(p.react_up, 4); assert.equal(p.react_all, 6);
   });
   await test('in the game: shown once, one vote, a note, closed after Dec 19', async () => {
-    clock.t = T;
+    clock.t = Date.now(); // ключ входа сверяется с настоящими часами: вход — сегодня, опрос — в свои даты
     const pl = new Player(env, 31, { lang: 'ru' }); await pl.auth();
+    clock.t = T;
     const h = { authorization: 'Bearer ' + pl.token };
     let v = (await httpJson(base, 'GET', '/api/poll', undefined, h)).json;
     assert.equal(v.poll.seen, false); assert.equal(v.poll.text, Poll.POLL.text);

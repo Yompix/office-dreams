@@ -185,13 +185,13 @@ async function handleMessage(ctx, m) {
   if (name === 'poll' && isOwner(ctx, from.id)) return send(ctx, m.chat.id, require('./poll.js').report(ctx, ctx.now()));
   if (name === 'start' && arg === 'lantern') {
     // LANTERN (PC app, «Поддержать»): the same Stars sponsor invoices as the games site (game_sponsors, not the Office fund)
-    const mk = await Sp.invoiceMarkup(ctx, from.id);
+    const mk = await Sp.invoiceMarkup(ctx, from.id, from.language_code);
     return send(ctx, m.chat.id, '🏮 <b>LANTERN</b> · YOMPIX GAMES\n\nСпасибо, что хочешь поддержать LANTERN! 🖤\nВыбери сумму в звёздах Telegram ⭐ — это просто спасибо автору, в приложении ничего не открывается.\n\n🎬 Твоё имя появится в списке «Спонсоры игр Yompix» на сайте.\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -', mk);
   }
   if (name === 'start' && /^games_[A-Za-z0-9_-]{12}$/.test(arg)) {
     // 6 дек: с сайта студии из профиля — Telegram привязывается к аккаунту сайта, звёзды дают ему рамку и значок «Спонсор»
     require('./site.js').linkTg(ctx, arg.slice(6), from.id);
-    const mk = await Sp.invoiceMarkup(ctx, from.id);
+    const mk = await Sp.invoiceMarkup(ctx, from.id, from.language_code);
     const P = (a) => L7.pick(a, from.language_code), sp = P(['✏️ Имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -', '✏️ Ім\'я: /sponsor Ім\'я\n🙈 Сховати себе: /sponsor -', '✏️ Name: /sponsor Name\n🙈 Hide yourself: /sponsor -',
       '✏️ Nombre: /sponsor Nombre\n🙈 Ocultarte: /sponsor -', '✏️ Nome: /sponsor Nome\n🙈 Ocultar-se: /sponsor -', '✏️ Name: /sponsor Name\n🙈 Verbergen: /sponsor -', '✏️ Nom : /sponsor Nom\n🙈 Te masquer : /sponsor -',
       '✏️ Imię: /sponsor Imię\n🙈 Ukryj się: /sponsor -', '✏️ İsim: /sponsor İsim\n🙈 Gizlen: /sponsor -', '✏️ Nome: /sponsor Nome\n🙈 Nasconditi: /sponsor -']);
@@ -223,7 +223,7 @@ async function handleMessage(ctx, m) {
   }
   if (name === 'start' && arg === 'games') {
     // from the games site: Stars donation buttons for YOMPIX GAMES
-    const mk = await Sp.invoiceMarkup(ctx, from.id);
+    const mk = await Sp.invoiceMarkup(ctx, from.id, from.language_code);
     // 16 дек (владелец: «просто поддержать наш сервис или разработку, профессионально, на всех языках»)
     const P = (a) => L7.pick(a, from.language_code);
     return send(ctx, m.chat.id, '<b>YOMPIX GAMES</b>\n\n' + P([
@@ -335,7 +335,7 @@ async function handlePayment(ctx, m) {
     const Site = require('./site.js'); Site.ensure(ctx);
     const linked = ctx.db.get('SELECT 1 AS x FROM site_accounts WHERE tg=? LIMIT 1', m.from.id);
     const wal = linked ? `\n\n💳 Кошелёк на сайте студии: <b>${Site.balance(ctx, m.from.id)} ⭐</b> — обнови страницу. https://yompix.github.io/studio/#library` : '';
-    if (!r.dup) await send(ctx, m.chat.id, `❤️ Спасибо за ${n} ⭐! Ты теперь спонсор <b>HUSH TILL SIX</b> 🤝\n\n🎬 Твоё имя «${esc(r.name)}» появится в игре — в списке «Спонсоры игры» на экране концовки и на сайте игр (обновляется за минуту).\n\n✏️ Поменять имя: /sponsor Имя\n🙈 Скрыть себя: /sponsor -${wal}`);
+    if (!r.dup) await send(ctx, m.chat.id, Sp.thanks(m.from.language_code, n, esc(r.name)) + wal);
     return;
   }
   if (sku === 'donate') {

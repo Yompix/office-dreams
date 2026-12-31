@@ -328,6 +328,7 @@ const AB = require('../server/antibot.js');
     const inv = env.mock.calls.slice(n0).filter((c) => c.method === 'createInvoiceLink').map((c) => c.body);
     assert.deepEqual(inv.map((b) => b.prices[0].amount), [50, 100, 250, 500, 1000]);
     assert.ok(inv.every((b) => b.currency === 'XTR' && b.payload.startsWith('7701:gdonate:')));
+    assert.ok(inv.every((b) => b.title.length <= 32 && b.description.length <= 255 && /Yompix Games/.test(b.title)), 'the invoice is for the whole studio, not one game');
     const payload = inv[1].payload;
     await wh({ update_id: 802, pre_checkout_query: { id: 'g1', from: { id: 7701 }, currency: 'XTR', total_amount: 100, invoice_payload: payload } });
     await wh({ update_id: 803, pre_checkout_query: { id: 'g2', from: { id: 7701 }, currency: 'XTR', total_amount: 5, invoice_payload: payload } });
