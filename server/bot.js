@@ -252,6 +252,8 @@ async function handleMessage(ctx, m) {
   } else if (name === 'revshow' && isOwner(ctx, from.id)) {
     const [acc, pid] = arg.split(/\s+/);
     return send(ctx, m.chat.id, require('./site.js').hideReview(ctx, acc || '', pid || '', false) ? 'Отзыв снова виден.' : 'Не нашёл такой отзыв.');
+  } else if ((name === 'donat' || name === 'donatreset') && isOwner(ctx, from.id)) {
+    return send(ctx, m.chat.id, require('./donate.js').ownerLinks(ctx, name === 'donatreset'));
   } else if (name === 'sponsor') {
     return send(ctx, m.chat.id, Sp.setOwn(ctx, from.id, arg));
   } else if (name === 'sponsors' && isOwner(ctx, from.id)) {
@@ -325,6 +327,7 @@ async function handleMessage(ctx, m) {
 
 async function handlePayment(ctx, m) {
   const sp = m.successful_payment;
+  if (await require('./donate.js').onPayment(ctx, m, send)) return;   // 31 дек: страница доната (apps/donate)
   const parts = String(sp.invoice_payload || '').split(':');
   const uid = Number(parts[0]), sku = parts[1];
   if (sku === Sp.SKU) {
@@ -373,7 +376,7 @@ async function handleUpdate(ctx, up) {
       const goodDonate = dn > 0 && Number(parts[0]) === q.from.id && q.currency === 'XTR' && q.total_amount === dn && dn >= ctx.cfg.donate.minStars && dn <= ctx.cfg.donate.maxStars;
       const AD = parts[1] === 'adentry' ? require('./airdrop.js') : null;
       const goodEntry = !!AD && Number(parts[0]) === q.from.id && q.currency === 'XTR' && q.total_amount === Number(parts[2]) && q.total_amount === AD.entryStars(ctx.cfg) && !AD.entryBlock(ctx, q.from.id);
-      const good = goodDonate || goodEntry || Sp.validCheckout(q, parts) || it && Number(parts[0]) === q.from.id && q.currency === 'XTR' && q.total_amount === it.stars && Eco.canBuy(ctx, q.from.id, it.sku);
+      const good = goodDonate || goodEntry || Sp.validCheckout(q, parts) || require('./donate.js').validCheckout(ctx, q) || it && Number(parts[0]) === q.from.id && q.currency === 'XTR' && q.total_amount === it.stars && Eco.canBuy(ctx, q.from.id, it.sku);
       await ctx.tg.call('answerPreCheckoutQuery', good ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'This item is not available.' });
     } else if (up.message) {
       await handleMessage(ctx, up.message);

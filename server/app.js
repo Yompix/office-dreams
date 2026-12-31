@@ -488,6 +488,7 @@ function createApp(cfg, opts = {}) {
         res.writeHead(200, { 'content-type': 'application/json', ...H }); return res.end(JSON.stringify({ ok: true, sent: ids.length > 0 }));
       }
       // 6 дек: аккаунты, отзывы и спонсоры сайта студии (server/site.js)
+      if (p.startsWith('/api/don/')) return await require('./donate.js').handle(ctx, req, res, p, url, ip, readBody);   // 31 дек: донаты (apps/donate)
       if (p.startsWith('/api/site/') && await require('./site.js').handle(ctx, req, res, p, url, ip, readBody)) return;
       if (p.startsWith('/api/')) return await handleApi(ctx, req, res, url, ip);
       if (p.startsWith('/admin')) return await admin(req, res, url, ip);

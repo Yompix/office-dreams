@@ -44,9 +44,11 @@ const THANKS = [
 // nameHtml — уже экранированное имя
 const thanks = (lang, n, nameHtml) => L7.pick(THANKS, lang)(n, nameHtml);
 
+const invoiceText = (lang) => ({ title: L7.pick(INV_TITLE, lang), description: L7.pick(INV_DESC, lang), label: L7.pick(INV_LABEL, lang) });
+
 // the invoice buttons the bot sends after /start games
 async function invoiceMarkup(ctx, uid, lang) {
-  const rows = [], title = L7.pick(INV_TITLE, lang), description = L7.pick(INV_DESC, lang), label = L7.pick(INV_LABEL, lang);
+  const rows = [], { title, description, label } = invoiceText(lang);
   for (const n of AMOUNTS) {
     const r = await ctx.tg.call('createInvoiceLink', {
       title, description,
@@ -63,8 +65,9 @@ async function invoiceMarkup(ctx, uid, lang) {
 const validCheckout = (q, parts) => parts[1] === SKU && Number(parts[0]) === q.from.id && q.currency === 'XTR' && AMOUNTS.includes(q.total_amount) && q.total_amount === Number(parts[2]);
 
 // idempotent: Telegram may deliver successful_payment more than once
-function record(ctx, from, chargeId, stars, now = Date.now()) {
-  const name = cleanName(kvGet(ctx, 'gsp_name:' + from.id) || from.first_name || from.username) || 'Аноним';
+// as — имя, которое человек сам написал на странице доната (server/donate.js); без него — имя из Telegram
+function record(ctx, from, chargeId, stars, now = Date.now(), as = '') {
+  const name = cleanName(kvGet(ctx, 'gsp_name:' + from.id) || as || from.first_name || from.username) || 'Аноним';
   const ins = ctx.db.run('INSERT OR IGNORE INTO game_sponsors(charge_id,uid,stars,ts,name) VALUES(?,?,?,?,?)', String(chargeId), from.id, stars, now, name);
   ctx.cache.gsponsors = null;
   return { ok: true, dup: !ins.changes, name };
@@ -112,4 +115,4 @@ function ownerReport(ctx) {
     + '\n\nСкрыть: /sponsorhide id · вернуть: /sponsorshow id';
 }
 
-module.exports = { AMOUNTS, SKU, donateLink, invoiceMarkup, validCheckout, record, setOwn, setHidden, publicView, ownerReport, cleanName, thanks };
+module.exports = { AMOUNTS, SKU, donateLink, invoiceMarkup, validCheckout, record, setOwn, setHidden, publicView, ownerReport, cleanName, thanks, invoiceText };

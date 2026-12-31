@@ -14583,6 +14583,6 @@ async function boot() {
 }
 
 BUILD.mode = "demo"; BUILD.version = "1.4.0";
-boot();
+if (!window.__don) boot();
 })();
 </script>

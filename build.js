@@ -36,8 +36,11 @@ const SHELL = `<div id="app">
 // runs before the first paint: the Art 2 skin and its main pictures are on from the start (no flash of the old look)
 const EARLY = `<script>try{var q=new URLSearchParams(location.search).get('art'),w=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe,sp=w&&w.start_param;if(q==='2'||sp==='art2')localStorage.setItem('od2_art2','1');if(q==='1'||sp==='art1')localStorage.setItem('od2_art2','');if(localStorage.getItem('od2_art2')==='1'){document.body.classList.add('art2');window.__artPre={};['office_empty','street_empty','stand_you'].forEach(function(n){var i=new Image();i.src='art/'+n+'.webp';window.__artPre[n]=i;});}}catch(e){}</script>`;
 
+// 31 дек: t.me/<бот>/play?startapp=donat открывает внутри Telegram страницу доната (apps/donate), игра при этом не запускается
+const DONATE = `<script>try{if(((window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe)||{}).start_param==='donat'){window.__don=1;location.replace('https://yompix.github.io/studio/donate/'+location.hash);}}catch(e){}</script>`;
+
 const script = (debug, mode) =>
-  `(function () {\n'use strict';\n${js}\nBUILD.mode = ${JSON.stringify(mode)}; BUILD.version = ${JSON.stringify(pkg.version)};\n${debug ? 'window.__ev = function (c) { return eval(c); };\n' : ''}boot();\n})();`;
+  `(function () {\n'use strict';\n${js}\nBUILD.mode = ${JSON.stringify(mode)}; BUILD.version = ${JSON.stringify(pkg.version)};\n${debug ? 'window.__ev = function (c) { return eval(c); };\n' : ''}if (!window.__don) boot();\n})();`;
 
 // favicon: pixel crown on a dark tile
 const { icoSVG } = require('./src/icons.js');
@@ -56,6 +59,7 @@ const standalone = (debug) => `<!doctype html>
 <title>Office Dreams</title>
 <link rel="icon" href="${favicon}">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+${DONATE}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${FONT_HREF}">
