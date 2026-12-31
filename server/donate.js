@@ -11,7 +11,7 @@ const Pay = require('./donpay.js');
 
 const SITE = 'https://yompix.github.io/studio/donate/';
 const MIN = 10, MAX = 10000, WINDOW = 30 * 60e3, KEEP_NEW = 7 * 86400e3;
-const DEF = { min: 50, dur: 9, vol: 70, showMsg: true, filter: true, paused: false, card: '', skip: 0, goal: { on: false, title: '', need: 1000, cur: 'XTR', from: 0 } };
+const DEF = { min: 50, dur: 9, vol: 70, showMsg: true, filter: true, paused: false, card: '', paypal: false, skip: 0, goal: { on: false, title: '', need: 1000, cur: 'XTR', from: 0 } };
 const GOAL_CUR = ['XTR', 'USD', 'EUR', 'UAH', 'PLN'];
 
 const kvGet = (ctx, k) => { const r = ctx.db.get('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; };
@@ -192,7 +192,7 @@ function panelAct(ctx, b, now) {
       if ('min' in v) c.min = int(v.min, MIN, 5000, c.min);
       if ('dur' in v) c.dur = int(v.dur, 5, 30, c.dur);
       if ('vol' in v) c.vol = int(v.vol, 0, 100, c.vol);
-      for (const k of ['showMsg', 'filter', 'paused']) if (k in v) c[k] = !!v[k];
+      for (const k of ['showMsg', 'filter', 'paused', 'paypal']) if (k in v) c[k] = !!v[k];
       if ('card' in v) { const u = String(v.card || '').trim(); if (u && !/^https:\/\/[^\s"'<>\\]{5,400}$/.test(u)) return { ok: false, err: 'link' }; c.card = u; }
       saveCfg(ctx, c); break;
     }

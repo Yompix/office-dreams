@@ -95,6 +95,9 @@ const { makeEnv, httpJson, test, summary } = require('./lib.js');
   const nw = async (b) => { ctx._donRL.clear(); const j = (await post('new', b)).json; assert.ok(j.ok, JSON.stringify(j)); return j; };
   const row = (id) => ctx.db.get('SELECT * FROM don WHERE id=?', id), paid = async (id) => (await get('st?id=' + id)).json;
   const sweep = async () => { env.advance(70e3); return Don.tick(ctx, ctx.now()); };
+  await test('PayPal is off until the owner turns it on', async () => {
+    ctx._donPub = null; assert.ok(!(await get('page')).json.methods.some((m) => m.id === 'paypal')); ctx._donRL.clear(); assert.equal((await post('new', { m: 'paypal', cur: 'EUR', amt: 10 })).json.err, 'method'); assert.ok((await post('panel', { act: 'cfg', v: { paypal: true } }, panel)).json.cfg.paypal);
+  });
   await test('page: every method with its currencies; nothing secret goes out', async () => {
     ctx._donPub = null; const j = (await get('page')).json; assert.deepEqual(j.methods.map((m) => m.id), ['stars', 'mono', 'paypal', 'crypto']);
     assert.ok(j.methods[2].curs.some((c) => c.c === 'EUR' && Math.abs(c.r - 1.2) < 1e-9)); assert.equal(j.methods[3].coins.length, 4); assert.ok(!JSON.stringify(j).includes('test-token'));

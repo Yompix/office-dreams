@@ -51,7 +51,7 @@ function methods(ctx, c) {
   const R = rates(ctx), out = [{ id: 'stars', min: c.min, max: 10000 }];
   if (c.card) out.push({ id: 'card', curs: [{ c: 'UAH', r: R.UAH || 0.023 }], minUsd: 0.2, maxUsd: 600 });   // ссылка на сбор в любом банке; приход подтверждает владелец
   if (monoJar()) out.push({ id: 'mono', curs: [{ c: 'UAH', r: R.UAH || 0.023 }], minUsd: 0.2, maxUsd: 600 });
-  if (PP() && ctx.cfg.publicUrl) out.push({ id: 'paypal', curs: FIAT.filter((k) => R[k]).map((k) => ({ c: k, r: R[k], whole: WHOLE.includes(k) })), minUsd: 1, maxUsd: 2000 });
+  if (c.paypal && PP() && ctx.cfg.publicUrl) out.push({ id: 'paypal', curs: FIAT.filter((k) => R[k]).map((k) => ({ c: k, r: R[k], whole: WHOLE.includes(k) })), minUsd: 1, maxUsd: 2000 });
   const coins = Object.entries(COINS).filter(([, v]) => R[v.sym]).map(([id, v]) => ({ id, sym: v.sym, net: v.net, r: R[v.sym] }));
   if (coins.length) out.push({ id: 'crypto', coins, minUsd: 1, maxUsd: 10000 });
   return out;
