@@ -59,7 +59,7 @@ func fit() -> void:
 var inked: SubViewport; var pf := {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}
 var ink_r: TextureRect; var bloom: Array[SubViewport] = []
 func gfx(n: int) -> void:
-	w3.quality(n); res_k = [1.0, 0.85, 0.72, 0.58][maxi(n, 0)]; pf.n = 0; pf.t = -0.7
+	ui.close_m.set_shader_parameter("fine", n < 0); w3.quality(n); res_k = [1.0, 0.85, 0.72, 0.58][maxi(n, 0)]; pf.n = 0; pf.t = -0.7
 	if (n < 0) != (post.shader.resource_path.ends_with("hi.gdshader")): post.shader = load("res://shaders/post_hi.gdshader" if n < 0 else "res://shaders/post.gdshader"); pal_was = ""; gl_was = -1.0
 	view.texture_filter = TEXTURE_FILTER_LINEAR if n < 0 else TEXTURE_FILTER_NEAREST; ink_r.texture_filter = view.texture_filter
 	if n < 0 and bloom.is_empty(): # яркое → четверть размера → размыть вдоль и поперёк
@@ -332,6 +332,7 @@ func state() -> Dictionary:
 	for i in items: if i.room == room: I.append({"x": i.x, "z": i.z, "y": i.y, "t": "page" if i.k is int else "key" if str(i.k).begins_with("key") else "box"})
 	if room == "w7" and not sc.thing.is_empty(): I.append(sc.thing)
 	if room == "w7": I.append_array(a3.things)
+	if room == "w7" and cup_on: I.append({"t": "cup", "x": 3.5, "y": 0.82, "z": 3.085, "ya": 0.9})
 	if on and not busy: for s: Dictionary in spots_c: if s.get("mark", false): I.append({"x": s.x, "z": s.z, "y": s.get("my", 1.95), "t": "mark"})
 	return {"room": r, "actors": act.filter(func(a): return a.room == room and (room == "perron" or Vector2(a.x - C.x, a.z - C.z).length() > (0.62 if focus.is_empty() else 0.42))), "items": I, "doors": doors, "locked": G.cab.map(func(c): return c.lock) if G.has("cab") else [0, 0, 0, 0], "power": 1.0 if room == "perron" else power(), "gain": 0.12 if room == "perron" and sc.dark > 0.0 else 1.0, "beam": 1.0 if lit else 0.0, "mv": mv, "hold": "lamp" if aim_l else "" if not focus.is_empty() or zoom.is_valid() or not mine.is_empty() and mine.key == "" else "lamp" if lit else hold, "step": dist, "me": [X, Z, yaw, dist] if room == "perron" else [], "mine": mine, "palm": G.get("box", {}).has("palm"), "side": ui.dw() / ui.size.x * 0.5 if aim_l and ui.land and ui.desk_p.visible else 0.0, "lift": (ui.size.y - ui.desk_p.position.y) / ui.size.y if aim_l and not ui.land and ui.desk_p.visible else (ui.pad_h + ui.size.y - ui.safe.end.y) / ui.size.y if ui.pad_h > 0 else (ui.size.y - ui.safe.end.y + 50.0) / ui.size.y if ui.info.visible and hold != "" and ui.size.x < 1300 else 0.0, "heat": G.get("heat", 1.5)}
 
@@ -636,7 +637,7 @@ func stoke(what: String, empty: String) -> void: # дверца печки, вз
 	await face(2.2, 0.46, at); if my != run: return
 	Snd.fx("click"); await swing("sdoor", 1.0, 0.3); if my != run: return
 	await hand(what, at, 0.0, 1.0, 0.34); if my != run: return
-	await slide(at + Vector3(0, 0.02, 0.1), -0.5, 0.16); if my != run: return
+	await slide(at + Vector3(0, 0.02, 0.1), -0.5 if ui.size.x < ui.size.y else -0.16, 0.16); if my != run: return
 	Snd.fx("coal"); mine.what = empty; w3.burst(Vector3(2.19, 0.62, 1.42), "bright", true, Vector3(0, 0.8, -0.7)); buzz(25)
 func shut_stove() -> void:
 	var my := run; await hand(mine.get("what", ""), Vector3(2.19, 0.72, 1.5), 1.0, 0.0, 0.3); if my != run: return
@@ -971,7 +972,7 @@ func night() -> void:
 	if not G.pages.has(3) and N > 1: put("pg3", "w8", 3.6, 1.6, 3)
 	var loot := Folk.mix(["coal", "tea", "batt", "lut", "lut", "tea"]); put("l0", "w6", 2 + randf() * 8, 0.5, loot[0]); put("l1", "w5", 5.6, 0.8, loot[1]); put("l2", "w8", 3 + randf() * 7, 1.4, loot[2]); put("l3", "w7", 3.4 + randf(), 2, loot[3]); G.box = {}
 	if N: for r in ["w5", "w8"]: act.append({"lurk": true, "p": {}, "key": "lurk" + r, "sd": 6, "look": "f17" if r == "w5" else "priest", "x": 10.8 if r == "w5" else 1.6, "z": 1.5, "pose": "stand", "still": true, "room": r, "odd": 0.8, "size": 1.0})
-	mine = {}; mv = {}; extra = false; lamp_told = false; room = "w7"; X = 3.9; Z = 0.72; yaw = -1.12; pitch = -0.08; goal = {}; hold = ""; beam = 0; on = true; busy = true; doors = {}; T = 0; drain = 0; hunting = false; knock_d = {}; talk_p = {}; cut = true; kills = []; clock_s = ""
+	cup_on = false; mine = {}; mv = {}; extra = false; lamp_told = false; room = "w7"; X = 3.9; Z = 0.72; yaw = -1.12; pitch = -0.08; goal = {}; hold = ""; beam = 0; on = true; busy = true; doors = {}; T = 0; drain = 0; hunting = false; knock_d = {}; talk_p = {}; cut = true; kills = []; clock_s = ""
 	ev = [[randf_range(0.18, 0.4), "knock"], [randf_range(0.76, 0.87), "hunt"]]; if N == 0 or randf() < 0.75: ev.append([randf_range(0.6, 0.71), "knock"])
 	if N: ev.append([randf_range(0.42, 0.55), "hunt"])
 	if N > 1 and randf() < 0.5: ev.append([randf_range(0.2, 0.33), "hunt"])
@@ -1144,6 +1145,7 @@ func sees(a: Dictionary) -> bool:
 var extra := false; var lamp_told := false; var dark_told := ""
 func slip_busy() -> bool: return ui.slip_p.visible
 var low_batt := false # на перроне напомнили про батарейки
+var cup_on := false # выпил и поставил стакан под кран
 var missed := false # первый промах заряда не стоит
 func shine() -> bool:
 	G.batt -= 1; if room != "w7": return false
@@ -1346,14 +1348,18 @@ var resting := false
 func _tea() -> void:
 	var my := run; var at := Vector3(3.5, 0.845, 3.085); await face(3.62, 2.36, at); if my != run: return
 	if hold == "tea": await _drink(at); return
-	G.tea -= 1; await hand("c", at, 0.0, 1.0, 0.34); if my != run: return
+	G.tea -= 1
+	if cup_on: await hand("", at, 0.0, 1.0, 0.3); if my != run: return # тот же стакан: взял со стола
+	if cup_on: cup_on = false; mine.what = "c"
+	else: await hand("c", at, 0.0, 1.0, 0.34)
+	if my != run: return
 	swing("tapk", 1.0, 0.15); await swing("tap", 1.0, 0.15); Snd.fx("tea"); w3.burst(at + Vector3(0, 0.1, 0), "snowt", false, Vector3.UP, 5, 0.006); await wait_s(0.75); if my != run: return
 	swing("tapk", 0.0, 0.12); await swing("tap", 0.0, 0.12); await hand("c", at, 1.0, 0.0, 0.3); if my != run: return
 	hold = "tea"; ui.slip(D.t("ЧАЙ"), D.t("Кружка в руке. Отнеси кому-нибудь или выпей сам."))
 ## выпить самому: подуть, три глотка (чая в стакане всё меньше), выдохнуть, поставить стакан на место
 func _drink(at: Vector3) -> void:
 	var my := run; var L := []; for i in 9: L.append("tea_a%d" % i); L.append("tea_c%d" % i)
-	for j in 3: for i in 5: L.append("tea_t%d%d" % [j, i])
+	for j in 4: for i in 5: L.append("tea_t%d%d" % [j, i])
 	var keep := []; for i in L.size(): keep.append(w3.hand(L[i])); if i % 6 == 5: await get_tree().process_frame # картинки — заранее, чтобы рука не дёргалась
 	if my != run: return
 	var p0 := pitch; var pr := {"st": 1.0, "bl": 0.0}; var put := func(n: String, q: float, dy := 0.0) -> void: w3.sip = {"n": n, "q": q, "dy": dy, "st": pr.st, "bl": pr.bl}
@@ -1369,7 +1375,7 @@ func _drink(at: Vector3) -> void:
 		Snd.fx("sip", 0.12, 0.0, 1.0 - j * 0.04); await go.call(tilt, 0.0, 1.0, 0.5); if my != run: return
 		await wait_s(0.3 + j * 0.12); if my != run: return
 		Snd.fx("gulp", 0.05); if j == 2: Snd.fx("gulp", 0.5, -2.0, 0.93); await wait_s(0.45); if my != run: return
-		var back := func(k: float) -> void: put.call("tea_t%d%d" % [mini(j + 1, 2), roundi(k * 4.0)], 1.0, 0.0); pitch = -0.06 + k * (0.1 + j * 0.05)
+		var back := func(k: float) -> void: put.call("tea_t%d%d" % [j + 1, roundi(k * 4.0)], 1.0, 0.0); pitch = -0.06 + k * (0.1 + j * 0.05)
 		await go.call(back, 1.0, 0.0, 0.42); if my != run: return
 		if j == 2: break
 		var low := func(k: float) -> void: put.call("tea_t%d0" % (j + 1), 1.0, k * 0.42)
@@ -1377,8 +1383,9 @@ func _drink(at: Vector3) -> void:
 		pr.st = 0.65 - j * 0.3; low.call(1.0); await wait_s(0.7); if my != run: return
 		await go.call(low, 1.0, 0.0, 0.4); if my != run: return
 	Snd.fx("breath", 0.1, -3.0); await go.call(func(k: float) -> void: put.call("tea_c%d" % roundi(k * 8.0), k); pitch = lerpf(p0, -0.06, k), 1.0, 0.0, 0.8); if my != run: return
-	hold = ""; w3.sip = {}; Snd.fx("cup", 0.26); await hand("c", at, 0.0, 1.0, 0.3); if my != run: return
-	await hand("c", at, 1.0, 0.0, 0.3); if my != run: return
+	hold = ""; w3.sip = {}; await face(X, Z, at, 0.22); if my != run: return
+	Snd.fx("cup", 0.26); await hand("c", at, 0.0, 1.0, 0.3); if my != run: return
+	cup_on = true; mine.what = ""; await hand("", at, 1.0, 0.0, 0.3); if my != run: return # стакан остался на столе
 	missed = false; ui.slip(D.t("ЧАЙ"), D.t("Руки согрелись. Первый промах фонарём не потратит заряд."))
 func _lock(c: Dictionary, x: float) -> void:
 	var my := run; var at := Vector3(x - 0.4, 0.98, 1.47); G.locks -= 1; await face(x, 0.62, at); if my != run: return

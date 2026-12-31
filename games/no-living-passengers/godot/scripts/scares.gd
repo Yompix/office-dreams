@@ -28,9 +28,9 @@ func Folk_cab() -> int: return g.cab_of(g.X, g.Z)
 func empty(x: float, r := 1.5) -> bool: return not g.act.any(func(b): return b.room == "w7" and b.z < 1.4 and absf(b.x - x) < r)
 func dir() -> float: return signf(sin(g.yaw)) if absf(sin(g.yaw)) > 0.5 else (1.0 if g.X < 8.0 else -1.0)
 func ahead(d: float) -> float: return clampf(g.X + dir() * d, 0.9, 15.0)
-func front_win() -> float: # окно коридора в двух-трёх шагах впереди: его видно на ходу
+func front_win(near := 1.0) -> float: # окно коридора в двух-трёх шагах впереди: его видно на ходу
 	var d := signf(sin(g.yaw)) if absf(sin(g.yaw)) > 0.4 else (1.0 if g.X < 8.0 else -1.0); var b := -1.0; var bd := 9.0
-	for w: float in [2.4, 4.6, 6.8, 9.0, 11.2, 13.3]: var e: float = (w - g.X) * d; if e > 1.0 and e < 4.2 and absf(e - 2.2) < bd: bd = absf(e - 2.2); b = w
+	for w: float in [2.4, 4.6, 6.8, 9.0, 11.2, 13.3]: var e: float = (w - g.X) * d; if e > near and e < 4.2 and absf(e - 2.2) < bd: bd = absf(e - 2.2); b = w
 	return b
 func pier(x: float) -> float: # простенок между окнами
 	var b := 5.7; for w: float in [3.5, 5.7, 7.9, 10.1, 12.25]: if absf(w - x) < absf(b - x): b = w
@@ -60,21 +60,33 @@ func begin(k: String) -> void:
 	if k == "lure": call_lure(); return
 	on = k; say(k)
 	match k:
-		"face": ghost(Folk.pick(["f17", "m07", "f10", "vera1", "priest"]), front_win() + 0.17, -0.11, {"flat": 0.07, "fix": true, "face": 0.0, "odd": 0.55, "y": 0.02}); o.k = 0; Snd.fx("tick", 0.2)
+		"face": outside(front_win(), 0.5); o.s = 0; o.at = 0.0; Snd.fx("tick", 0.2, -6.0)
 		"hands": o.x = front_win(); o.v = g.S.scares.hands.find(tx); g.w3.hands_clr(); o.i = 0
 		"steps": o.s = 0.0; o.side = 1.0; o.idle = 0.0; g.w3.no_prints(); g.w3.pr_room = "w7"; g.w3.prints.visible = true
 		"turn": blink(0.3); o.L = []
-		"wall": var e := pier(ahead(6.0)); ghost(Folk.pick(["m07", "f10", "m11", "f17"]), e, 0.36, {"fix": true, "face": PI, "lit": 0.05}); Snd.fx("tick", 0.0, -4.0)
+		"wall": var e := pier(ahead(6.0)); ghost(Folk.pick(["widow", "f17", "m11", "priest"]), e, 0.36, {"fix": true, "face": PI, "gloom": 0.75}); Snd.fx("tick", 0.0, -4.0)
 		"double": var e := ahead(7.2); ghost("me", e, 0.75, {"still": false, "fix": true, "lit": 0.06, "face": -PI / 2 if e > g.X else PI / 2, "act": "ask" if g.S.scares.double.find(tx) == 1 else ""}); o.x0 = g.X; o.e = e; tell()
 		"halt": Snd.fx("whistle", 0.0, -10.0); Snd.fx("steam", 0.8, -8.0); g.w3.halt(0.0, 0.0)
 		"under":
 			if g.S.scares.under.find(tx) == 0 and g.alive().any(func(x): return x.p.req == "lost"): tx = g.S.scares.under[1] # варежку как раз ищут: не путать
 			var c := _shelf(); o.seat = World.seat(c.x)[c.y]; o.br = 0.0
-## лицо снаружи: следит глазами; подошёл вплотную или отвернулся — там только снег
+## кто-то снаружи, в темноте. k — насколько близко: издали он меньше, а глаза всё равно на высоте твоих
+func outside(x: float, k: float) -> void: ghost(Folk.pick(["f17", "widow", "f17", "widow", "vera1"]), x - 0.05 * signf(x - g.X), -0.15, {"flat": 0.12, "fix": true, "face": 0.0, "wide": true, "gloom": 1.0, "eyes": 0.0, "rev": 0.0, "tilt": 0.0}); nearer(k)
+func turn_to() -> void: a.face = clampf(atan2(g.X - a.x, g.Z - a.z), -0.5, 0.5) # всем телом повёрнут к тебе
+func nearer(k: float) -> void: a.size = k; a.y = 1.57 * (1.0 - k)
+## чёрная фигура в поле, видно только глаза. Лампа мигнула — она ближе. Ещё раз — у самого стекла, ладони на инее, голова медленно клонится к плечу
 func _face(_dt: float) -> void:
-	a.odd = 0.55 if t < 1.6 else 0.7; var d: float = absf(a.x - g.X)
-	if t > 0.6 and o.k == 0 and d < 2.6: o.k = 1; Snd.fx("breath"); g.buzz(60)
-	if t > 7.0 or t > 1.4 and (d < 0.75 or cos(atan2(a.x - g.X, a.z - g.Z) - g.yaw) < 0.2) or g.room != "w7" or g.busy: Snd.fx("tick"); gone(); tell()
+	turn_to()
+	var d: float = absf(a.x - g.X); var back: bool = cos(atan2(a.x - g.X, a.z - g.Z) - g.yaw) < 0.2
+	if g.room != "w7" or g.busy or g.hunting: gone(); return
+	a.eyes = move_toward(a.eyes, 1.0, _dt * 1.4) if fmod(t, 2.9) > 0.13 else 0.0 # моргает
+	if o.s == 0 and (t > 2.1 or d < 0.9): o.s = 1; o.at = t; blink(0.24); nearer(0.74); Snd.fx("breath", 0.15, -9.0)
+	elif o.s == 1 and (t - o.at > 1.7 or d < 0.8 and t - o.at > 0.5): o.s = 2; o.at = t; blink(0.3); nearer(1.05); at_glass()
+	elif o.s == 2:
+		a.rev = move_toward(a.rev, 0.85, _dt * 3.0); a.tilt = 0.42 * smoothstep(0.7, 2.6, t - o.at)
+		if t - o.at > 4.2 or t - o.at > 1.1 and (d < 0.6 or back): blink(0.35); Snd.fx("tick"); gone(); tell()
+func at_glass() -> void: # шлёпнул обеими ладонями
+	g.w3.hands_clr(); g.w3.hand_at(a.x - 0.34, 1.42, 5, 1.0); g.w3.hand_at(a.x + 0.3, 1.36, 5, -1.0); Snd.fx("knock", 0.0, -3.0, 0.62); Snd.fx("scare", 0.03, -13.0, 0.85); g.buzz(160)
 func _hands(_dt: float) -> void:
 	if g.room != "w7" or g.busy or g.hunting: on = ""; return
 	var P: Array = [[[-0.17, 0.62, 5], [0.15, 0.66, 5]], [[0.05, 0.64, 6]], [[-0.1, 0.78, 5], [0.06, 0.62, 5], [-0.06, 0.45, 5], [0.04, 0.3, 5]]][maxi(0, o.v)]
@@ -105,8 +117,11 @@ func _double(_dt: float) -> void:
 	blink(0.4); gone()
 ## мимо окон медленно проходит полный людей перрон
 func _halt(_dt: float) -> void:
-	o.rt = o.get("rt", 0.0) + g.get_process_delta_time(); var q: float = o.rt; var k := smoothstep(0.0, 1.2, q) * (1.0 - smoothstep(9.0, 10.4, q)); g.w3.halt(k, q * 0.8) # своё время: ни разговор, ни отдых у печки полустанок не ускорят
+	o.rt = o.get("rt", 0.0) + g.get_process_delta_time(); var q: float = o.rt; var k := smoothstep(0.0, 1.2, q) * (1.0 - smoothstep(9.0, 10.4, q)); g.w3.halt(k, q * 0.8, smoothstep(2.4, 4.0, q), smoothstep(5.6, 7.2, q)) # своё время: ни разговор, ни отдых у печки полустанок не ускорят
 	if q > 2.2 and not o.has("s"): o.s = 1; tell()
+	if q > 7.6 and not o.has("n"): # все склонили головы, лампа мигнула, и один уже у твоего окна
+		o.n = 1; var x := front_win(0.45); if x > 0.0 and hall() and not g.busy and not g.hunting and g.room == "w7": blink(0.3); outside(x, 1.05); a.eyes = 1.0; a.rev = 0.85; a.tilt = 0.42; turn_to(); at_glass()
+	if not a.is_empty() and (q > 9.7 or g.busy or g.hunting or g.room != "w7"): g.act.erase(a); a = {}; blink(0.3); Snd.fx("tick")
 	if q > 10.5: g.w3.halt(0.0, 0.0); on = ""
 func _shelf() -> Vector2i: # где под полкой дышат: лучше под пустой
 	var L := []; for i in 4: if not g.G.cab[i].lock: for s in 2: if not g.G.cab[i].p.any(func(p): return p.seat == s): L.append(Vector2i(i, s))

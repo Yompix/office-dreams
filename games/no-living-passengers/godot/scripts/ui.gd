@@ -12,7 +12,6 @@ var info: Control  # видно ли поручение и ремень с за�
 var desk_p: PanelContainer; var desk_s: ScrollContainer; var desk: VBoxContainer
 var say_p: PanelContainer; var say_n: Label; var say_t: Label; var say_wait := false; var say_k := 0.0
 var close: TextureRect; var close_m: ShaderMaterial; var close_fr: Panel
-var full: TextureRect; var full_m: ShaderMaterial; var full_bg: ColorRect
 var chips: HFlowContainer
 var modal: ColorRect; var modal_s: ScrollContainer; var modal_c: CenterContainer
 var slip_p: PanelContainer; var slip_t: Label; var slip_x: Label; var slip_tw: Tween
@@ -55,7 +54,6 @@ func _ready() -> void:
 	say_p.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: said.emit()); say_p.visible = false
 	stamp_l = _lab(64, RED, true); stamp_l.visible = false; stamp_l.add_theme_stylebox_override("normal", sb(Color(0, 0, 0, 0), RED, 6, 12)); add_child(stamp_l)
 	slip_p = Paper.new("wire", 11); slip_p.mouse_filter = MOUSE_FILTER_IGNORE; add_child(slip_p); var sv := VBoxContainer.new(); sv.mouse_filter = MOUSE_FILTER_IGNORE; sv.add_theme_constant_override("separation", 9); slip_p.add_child(sv); slip_t = _lab(20, CREAM, true); slip_x = _lab(16, INK); slip_x.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sv.add_child(slip_t); sv.add_child(slip_x); slip_p.visible = false
-	full_bg = ColorRect.new(); full_bg.color = Color("#0c0506"); full_bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(full_bg); full = TextureRect.new(); full.texture_filter = TEXTURE_FILTER_NEAREST; full.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; full_m = _flat(0); full.material = full_m; full.mouse_filter = MOUSE_FILTER_IGNORE; add_child(full); full.visible = false; full_bg.visible = false
 	modal = ColorRect.new(); modal.color = Color(INK, 0.62); modal.set_anchors_and_offsets_preset(PRESET_FULL_RECT); add_child(modal); modal_s = ScrollContainer.new(); modal_s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; modal.add_child(modal_s); modal_c = CenterContainer.new(); modal_c.size_flags_horizontal = SIZE_EXPAND_FILL; modal_c.size_flags_vertical = SIZE_EXPAND_FILL; modal_s.add_child(modal_c); modal.visible = false
 	ink = ColorRect.new(); ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ink.mouse_filter = MOUSE_FILTER_IGNORE; var im := ShaderMaterial.new(); im.shader = load("res://shaders/ink.gdshader"); ink.material = im; add_child(ink)
 	clr(); bar.visible = false; info.visible = false; resized.connect(fit); fit()
@@ -107,7 +105,6 @@ func layout() -> void:
 		var w := maxf(260.0, minf(minf(fw - 24, 640), (act_r.position.x if act.show else s.end.x) - jx - 12.0 if land and not desk_p.visible else 9999.0)); say_p.size = Vector2(w, 0); say_p.reset_size(); say_p.size.x = w; var b := desk_p.position.y if desk_p.visible and not land else s.end.y - pad_h - (58 if info.visible and pad_h == 0 else 0); say_p.position = Vector2(maxf(jx if land else 0.0, minf(s.position.x + (fw - w) / 2, act_r.position.x - w - 12.0 if land and act.show and not desk_p.visible else 9999.0)), b - say_p.size.y - 12)
 	chips.position = s.position + Vector2(14, 78); chips.size = Vector2(fw - 28, 0)
 	var f := area(); var k := minf(f.size.x * 0.92 / 208.0, (f.size.y - 16) / 190.0); close.size = Vector2(208, 190) * k; close.position = f.get_center() - close.size / 2; close_fr.position = close.position - Vector2(5, 5); close_fr.size = close.size + Vector2(10, 10)
-	var q := maxf(size.x / 240.0, size.y / 290.0) * 1.1 if size.x < size.y else size.y / 290.0 * 1.5; full.size = Vector2(240, 290) * q; full.pivot_offset = full.size * Vector2(0.5, 0.45); full.position = size / 2 - full.pivot_offset
 	slip_p.size = Vector2(minf(fw - 40, 420), 0); slip_p.reset_size(); slip_p.size.x = minf(fw - 40, 420); if slip_tw == null or not slip_tw.is_running(): 
 		slip_p.position = Vector2(s.position.x + 20, s.position.y + (hud.h + 6 if info.visible else maxf(118.0, 84.0 + chips.size.y if chips.get_child_count() else 0.0 if desk_p.visible else hud.task_r.end.y - s.position.y + 10.0)))
 		if land and desk_p.visible: slip_p.size.x = minf(dw() - 30, 420); slip_p.position = Vector2(s.end.x - slip_p.size.x - 12, s.end.y - slip_p.get_combined_minimum_size().y - 12) # лёжа записка ложится на пустой низ стола, а не на лицо

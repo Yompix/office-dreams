@@ -10,7 +10,7 @@ func run(t: Node) -> void:
 		for c in g.G.cab: c.p = []
 		for i in 4: for s in 2: if i != 2 or s: var p := Folk.random("H" if s else "R", g.G); p.seat = s; p.req = ""; p.out = false; p.done = {}; p.next = 9.0; g.G.cab[i].p.append(p); var a: Dictionary = g.man(p, 0, 0, {"room": "w7", "cab": i, "seat": s, "still": not s}); g.sit_down(a); g.act.append(a)
 		g.tick_f = g._night_tick; g.spots_f = g._night_spots
-		if k in ["face", "hands", "halt"]: g.X = 6.0; g.Z = 1.05; g.yaw = PI / 2 + 0.75
+		if k in ["face", "hands", "halt"]: g.X = 5.5; g.Z = 1.05; g.yaw = PI / 2 + 0.6
 		if k == "turn": g.X = 8.0; g.Z = 1.5; g.yaw = 0.0
 		if k == "under": g.X = 10.0; g.Z = 1.4; g.yaw = 0.0
 		if k == "wall" or k == "double": g.X = 2.5; g.Z = 0.75; g.yaw = PI / 2

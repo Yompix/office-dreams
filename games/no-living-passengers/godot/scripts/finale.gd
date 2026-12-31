@@ -47,7 +47,7 @@ func _process(dt: float) -> void:
 
 # ---------- кирпичики ----------
 func plan(room: String, acts: Array, cam: Callable, st := {}) -> void:
-	g.hush(); g.mine = {}; tick = Callable(); g.cut = true; if g.w3.room != room: g.w3.no_prints()
+	g.hush(); g.mine = {}; st.mv = g.mv; tick = Callable(); g.cut = true; if g.w3.room != room: g.w3.no_prints()
 	g.set_shot({"room": room, "wide": true, "actors": acts, "cam": cam, "st": st}); go = acts
 func still(x: float, y: float, z: float, tx: float, ty: float, tz: float, fov := 1.0) -> Callable: return dolly(Vector3(x, y, z), Vector3(x, y, z), Vector3(tx, ty, tz), Vector3(tx, ty, tz), 1.0, fov)
 ## камера едет из a в b и смотрит с ta на tb

@@ -15,6 +15,7 @@ uniform float amb = 0.1;
 uniform float fog = 0.04;
 uniform float gain = 1.0;
 uniform float jit = 0.0;
+uniform float gloom = 0.0; uniform float rev = 0.0; uniform vec3 eyes = vec3(18.0, -6.0, 0.0); // стоит в темноте: чёрный силуэт, край в снегу, глаза отсвечивают (x — полуширина, y — высота, z — яркость); rev — насколько лицо вышло на свет
 uniform float kilt = 0.0; // насколько колено вышло вперёд: полы пальто не протыкаются
 varying float lz; varying flat float back; varying flat vec4 kr; varying float ins;
 varying vec3 ax; varying vec3 ay; varying vec3 az;
@@ -49,8 +50,14 @@ void fragment() {
 	if (back > 0.5) t *= 0.86;
 	s.g = 1.0 - abs(fract(s.g * 0.5 + lz * (rig ? 80.0 : 134.0) * edge) * 2.0 - 1.0); // в профиль рисунок растянут вглубь: штрих идёт дальше по глубине, а не полосами поперёк
 	t *= 0.25 + 0.75 * smoothstep(0.02, 0.3, face); // край, уходящий от глаз, темнеет — форма круглая
+	float gl = 0.0, rim = 0.0;
+	if (gloom > 0.0) {
+		vec2 px = UV * vec2(240.0, 290.0) - vec2(120.0, 118.0); float sh = 0.03; bool fr = !rig && back < 0.5;
+		if (fr) { float cut = N.x * 0.9 + N.y * 0.35 + (s.g - 0.5) * 0.25; sh += rev * smoothstep(-0.3, 0.12, cut) * (1.0 - smoothstep(38.0, 74.0, length(px - vec2(0.0, 8.0)))); // свет из вагона ложится сбоку, половина лица остаётся в черноте
+			vec2 e = vec2(abs(px.x) - eyes.x, px.y - eyes.y); sh *= mix(0.1, 1.0, smoothstep(5.0, 11.0, length(e * vec2(0.8, 1.15)))); gl = (1.0 - smoothstep(1.7, 3.3, length(e))) * eyes.z; }
+		t *= mix(1.0, sh, gloom); rim = gloom * 0.3 * smoothstep(0.5, 0.15, face) * step(0.35, s.g); }
 	NORMAL = N; ALBEDO = vec3(t, 0.0, 0.0);
-	EMISSION = vec3(t * amb * (0.62 + 0.38 * face), s.g, s.b);
+	EMISSION = vec3(t * amb * (0.62 + 0.38 * face), s.g, gloom > 0.0 ? 0.0 : s.b); EMISSION.r = max(max(EMISSION.r, rim), gl * 0.62); if (gl > 0.3) EMISSION.g = 1.0;
 	ROUGHNESS = 1.0;
 }
 void light() {

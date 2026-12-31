@@ -151,7 +151,7 @@ func _prints(st: Dictionary, amb: float, gain: float) -> void:
 func _windows() -> void:
 	var m := ArrayMesh.new(); var P := PackedVector3Array()
 	for w in R.win:
-		var x: float = w[0]; var z: float = w[4] + signf(float(w[4]) - float(w[1])) * 0.08; var y: float = w[3]; var A := Vector3(x - 0.68, y - 0.06, z); var B := Vector3(x + 0.68, y + 1.12, z) # чуть за рамой: между стеклом и лесом помещается лицо снаружи
+		var x: float = w[0]; var z: float = w[4] + signf(float(w[4]) - float(w[1])) * 0.3; var y: float = w[3]; var A := Vector3(x - 1.1, y - 0.3, z); var B := Vector3(x + 1.1, y + 1.4, z) # чуть за рамой: между стеклом и лесом помещается лицо снаружи
 		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = WINDOW; winm.set_shader_parameter("fine", hi); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
 
@@ -172,7 +172,7 @@ func hand_at(x: float, y: float, fg: int, side: float) -> void:
 	if frost == null: return
 	pw_h[pw_i] = Vector4(x, y, time, fg * side); pw_i = (pw_i + 1) % 4; frost.set_shader_parameter("hands", pw_h); frost.set_shader_parameter("hn", 4)
 ## полустанок за окном: k — насколько виден, x — сколько проехали
-func halt(k: float, x: float) -> void: if winm: winm.set_shader_parameter("halt", k); winm.set_shader_parameter("hx", x)
+func halt(k: float, x: float, e := 0.0, tl := 0.0) -> void: if winm: winm.set_shader_parameter("halt", k); winm.set_shader_parameter("hx", x); winm.set_shader_parameter("he", e); winm.set_shader_parameter("ht", tl)
 func unfrost(at: Vector3) -> void:
 	if frost == null: return
 	var l := rubs[(rub_i + 31) % 32]; if time - l.w < 1.0 and Vector2(l.x - at.x, l.y - at.y).length() < 0.02: return
@@ -228,7 +228,7 @@ func sync(st: Dictionary, dt: float) -> void:
 	if not mn.is_empty() and (mn.key == "" or figs.has(mn.key)):
 		var tf: bool = mn.live and mn.key != ""; var q := project((figs[mn.key] as Fig).palm() if tf else mn.at); if tf: mn.at = (figs[mn.key] as Fig).palm()
 		if q.z > 0: # кончики пальцев приходят точно к чужой руке; рукав уходит за край кадра, а не обрывается в воздухе
-			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; u = maxf(u, minf((s.x - hit.x) / 540.0, (s.y - hit.y) / 520.0)); var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
+			var s := Vector2(size); var u := s.y / 2.0 / (tan_v * q.z) * Fig.K * 1.12 / 1.3; var e: float = mn.k; var hit := Vector2(q.x, q.y) * s; var sl := Vector2(540, 520).rotated(minf(0.0, mn.get("r", 0.0))); u = maxf(u, minf((s.x - hit.x) / sl.x, (s.y - hit.y) / maxf(sl.y, 1.0)) * (1.12 if mn.get("r", 0.0) < 0.0 else 1.0)); var an := Vector2(66, 118) if mn.what in ["s", "s0"] else Vector2(120, 150); var off := Vector2(s.x * 0.12, s.y - hit.y + 160 * u) * (1.0 - e); mine.visible = true; mine.texture = tex("grab" + ("_" + mn.what if mn.what != "" else ""))
 			mine.size = mine.texture.get_size() * u; mine.pivot_offset = an * u; mine.rotation = mn.get("r", 0.0); mine.position = hit - an * u + off; mine.position.x = maxf(mine.position.x, 4.0 - (0.0 if mn.what in ["s", "s0", "x"] else 55.0) * u) # чужая рука ушла за край — нашу и бумагу всё равно видно
 	var gb: Dictionary = st.get("gore", {})
 	if not gb.is_empty() and gore == null: gore = Gore.new(); held.get_parent().add_child(gore)
