@@ -23,6 +23,12 @@ func run(tl: Node) -> void:
 			var a := mk(id, 5.4, 2.2, {"act": "sip", "face": PI, "fix": true, "puff": false}); a.key = "sip%d" % i; var c: Array = [[4.55, 1.95], [5.4, 1.2], [4.8, 1.35]][i % 3]; cam("perron0", c[0], 1.55, c[1], 5.4, 1.5, 2.1, [a], {}, 0.62); i += 1; n = 0; await t.fr(3)
 			var f: Node = g.w3.figs[a.key]; f.cu_t = 2.6
 			for j in 13: await t.fr(10); await shoot("sip_%s_" % id)
+	if "zoom" in W: # осмотр вблизи: --who=zoya,miner — глаза, зубы, руки, дыхание; живой и попутчик
+		for id: String in str(D.args.get("who", "zoya,miner")).split(","):
+			var a := mk(id, 5.4, 2.2, {"face": PI, "fix": true}); cam("perron0", 4.8, 1.55, 1.35, 5.4, 1.5, 2.1, [a], {}, 0.62); n = 0
+			for k: String in ["eyes", "teeth", "hands", "breath"]:
+				for b in 2: g.zoom_view(a.p, k, b == 1, 1.0); await t.fr(26); await shoot("zoom_%s_%s_" % [id, k])
+		g.zoom = Callable()
 	if "side" in W: # идёт поперёк взгляда
 		var a := mk(who, 6.6, 3.2, {"tracks": true}); cam("perron0", 5.4, 1.2, 0.2, 5.4, 0.9, 3.2, [a]); await t.fr(12); a.way = [Vector2(4.2, 3.2)]; await walk("side", [a], 1.1, fr, ev)
 	if "away" in W: # уходит
