@@ -1,9 +1,9 @@
 /* Пиксельная звезда-донат и её звуки. Всё своё: рисуется и синтезируется кодом, без файлов.
-   Star(canvas).play(ступень, секунд) — падение, удар, парение, рассыпание. ступень 0–3 (меньше 50, 50+, 250+, 1000+ звёзд). */
+   Star(canvas).play(ступень, секунд) — падение, удар, парение, рассыпание. ступень 0–3 (меньше 50, 50+, 250+, 1000+ звёзд или столько же в деньгах). */
 (function () {
   'use strict';
   const RAMP = ['#fff8d6', '#ffe07d', '#ffd34d', '#e8a11c', '#a4620f', '#4a2606'];
-  const tier = (n) => (n >= 1000 ? 3 : n >= 250 ? 2 : n >= 50 ? 1 : 0);
+  const tier = (usd) => (usd >= 12 ? 3 : usd >= 3 ? 2 : usd >= 0.6 ? 1 : 0);   // как tier() в server/donate.js
   function Star(cv) {
     const W = cv.width, H = cv.height, g = cv.getContext('2d'), CX = W / 2, CY = H * 0.52;
     let P = [], raf = 0, stop = null;
@@ -11,7 +11,7 @@
     const bit = (x, y, vx, vy, life, s, c, gr) => { if (P.length < 900) P.push({ x, y, vx, vy, l: life, L: life, s, c, gr: gr == null ? 60 : gr }); };
     // объёмная звезда: каждая из 10 граней своего тона, spin — поворот вокруг вертикали
     function star(x, y, r, spin, tilt) {
-      const k = Math.cos(spin), w = Math.max(0.14, Math.abs(k)), th = Math.max(1, Math.round(r * 0.22 * Math.abs(Math.sin(spin)) + 1));
+      const k = Math.cos(spin), w = Math.max(0.14, Math.abs(k)), th = Math.max(1, Math.round(r * 0.17 * Math.abs(Math.sin(spin)) + 1));
       const pt = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + tilt + i * Math.PI / 5, q = i % 2 ? r * 0.47 : r; pt.push([Math.cos(a) * q * w, Math.sin(a) * q]); }
       const fill = (ox, face) => {
         for (let i = 0; i < 10; i++) {
@@ -35,7 +35,7 @@
     const boom = (n, pow, s) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = pow * (0.3 + Math.random()); bit(CX, CY, Math.cos(a) * v, Math.sin(a) * v - 14, 0.5 + Math.random() * 0.8, 1 + (Math.random() * s | 0)); } };
     this.clear = () => { cancelAnimationFrame(raf); raf = 0; P = []; g.clearRect(0, 0, W, H); if (stop) { const f = stop; stop = null; f(); } };
     // один кадр покоя — для страницы доната
-    this.still = (T, t) => { g.clearRect(0, 0, W, H); star(CX, CY + Math.sin(t * 2) * 2, H * (0.2 + T * 0.055), t * 1.1, 0); if (Math.random() < 0.05 + T * 0.09) { const a = Math.random() * 6.283, d = H * 0.34; bit(CX + Math.cos(a) * d, CY + Math.sin(a) * d * 0.8, 0, -7, 0.9, 1, null, 0); } tick(1 / 60); };
+    this.still = (T, t) => { g.clearRect(0, 0, W, H); star(CX, CY + Math.sin(t * 2) * 2, H * (0.2 + T * 0.055), Math.sin(t * 1.1) * 0.85, 0); if (Math.random() < 0.05 + T * 0.09) { const a = Math.random() * 6.283, d = H * 0.34; bit(CX + Math.cos(a) * d, CY + Math.sin(a) * d * 0.8, 0, -7, 0.9, 1, null, 0); } tick(1 / 60); };
     this.play = (T, secs) => new Promise((done) => {
       this.clear(); stop = done;
       const R = H * (0.22 + T * 0.05), FALL = 0.55, END = Math.max(3, secs), t0 = performance.now(); let last = t0, hit = false, burst = false, rain = 0;
@@ -56,7 +56,7 @@
           while (rain > 1) { rain--; bit(Math.random() * W, -3, 0, 22 + Math.random() * 26, 3.4, 1 + (Math.random() < 0.4 ? 1 : 0), RAMP[Math.random() * 4 | 0], 6); }
           tick(dt);
           const sq = Math.exp(-a * 5) * Math.sin(a * 22) * 0.18;
-          star(CX, CY + Math.sin(a * 2.2) * 2.4, R * (1 + sq), a < 0.5 ? a * 9 : 4.5 + (a - 0.5) * 1.9, 0);
+          star(CX, CY + Math.sin(a * 2.2) * 2.4, R * (1 + sq), a < 0.7 ? a / 0.7 * 6.283 : Math.sin((a - 0.7) * 1.5) * 0.85, 0);
           if (Math.random() < 0.12 + T * 0.1) { const q = Math.random() * 6.283; bit(CX + Math.cos(q) * R * 1.35, CY + Math.sin(q) * R * 1.2, 0, -8, 0.8, 1, null, 0); }
         } else {
           if (!burst) { burst = true; boom(90 + T * 40, 55, 3); }

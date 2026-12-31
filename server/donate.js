@@ -1,17 +1,18 @@
 'use strict';
 /* 31 дек (владелец: «свой донатный сервис, как DonationAlerts»): страница доната, оповещения на стрим, цель, панель. Проект — apps/donate.
-   Деньги: только звёзды Telegram, счёт выставляет наш бот, звёзды приходят на баланс бота. Чужие деньги не принимаем и не храним.
+   Деньги идут прямо владельцу: звёзды — на баланс бота, остальное (PayPal, банка, крипта) — server/donpay.js. Чужие деньги не принимаем и не храним.
    Путь: страница → POST /api/don/new (имя, сообщение, сумма) → счёт Telegram с payload «don:<id>» → successful_payment →
    строка «paid», событие в don_ev → окно OBS (GET /api/don/feed) показывает оповещение. Тот же платёж пишется в game_sponsors:
    кошелёк, стена спонсоров и «цель месяца» сайта считаются как раньше.
    Ключи: окно OBS (k=…) умеет только читать оповещения; панель — всё остальное. Выдаёт бот владельцу по /donat, новые — /donatreset. */
 const crypto = require('crypto');
 const Sp = require('./sponsors.js');
+const Pay = require('./donpay.js');
 
 const SITE = 'https://yompix.github.io/studio/donate/';
 const MIN = 10, MAX = 10000, WINDOW = 30 * 60e3, KEEP_NEW = 7 * 86400e3;
-const DEF = { min: 50, dur: 9, vol: 70, showMsg: true, filter: true, paused: false, skip: 0, goal: { on: false, title: '', need: 1000, from: 0 } };
-const TIERS = [50, 250, 1000];
+const DEF = { min: 50, dur: 9, vol: 70, showMsg: true, filter: true, paused: false, skip: 0, goal: { on: false, title: '', need: 1000, cur: 'XTR', from: 0 } };
+const GOAL_CUR = ['XTR', 'USD', 'EUR', 'UAH', 'PLN'];
 
 const kvGet = (ctx, k) => { const r = ctx.db.get('SELECT v FROM kv WHERE k=?', k); return r ? r.v : null; };
 const kvSet = (ctx, k, v) => ctx.db.run('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, String(v));
@@ -19,7 +20,7 @@ const rid = (n) => crypto.randomBytes(n).toString('base64url');
 
 function ensure(ctx) {
   if (ctx._donOk) return;
-  for (const q of `CREATE TABLE IF NOT EXISTS don (id TEXT PRIMARY KEY, ts INTEGER, paid INTEGER, st TEXT, stars INTEGER, label TEXT, name TEXT, msg TEXT, lang TEXT, held TEXT, uid INTEGER, charge TEXT UNIQUE, hidden INTEGER DEFAULT 0);
+  for (const q of `CREATE TABLE IF NOT EXISTS don (id TEXT PRIMARY KEY, ts INTEGER, paid INTEGER, st TEXT, m TEXT, cur TEXT, amt REAL, usd REAL DEFAULT 0, want TEXT, ref TEXT, name TEXT, msg TEXT, lang TEXT, held TEXT, uid INTEGER, charge TEXT UNIQUE, hidden INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS don_paid ON don(st, paid);
 CREATE TABLE IF NOT EXISTS don_ev (seq INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, don TEXT, demo TEXT);`.split(';\n')) ctx.db.run(q.replace(/;$/, ''));
   ctx._donOk = true;
@@ -35,6 +36,8 @@ const LINK = /https?:|www\.|(?<![\p{L}\p{N}])[\p{L}\p{N}-]{2,}\.(ru|com|net|org|
 function reason(text) {
   const BAD = require('./sitegames.js').BAD || [];
   // «х у й», «f.u.c.k», «blуаt» латиницей вперемешку: проверяем и как есть, и без разделителей между одиночными буквами
+  // «донат криптой», «Крипто Кот» — здесь не реклама: страница сама принимает крипту
+  text = text.replace(/(?<![\p{L}\p{N}])(крипт\p{L}*|crypto\p{L}*|usdt)/giu, '…');
   const joined = text.replace(/(?<![\p{L}\p{N}])((?:[\p{L}\p{N}][\s.\-_*]+){2,}[\p{L}\p{N}])(?![\p{L}\p{N}])/gu, (m) => m.replace(/[\s.\-_*]+/g, ''));
   for (const t of [text, joined]) {
     for (const [n, re] of BAD) if (['мат', '18+', 'казино/ставки', 'реклама/деньги'].includes(n) && re.test(t)) return n;
@@ -63,58 +66,87 @@ function keyOk(ctx, which, got) {
 
 /* ---------- донаты ---------- */
 const event = (ctx, don, now, demo) => ctx.db.run('INSERT INTO don_ev(ts,don,demo) VALUES(?,?,?)', now, don, demo ? JSON.stringify(demo) : null);
-const shown = (r) => ({ name: r.held && r.held.startsWith('имя') ? '' : r.name, msg: r.held ? '' : r.msg, stars: r.stars, label: r.label || '' });
-const goalView = (ctx, c) => !c.goal.on ? null : {
-  title: c.goal.title, need: c.goal.need,
-  have: (ctx.db.get("SELECT COALESCE(SUM(stars),0) AS s FROM don WHERE st='paid' AND paid>=?", c.goal.from) || { s: 0 }).s,
-};
+// ступень анимации: 50, 250 и 1000 звёзд или столько же в деньгах
+const tier = (usd) => (usd >= 12 ? 3 : usd >= 3 ? 2 : usd >= 0.6 ? 1 : 0);
+const shown = (r) => ({ name: r.held && r.held.startsWith('имя') ? '' : r.name, msg: r.held ? '' : r.msg, amt: r.amt, cur: r.cur, t: tier(r.usd) });
+function goalView(ctx, c) {
+  if (!c.goal.on) return null;
+  const all = ctx.db.all("SELECT cur, SUM(amt) AS a, SUM(usd) AS u FROM don WHERE st='paid' AND paid>=? GROUP BY cur", c.goal.from), R = Pay.rates(ctx)[c.goal.cur] || 1;
+  // своя валюта цели — как есть, без пересчёта туда и обратно; остальное — по курсу
+  const have = all.reduce((s, r) => s + (r.cur === c.goal.cur ? r.a : r.u / R), 0);
+  return { title: c.goal.title, need: c.goal.need, cur: c.goal.cur, have: c.goal.cur === 'XTR' ? Math.floor(have + 1e-6) : Math.round(have * 100) / 100 };
+}
 function lists(ctx) {
   const m0 = ctx.now() - 30 * 86400e3;
   const last = ctx.db.all("SELECT * FROM don WHERE st='paid' AND hidden=0 ORDER BY paid DESC, rowid DESC LIMIT 8").map((r) => Object.assign(shown(r), { ts: r.paid }));
   const sum = new Map();
-  for (const r of ctx.db.all("SELECT * FROM don WHERE st='paid' AND hidden=0 AND stars>0 AND paid>=?", m0)) {
+  for (const r of ctx.db.all("SELECT * FROM don WHERE st='paid' AND hidden=0 AND paid>=?", m0)) {
     const n = shown(r).name; if (!n) continue;   // безымянных в топе не складываем в одного «анонима»
-    const k = n.toLowerCase(), o = sum.get(k) || { name: n, stars: 0 }; o.stars += r.stars; sum.set(k, o);
+    const k = n.toLowerCase(), o = sum.get(k) || { name: n, usd: 0, amt: 0, cur: r.cur };
+    o.usd += r.usd; if (o.cur === r.cur) o.amt += r.amt; else o.cur = 'mix'; sum.set(k, o);
   }
-  return { last, top: [...sum.values()].sort((a, b) => b.stars - a.stars).slice(0, 5) };
+  const top = [...sum.values()].sort((a, b) => b.usd - a.usd).slice(0, 5).map((o) => (o.cur === 'mix' ? { name: o.name, amt: Math.round(o.usd * 100) / 100, cur: 'USD' } : { name: o.name, amt: Math.round(o.amt * 1e6) / 1e6, cur: o.cur }));
+  return { last, top };
 }
+const insert = (ctx, o) => { const k = Object.keys(o); ctx.db.run(`INSERT INTO don(${k.join(',')}) VALUES(${k.map(() => '?').join(',')})`, ...k.map((x) => o[x])); };
 async function create(ctx, b, now) {
-  const c = cfgOf(ctx), stars = Number(b.stars);
-  if (!Number.isInteger(stars) || stars < c.min || stars > MAX) return { ok: false, err: 'amount', min: c.min, max: MAX };
-  const name = tidy(b.name, 24), msg = tidy(b.msg, 200), id = rid(9);
-  const { title, label } = Sp.invoiceText(b.lang);
-  const r = await ctx.tg.call('createInvoiceLink', { title, description: Sp.invoiceText(b.lang).description, payload: 'don:' + id, provider_token: '', currency: 'XTR', prices: [{ label, amount: stars }] });
-  if (!r || !r.ok) return { ok: false, err: 'telegram' };
+  const c = cfgOf(ctx), id = rid(9), m = String(b.m || 'stars'), base = { id, ts: now, st: 'new', name: tidy(b.name, 24), msg: tidy(b.msg, 200), lang: String(b.lang || '').slice(0, 5) };
   ctx.db.run("DELETE FROM don WHERE st='new' AND ts<?", now - KEEP_NEW);
-  ctx.db.run("INSERT INTO don(id,ts,st,stars,name,msg,lang) VALUES(?,?,'new',?,?,?,?)", id, now, stars, name, msg, String(b.lang || '').slice(0, 5));
-  return { ok: true, id, url: r.result };
+  if (m !== 'stars') {
+    const s = Pay.start(ctx, m, b, id, now, SITE); if (s.err) return { ok: false, err: s.err };
+    insert(ctx, Object.assign(base, s.row));
+    return Object.assign({ ok: true, id, m, amt: s.row.amt, cur: s.row.cur }, s.out);
+  }
+  const amt = Number(b.amt); if (!Number.isInteger(amt) || amt < c.min || amt > MAX) return { ok: false, err: 'amount' };
+  const T = Sp.invoiceText(b.lang);
+  const r = await ctx.tg.call('createInvoiceLink', { title: T.title, description: T.description, payload: 'don:' + id, provider_token: '', currency: 'XTR', prices: [{ label: T.label, amount: amt }] });
+  if (!r || !r.ok) return { ok: false, err: 'telegram' };
+  insert(ctx, Object.assign(base, { m, cur: 'XTR', amt, usd: amt * Pay.rates(ctx).XTR }));
+  return { ok: true, id, m, amt, cur: 'XTR', url: r.result };
 }
 const byPayload = (ctx, p) => { ensure(ctx); const m = /^don:([\w-]{12})$/.exec(String(p || '')); return m ? ctx.db.get('SELECT * FROM don WHERE id=?', m[1]) : null; };
+const e = (s) => String(s).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
+const money = (amt, cur) => (cur === 'XTR' ? amt + ' ⭐' : amt + ' ' + cur);
+const owners = (ctx) => [...new Set([...(ctx.cfg.adminTgIds || []), ...(ctx.cfg.devIds || [])])];
+const tell = async (ctx, t) => { for (const o of owners(ctx)) await ctx.tg.call('sendMessage', { chat_id: o, text: t, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }).catch(() => null); };
+
+/* Деньги пришли (любым способом): p = { charge, m, cur, amt, usd, uid }. Один charge — один донат. */
+async function settle(ctx, id, p) {
+  ensure(ctx); const now = ctx.now(), c = cfgOf(ctx);
+  if (ctx.db.get('SELECT 1 AS x FROM don WHERE charge=?', p.charge)) return null;
+  let r = id && ctx.db.get('SELECT * FROM don WHERE id=?', id);
+  // даже если строка потерялась или счёт оплатили дважды, донат записываем
+  if (!r || r.st !== 'new') { id = rid(9); insert(ctx, { id, ts: now, st: 'new', name: r ? r.name : '', msg: r ? r.msg : '', lang: r ? r.lang : '' }); r = ctx.db.get('SELECT * FROM don WHERE id=?', id); }
+  let held = null;
+  if (c.filter) { const a = r.name && reason(r.name), b = r.msg && reason(r.msg); if (a) held = 'имя: ' + a; else if (b) held = b; }
+  ctx.db.run("UPDATE don SET st='paid', paid=?, m=?, cur=?, amt=?, usd=?, uid=?, charge=?, held=? WHERE id=?", now, p.m, p.cur, p.amt, p.usd || 0, p.uid || null, p.charge, held, id);
+  event(ctx, id, now); ctx._donPub = null;
+  return { r, held, name: r.name && !(held && held.startsWith('имя')) ? r.name : '' };
+}
+const announce = (ctx, s, p) => tell(ctx, `💛 <b>Донат ${money(p.amt, p.cur)}</b> — ${e(s.r.name || 'без имени')}${s.r.msg ? '\n«' + e(s.r.msg) + '»' : ''}${s.held ? '\n\n🙈 Текст на стрим не пошёл (' + e(s.held) + '). Показать можно в панели.' : ''}`);
+// уведомления от способов оплаты (donpay.js)
+const hooks = (ctx) => ({
+  paid: async (id, p) => { const s = await settle(ctx, id, p); if (s) await announce(ctx, s, p); },
+  refund: async (charge) => { const r = ctx.db.get("SELECT * FROM don WHERE charge=? AND st='paid'", charge); if (!r) return; ctx.db.run("UPDATE don SET st='refund' WHERE id=?", r.id); ctx._donPub = null; await tell(ctx, `↩️ PayPal вернул донат ${money(r.amt, r.cur)} (${e(r.name || 'без имени')}). Из списка и цели он убран.`); },
+  pending: async (id, amt, cur, why) => { const k = 'pend:' + id; if (ctx._donSeenP && ctx._donSeenP.has(k)) return; (ctx._donSeenP = ctx._donSeenP || new Set()).add(k); await tell(ctx, `⏳ Донат ${money(amt, cur)} ждёт в PayPal${why ? ' (' + e(why) + ')' : ''}. Зайди в PayPal и прими платёж, тогда он выйдет на стриме.`); },
+});
+const tick = (ctx, now) => { ensure(ctx); return Pay.tick(ctx, hooks(ctx), now); };
 // можно ли принять платёж: счёт наш, ещё не оплачен, сумма та же
 function validCheckout(ctx, q) {
   const r = byPayload(ctx, q.invoice_payload);
-  return !!r && r.st === 'new' && q.currency === 'XTR' && q.total_amount === r.stars;
+  return !!r && r.st === 'new' && r.m === 'stars' && q.currency === 'XTR' && q.total_amount === r.amt;
 }
 // true — платёж наш (даже если это повтор уведомления)
 async function onPayment(ctx, m, send) {
-  const sp = m.successful_payment, now = ctx.now();
+  const sp = m.successful_payment, r = byPayload(ctx, sp.invoice_payload);
   if (!/^don:/.test(String(sp.invoice_payload || ''))) return false;
-  ensure(ctx);
-  const charge = String(sp.telegram_payment_charge_id), n = sp.total_amount;
-  if (sp.currency !== 'XTR' || ctx.db.get('SELECT 1 AS x FROM don WHERE charge=?', charge)) return true;
-  let r = byPayload(ctx, sp.invoice_payload), id = r && r.id;
-  const c = cfgOf(ctx);
-  // деньги уже пришли: даже если строка потерялась или счёт оплатили дважды, донат записываем
-  if (!r || r.st !== 'new') { id = rid(9); ctx.db.run("INSERT INTO don(id,ts,st,stars,name,msg,lang) VALUES(?,?,'new',?,?,?,?)", id, now, n, r ? r.name : '', r ? r.msg : '', r ? r.lang : ''); r = ctx.db.get('SELECT * FROM don WHERE id=?', id); }
-  let held = null;
-  if (c.filter) { const a = r.name && reason(r.name), b = r.msg && reason(r.msg); if (a) held = 'имя: ' + a; else if (b) held = b; }
-  ctx.db.run("UPDATE don SET st='paid', paid=?, stars=?, uid=?, charge=?, held=? WHERE id=?", now, n, m.from.id, charge, held, id);
-  event(ctx, id, now);
-  const rec = Sp.record(ctx, m.from, charge, n, now, r.name && !(held && held.startsWith('имя')) ? r.name : 'Аноним');
-  const e = (s) => String(s).replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
+  if (sp.currency !== 'XTR') return true;
+  const n = sp.total_amount, p = { charge: String(sp.telegram_payment_charge_id), m: 'stars', cur: 'XTR', amt: n, usd: n * Pay.rates(ctx).XTR, uid: m.from.id };
+  const s = await settle(ctx, r && r.id, p); if (!s) return true;
+  // звёзды, кроме того, идут в кошелёк и на стену спонсоров сайта (game_sponsors), под именем со страницы доната
+  const rec = Sp.record(ctx, m.from, p.charge, n, ctx.now(), s.name || 'Аноним');
   await send(ctx, m.chat.id, Sp.thanks(m.from.language_code, n, e(rec.name))).catch(() => null);
-  const ids = [...new Set([...(ctx.cfg.adminTgIds || []), ...(ctx.cfg.devIds || [])])];
-  for (const o of ids) await send(ctx, o, `⭐ <b>Донат ${n} ⭐</b> — ${e(r.name || 'без имени')}${r.msg ? '\n«' + e(r.msg) + '»' : ''}${held ? '\n\n🙈 Текст на стрим не пошёл (' + e(held) + '). Показать можно в панели.' : ''}`).catch(() => null);
+  await announce(ctx, s, p);
   return true;
 }
 
@@ -128,10 +160,10 @@ function ownerLinks(ctx, fresh) {
 /* ---------- панель ---------- */
 const int = (v, a, b, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 function panelView(ctx) {
-  const c = cfgOf(ctx), S = (from) => ctx.db.get("SELECT COALESCE(SUM(stars),0) AS s, COUNT(*) AS n FROM don WHERE st='paid' AND charge IS NOT NULL AND paid>=?", from);
+  const c = cfgOf(ctx), S = (from) => ctx.db.get("SELECT COALESCE(SUM(usd),0) AS usd, COALESCE(SUM(CASE WHEN cur='XTR' THEN amt END),0) AS stars, COUNT(*) AS n FROM don WHERE st='paid' AND paid>=?", from);
   const now = ctx.now(), t = (ctx.db.get('SELECT MAX(ts) AS t FROM don_ev') || {}).t;
-  return { ok: true, cfg: c, goal: goalView(ctx, c), obs: keys(ctx).obs, sum: { day: S(now - 86400e3), month: S(now - 30 * 86400e3), all: S(0) }, seen: ctx._donSeen && now - ctx._donSeen < 15e3, lastEv: t || 0,
-    list: ctx.db.all("SELECT id, paid, stars, label, name, msg, held, hidden, charge FROM don WHERE st='paid' ORDER BY paid DESC, rowid DESC LIMIT 60").map((r) => ({ id: r.id, ts: r.paid, stars: r.stars, label: r.label || '', name: r.name, msg: r.msg, held: r.held || '', hidden: !!r.hidden, hand: !r.charge })) };
+  return { ok: true, cfg: c, goal: goalView(ctx, c), curs: Pay.HAND.filter((k) => Pay.rates(ctx)[k]), ways: Pay.methods(ctx, c).map((x) => x.id), obs: keys(ctx).obs, sum: { day: S(now - 86400e3), month: S(now - 30 * 86400e3), all: S(0) }, seen: ctx._donSeen && now - ctx._donSeen < 15e3, lastEv: t || 0,
+    list: ctx.db.all("SELECT id, paid, amt, cur, name, msg, held, hidden, charge FROM don WHERE st='paid' ORDER BY paid DESC, rowid DESC LIMIT 60").map((r) => ({ id: r.id, ts: r.paid, amt: r.amt, cur: r.cur, name: r.name, msg: r.msg, held: r.held || '', hidden: !!r.hidden, hand: !r.charge })) };
 }
 function panelAct(ctx, b, now) {
   const c = cfgOf(ctx), row = b.id && ctx.db.get("SELECT * FROM don WHERE id=? AND st='paid'", String(b.id));
@@ -147,19 +179,19 @@ function panelAct(ctx, b, now) {
     }
     case 'goal': {
       const v = b.v || {};
-      c.goal = { on: !!v.on, title: tidy(v.title, 60), need: int(v.need, 10, 10000000, c.goal.need), from: v.reset || !c.goal.from ? now : c.goal.from };
+      c.goal = { on: !!v.on, title: tidy(v.title, 60), need: int(v.need, 1, 10000000, c.goal.need), cur: GOAL_CUR.includes(v.cur) ? v.cur : c.goal.cur, from: v.reset || !c.goal.from ? now : c.goal.from };
       saveCfg(ctx, c); break;
     }
-    case 'test': event(ctx, null, now, { name: 'Yompix', msg: 'Проверка оповещения. Всё работает!', stars: TIERS.includes(Number(b.stars)) ? Number(b.stars) : 50, label: '' }); break;
+    case 'test': event(ctx, null, now, { name: 'Yompix', msg: 'Проверка оповещения. Всё работает!', cur: 'XTR', amt: [50, 250, 1000][int(b.t, 1, 3, 1) - 1], t: int(b.t, 1, 3, 1) }); break;
     case 'skip': c.skip = maxSeq(); saveCfg(ctx, c); break;
     case 'again': if (!row) return { ok: false, err: 'gone' }; event(ctx, row.id, now); break;
     case 'show': if (!row) return { ok: false, err: 'gone' }; ctx.db.run('UPDATE don SET held=NULL, hidden=0 WHERE id=?', row.id); if (row.held) event(ctx, row.id, now); break;
     case 'hide': if (!row) return { ok: false, err: 'gone' }; ctx.db.run('UPDATE don SET hidden=1 WHERE id=?', row.id); break;
-    // донат, пришедший мимо звёзд (карта, крипта): владелец вписывает сам, на стриме выходит такое же оповещение
+    // донат, пришедший мимо страницы (перевод на карту, наличные): владелец вписывает сам, на стриме выходит такое же оповещение
     case 'add': {
-      const label = tidy(b.label, 20); if (!label) return { ok: false, err: 'amount' };
+      const amt = Math.round(Number(b.amt) * 1e6) / 1e6, cur = String(b.cur), R = Pay.rates(ctx)[cur]; if (!(amt > 0) || amt > 1e7 || !Pay.HAND.includes(cur) || !R) return { ok: false, err: 'amount' };
       const id = rid(9);
-      ctx.db.run("INSERT INTO don(id,ts,paid,st,stars,label,name,msg) VALUES(?,?,?,'paid',?,?,?,?)", id, now, now, int(b.stars, 0, 1000000, 0), label, tidy(b.name, 24), tidy(b.msg, 200));
+      insert(ctx, { id, ts: now, paid: now, st: 'paid', m: 'hand', cur, amt, usd: amt * R, name: tidy(b.name, 24), msg: tidy(b.msg, 200) });
       event(ctx, id, now); break;
     }
     case 'del': if (!row || row.charge) return { ok: false, err: 'gone' }; ctx.db.run('DELETE FROM don WHERE id=?', row.id); break;   // удалить можно только вписанное вручную
@@ -196,8 +228,8 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   const body = async () => { try { const j = JSON.parse(await readBody(req, 8192)); return j && typeof j === 'object' ? j : null; } catch { return null; } };
   if (req.method === 'GET' && what === 'page') {
     if (slow(ctx, 'p:' + ip, 120, 60e3)) return out({ ok: false, err: 'slow' }, 429);
-    const c = cfgOf(ctx);
-    if (!ctx._donPub || Date.now() - ctx._donPub.at > 5000) ctx._donPub = { at: Date.now(), v: { ok: true, min: c.min, max: MAX, goal: goalView(ctx, c), ...lists(ctx) } };
+    const c = cfgOf(ctx); Pay.refreshRates(ctx).catch(() => null);
+    if (!ctx._donPub || Date.now() - ctx._donPub.at > 5000) ctx._donPub = { at: Date.now(), v: { ok: true, methods: Pay.methods(ctx, c), goal: goalView(ctx, c), ...lists(ctx) } };
     return out(ctx._donPub.v);
   }
   if (req.method === 'POST' && what === 'new') {
@@ -206,10 +238,15 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
     const r = await create(ctx, b, now);
     return out(r, r.ok ? 200 : r.err === 'telegram' ? 502 : 400);
   }
+  // PayPal сообщает о платеже; подпись проверяем обратным запросом к PayPal
+  if (req.method === 'POST' && what === 'ipn') {
+    let raw = ''; try { raw = String(await readBody(req, 32768)); } catch { return out({ ok: false }, 400); }
+    const code = slow(ctx, 'ipn', 300, 60e3) ? 500 : await Pay.ipn(ctx, raw, hooks(ctx)); res.writeHead(code, { 'content-type': 'text/plain' }); res.end(); return true;
+  }
   if (req.method === 'GET' && what === 'st') {
     if (slow(ctx, 's:' + ip, 120, 60e3)) return out({ ok: false, err: 'slow' }, 429);
-    const r = ctx.db.get('SELECT st, held FROM don WHERE id=?', String(url.searchParams.get('id') || ''));
-    return r ? out({ ok: true, paid: r.st === 'paid' }) : out({ ok: false, err: 'gone' }, 404);
+    const r = ctx.db.get('SELECT st, amt, cur FROM don WHERE id=?', String(url.searchParams.get('id') || ''));
+    return r ? out({ ok: true, paid: r.st === 'paid', amt: r.amt, cur: r.cur }) : out({ ok: false, err: 'gone' }, 404);
   }
   if (req.method === 'GET' && what === 'feed') {
     if (!keyOk(ctx, 'don_k_obs', key)) return slow(ctx, 'k:' + ip, 30, 60e3) ? out({ ok: false, err: 'slow' }, 429) : out({ ok: false, err: 'key' }, 403);
@@ -225,4 +262,4 @@ async function handle(ctx, req, res, p, url, ip, readBody) {
   return out({ ok: false, err: 'route' }, 404);
 }
 
-module.exports = { handle, validCheckout, onPayment, ownerLinks, ensure, reason, tidy, DEF, MIN, MAX };
+module.exports = { handle, tick, validCheckout, onPayment, ownerLinks, ensure, reason, tidy, DEF, MIN, MAX };

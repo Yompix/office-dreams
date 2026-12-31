@@ -71,6 +71,7 @@ function main() {
   // 16 дек: чистка совсем пустых аккаунтов сайта (старше 90 дней без изменений) — раз в сутки
   { const sj = () => { try { require('./site.js').sweepJunk(ctx); } catch (e) { ctx.log('site sweep', e.message); } }; timers.push(setTimeout(sj, 600000)); timers.push(setInterval(sj, 24 * 3600e3)); }
   // SOL payments: credit transfers that arrived after the player closed the game; keep the SOL price fresh
+  timers.push(setInterval(() => { require('./donate.js').tick(ctx).catch((e) => ctx.log('donate tick', e.message)); }, 15000));   // 31 дек: приход донатов криптой и в банку
   timers.push(setInterval(() => { SolPay.sweep(ctx).then((r) => { if (r.paid) ctx.log('sol payments credited', r); }).catch((e) => ctx.log('sol sweep', e.message)); }, 30000));
   // airdrop: starts by itself once the launch fund reaches its goal
   timers.push(setInterval(() => { Airdrop.tick(ctx).catch((e) => ctx.log('airdrop', e.message)); }, 60000));
