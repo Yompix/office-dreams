@@ -122,7 +122,7 @@ func overlay(dt: float) -> void:
 
 func ambient(dt: float) -> void: # вагон гудит на ходу, на перроне ветер; изредка порыв, скрип или гудок вдалеке
 	var free: bool = not shot.is_empty() or G.is_empty(); var r: String = shot.get("room", "perron0") if free else rid(); var out: bool = menu.visible or bool(D.W.rooms[r].out); var go: float = shot.get("st", {}).get("speed", 1.0) if free else 0.0 if G.night == 6 else 1.0
-	Snd.bed("" if r == "splash" else "yard" if out else "train" if go > 0.1 else "", dt, 1.0 if out else 1.25 if r == "loco" else 1.0, 0.0 if free or not r in ["w7", "loco"] or r == "w7" and G.heat <= 0.02 else clampf(1.15 - Vector2(X - (2.2 if r == "w7" else 5.6), Z - 1.6).length() / 3.6, 0.0, 1.0))
+	Snd.bed("" if r == "splash" else "yard" if out else "train" if go > 0.1 else "", dt, 1.0 if out else 1.25 if r == "loco" else 1.0, 0.0 if free or not r in ["w7", "loco"] or r == "w7" and float(G.get("heat", 0.0)) <= 0.02 else clampf(1.15 - Vector2(X - (2.2 if r == "w7" else 5.6), Z - 1.6).length() / 3.6, 0.0, 1.0))
 	next_amb -= dt
 	if next_amb > 0: return
 	next_amb = randf_range(11, 22)
