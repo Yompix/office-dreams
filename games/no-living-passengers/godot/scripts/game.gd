@@ -1300,7 +1300,7 @@ func knock() -> void:
 func open_door() -> void:
 	if knock_d.is_empty(): return # уже открыли или стук кончился, а точка у двери ещё не погасла
 	if knock_d.has("patrol"): knock_d = {}; await a3.patrol_open(); return
-	var my := run; var r: bool = knock_d.r; var who: Dictionary = knock_d.get("p", {}); knock_d = {}; var g: Array = ["", ""] if r or not who.is_empty() else Folk.deal("knockH", S.knockH); var t: String = (Folk.deal("knockR", S.knockR) if r else g[0]) if who.is_empty() else S.leftBy.get(who.get("key", "") + ("R" if r else ""), Folk.dealp(who, "leftR", S.leftR) if r else Folk.dealp(who, "leftH", S.leftH)); t = Folk.fem(t, who.get("g", "m")); await say(D.t("За дверью"), t, true, Folk.voice(who) if not who.is_empty() else {})
+	var my := run; var r: bool = knock_d.r; var who: Dictionary = knock_d.get("p", {}); knock_d = {}; var g: Array = ["", ""] if r or not who.is_empty() else Folk.deal("knockH", S.knockH); var t: String = (Folk.deal("knockR", S.knockR) if r else g[0]) if who.is_empty() else S.leftBy.get(who.get("key", "") + ("R" if r else ""), Folk.dealp(who, "leftR", S.leftR) if r else Folk.dealp(who, "leftH", S.leftH)); t = Folk.fem(t, who.get("g", "m")); await say(D.t("За дверью"), t, true, Folk.voice(who) if not who.is_empty() else {"g": "m", "pitch": 0.94, "id": "door", "odd": r})
 	if my != run: return
 	var v: int = await ui.card(D.t("ОТКРЫТЬ?"), t, [{"t": D.t("Не открывать"), "v": 0}, {"t": D.t("Открыть"), "c": "go", "v": 1}], "dark")
 	if my != run: return

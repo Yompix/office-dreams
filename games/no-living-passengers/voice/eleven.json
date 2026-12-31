@@ -1,5 +1,5 @@
 {
- "_": {"модель": "eleven_v4", "параметры": {"language_code": "ru"}, "важно": "Голоса из общей библиотеки ElevenLabs: voice_id один и тот же в любом аккаунте. Менять голос персонажу нельзя, если не переписываются сразу все его реплики."},
+ "_": {"модель": "eleven_v4", "чистые записи": "ElevenLabs, flow 7zqOtdsCAZbaQ2iWklpk", "параметры": {"language_code": "ru"}, "важно": "Голоса из общей библиотеки ElevenLabs: voice_id один и тот же в любом аккаунте. Менять голос персонажу нельзя, если не переписываются сразу все его реплики."},
  "radio": {"кто": "Рация, диспетчер", "voice_id": "TUQNWEvVPBLzMBSVDPUA", "имя": "Alex Bell - News Broadcasting / Multilingual", "теги": "[tired] [dryly] [grimly]; приманка [flat, emotionless]"},
  "gleb": {"кто": "Густав, истопник", "voice_id": "AcvYIdxAokX5Ipfbi2t0", "имя": "Alexei – Gravelly, Measured", "теги": "[gruff]; двойник [flat, eerily calm]"},
  "zoya": {"кто": "Берта, бабушка с варежками", "voice_id": "ZgfahluxUmUzBjjL81NN", "имя": "Babushka Valya - Grandma Storyteller", "теги": "[elderly voice] [warmly, slowly]"},
@@ -21,8 +21,9 @@
  "selma": {"кто": "Сельма, ларёк", "voice_id": "MEgtgIFYsiNIKo3lglXD", "имя": "Alesia - AI Meme", "теги": "[calm, polite, slightly eerie]"},
  "viggo": {"кто": "Вигго, газетчик", "voice_id": "lS2dOWEY3p813guFg8oB", "имя": "Ivan-Pirat", "теги": "[elderly voice] [raspy, wry]"},
  "gudrun": {"кто": "Гудрун, столовая", "voice_id": "IfP8A5cbeh6QoSUPogHR", "имя": "Olga – Warm & Authoritative Narrator", "теги": "[brisk, gruff, motherly]"},
- "axel": {"кто": "Аксель, шофёр", "voice_id": "vpUqfpCIn34tjFW4KHjt", "имя": "Artur Denophine", "теги": "[loud, cheerful, sleepy truck driver]"},
+ "axel": {"кто": "Аксель, шофёр", "voice_id": "lsAmGFzUYusakA482527", "имя": "Andrey Permikin - Expressive", "теги": "[deep, hoarse, cheerful, very tired]"},
  "jorun": {"кто": "Йорун, рыбачка", "voice_id": "vuNZmDbZQL5O5ICGoxGl", "имя": "Lika Ermakova - Content & Podcast", "теги": "[grumbling, weathered fisherwoman]"},
+ "door": {"кто": "голоса за дверью: незнакомцы, патруль, чужие", "voice_id": ["VlCYpQzyafIQIhmvxR2w", "Pl5UEQe3MjLMObRMNEjD", "JMT0QtVym2S8gHCkBqMp"], "имя": "Pavel (мужчина, патруль), Vera Mystery (женщина), Aleksandr (попутчик)", "теги": "попутчик [flat, emotionless, slow, eerie]"},
  "boatman": {"кто": "лодочник", "voice_id": "d1YGmoZ35cLrWzsQ4MUR", "имя": "Mr. Mystery - Dark & Tense", "теги": "ещё не записан"},
  "miner": {"кто": "шахтёр", "voice_id": "GquPFn9xormgmHaJ2KdN", "имя": "Geremy", "теги": "ещё не записан"},
  "barber": {"кто": "парикмахер", "voice_id": "RLRdvNFwJJct2XZOgfzy", "имя": "Mishka Yaponcik - Odessa Rogue Charm", "теги": "ещё не записан"},
@@ -31,6 +32,6 @@
  "operator": {"кто": "телефонистка", "voice_id": "2HbD5Ppo0GFE4ojXPZjr", "имя": "Ksenia Zorina - Studio Host", "теги": "ещё не записан"},
  "photog": {"кто": "фотограф", "voice_id": "nkvv6waLzFah2jTNUZGT", "имя": "Tatyana Voloshina - Dramatic, Rich", "теги": "ещё не записан"},
  "sweep": {"кто": "трубочист", "voice_id": "mJqzYw1mALukjfeRVch6", "имя": "Sasha Shadek – Crispy and Playful", "теги": "ещё не записан"},
- "swimmer": {"кто": "пловчиха", "voice_id": "5GicahFOMKFL54i6OguM", "имя": "Svetlana – Natural & Expressive Voice", "теги": "ещё не записан"},
+ "swimmer": {"кто": "пловчиха", "voice_id": "5GicahFOMKFL54i6OguM", "имя": "Svetlana – Natural & Expressive Voice", "теги": "[loud, brisk, hearty older woman]"},
  "switcher": {"кто": "стрелочница", "voice_id": "jsxWhGEW2JtvWbbdRfyN", "имя": "Olga - Deep & Captivating", "теги": "ещё не записан"}
 }

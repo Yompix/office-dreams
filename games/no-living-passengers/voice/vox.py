@@ -76,7 +76,7 @@ if L == 'refs': # только образцы: vox.py ru refs
         if v != '_' and (not re.match(r'[mf]\d$', v) or V[v].get('old')) and (not only or v in only): ref(v)
     sys.exit()
 for v, t, k, *_ in json.load(open(f'{L}/lines_{lang}.json')):
-    if v not in V or re.match(r'[mf]\d$', v) and not only or only and v not in only or rec.get(k, [0, 0, 0])[2:] == [2] and os.path.exists(f'{OUT}/{k}.ogg'): continue
+    if v not in V or re.match(r'[mf]\d$', v) and not only or only and v not in only or rec.get(k, [0, 0, 0])[2] in (2, 3) and os.path.exists(f'{OUT}/{k}.ogg'): continue
     if v not in known: known[v] = ref(v)
     s = t
     for a, b in NUM: s = s.replace(a, b)

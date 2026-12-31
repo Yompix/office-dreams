@@ -153,7 +153,7 @@ func patrol() -> void:
 	if g.T > 0.9: return
 	g.knock_d = {"r": false, "n": 1, "till": minf(g.T + 0.2, 0.94), "p": {}, "patrol": 1}; Snd.fx("knock"); g.buzz(70); g.ui.slip(D.t("СТУЧАТ"), D.t("Дверь в конце вагона, справа. Сколько раз стучали?"))
 func patrol_open() -> void:
-	var my: int = g.run; Snd.fx("door"); await g.say(D.t("За дверью"), S.patrol, true, vo("m2", "m")); if my != g.run: return
+	var my: int = g.run; Snd.fx("door"); await g.say(D.t("За дверью"), S.patrol, true, vo("door", "m")); if my != g.run: return
 	await g.gain("batt")
 func emil() -> void:
 	var x := key("groom"); if x.is_empty() or x.c.lock: return

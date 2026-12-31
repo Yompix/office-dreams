@@ -10,6 +10,6 @@ for v, t, k, *_ in lines:
     if k in new and os.path.exists(f): d = open(f, 'rb').read(); r = new[k]
     elif k in old['k']: r = old['k'][k]; d = keep[r[2]][r[3]:r[3] + r[4]]
     else: miss += 1; continue
-    b = B.setdefault(v, bytearray()); out['k'][k] = [r[0], r[1], v, len(b), len(d)]; b += d
+    b = B.setdefault(v, bytearray()); out['k'][k] = [r[0], r[1], v, len(b), len(d)] + (r[3:] if k in new and os.path.exists(f) else r[5:]); b += d
 for v, b in B.items(): open(f'{C}/{v}.bin', 'wb').write(b); out['v'][v] = [f"v-{v}-{hashlib.sha1(b).hexdigest()[:8]}.bin", len(b)]
 json.dump(out, open(J, 'w'), separators=(',', ':')); print('реплик', len(out['k']), 'нет', miss, 'МБ', round(sum(map(len, B.values())) / 1e6, 1), {v: len(b) // 1000 for v, b in B.items()})

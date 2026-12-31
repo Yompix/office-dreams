@@ -58,7 +58,9 @@ func run(tool: Node) -> void:
 		add("vera", S.staal.nora); for n in ["4", "5", "6"]: for k: String in S.nora[n]: for t: String in S.nora[n][k]: if not t.begins_with("@"): add("vera", t)
 		for k in ["say", "me"]: add("doctor", S.round[k])
 		add("groom", S.emil); add("radio", "Говорит… Робин. Говорит Робин. Конец связи."); for k in ["ask", "truth", "lie"]: add("ebba", S.ebba[k])
-		add("m2", S.patrol); add("zoya", S.last.say); add("bride", S.meet.bride); add("bride", S.meet.bride2); add("groom", S.meet.groom)
+		add("door", S.patrol); for x: Array in S.knockH: add("door", x[0])
+		for x: String in S.knockR: add("door", x) # чужие голоса за дверью
+		add("zoya", S.last.say); add("bride", S.meet.bride); add("bride", S.meet.bride2); add("groom", S.meet.groom)
 		for w: Dictionary in S.waves:
 			if w.say != "": add(w.voice, w.say)
 			if w.has("re"): add("vera" if w.re[0] != "gleb" else "gleb", w.re[1])
