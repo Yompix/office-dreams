@@ -101,7 +101,7 @@ func _about() -> void:
 	var txt := func(t: String, sz: int) -> void: var l := ui._lab(sz, UI.CREAM); l.text = t; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
 	var para := func(t: String) -> String: return "\n\n".join(Array(t.replace("\r", "").split("\n\n")).map(func(x: String) -> String: return x.strip_edges().replace("\n", " "))) # жёсткие переносы на узком экране рвут строки
 	big.call("NO LIVING PASSENGERS", UI.RED, 36); txt.call(D.t("Версия %s. Yompix Games, 2026.") % ProjectSettings.get_setting("application/config/version"), 17)
-	txt.call(D.t("История, рисунки, музыка и звуки сделаны для этой игры. Страна, люди и события выдуманы."), 17); big.call(D.t("ДВИЖОК И ШРИФТЫ"), UI.AMBER, 24)
+	txt.call(D.t("История, рисунки и музыка сделаны для этой игры, звуки — живые записи (CC0). Страна, люди и события выдуманы."), 17); big.call(D.t("ДВИЖОК И ШРИФТЫ"), UI.AMBER, 24)
 	txt.call(D.t("Godot Engine: лицензия MIT, текст ниже. Шрифты Handjet (в нём изменён ноль) и PT Mono: лицензия SIL Open Font License 1.1."), 16)
 	txt.call(D.t("Музыка написана для этой игры. В ней звучат записи настоящих инструментов из библиотеки VSCO 2 Community Edition (Versilian Studios, CC0 1.0)."), 16)
 	v.add_child(ui.btn(D.t("Назад"), "go", func(): open(from)))
