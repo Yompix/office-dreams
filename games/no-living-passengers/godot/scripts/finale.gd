@@ -130,7 +130,7 @@ func sea() -> void:
 		if not await w(6.2): return
 		var b := man(five[0], 4.6, 4.3, {"tracks": false, "puff": false}); plan("sea", [b], still(3.75, 1.5, 3.35, 4.6, 1.4, 4.3, 0.95)); tick = surf
 		if not await w(1.5): return
-		pic("mitts_" + D.lang); Snd.fx("paper")
+		pic("mitts_" + ("en" if D.lang == "en" else "ru")); Snd.fx("paper")
 		if not await says(five[0], "sea_mitt", 1.0): return
 		no_pic(); A = []; for i in 5: var a := man(five[i], 3.2 + i * 1.35, 6.0 + (i % 2) * 0.5, {"tracks": false, "puff": false}); a.way = [Vector2(3.0 + i * 1.6, 15.0)]; a.spd = 0.8; a.end = 0.0; A.append(a)
 		plan("sea", A, dolly(Vector3(5.9, 1.7, 1.4), Vector3(5.9, 1.9, 2.4), Vector3(5.9, 1.2, 9.0), Vector3(5.9, 1.2, 12.0), 8.0, 0.95)); tick = func(dt: float):
@@ -139,7 +139,7 @@ func sea() -> void:
 	else:
 		var b := man(v, 4.6, 4.3); plan("sea", [b], still(3.75, 1.5, 3.35, 4.6, 1.4, 4.3, 0.95)); tick = surf
 		if not await w(1.4): return
-		pic("mitts_" + D.lang)
+		pic("mitts_" + ("en" if D.lang == "en" else "ru"))
 		if not await says(v, "sea_mitt2", 1.0): return
 	# письмо, которого она ждала семь лет
 	var nv := man(v, 6.6, 4.5); plan("sea", [nv], still(6.5, 1.5, 3.2, 6.6, 1.38, 4.5, 0.95)); tick = surf
@@ -218,14 +218,14 @@ func keeper() -> void:
 	pic("mirror0"); Snd.fx("breath"); if not await w(0.5): return
 	pic("mirror1"); if not await w(0.7): return
 	pic("mirror0"); Snd.duck(0.2); if not await w(2.0): return
-	pic("mitts_" + D.lang); Snd.fx("paper"); if not await says(v, "keep_mitts", 1.4): return
+	pic("mitts_" + ("en" if D.lang == "en" else "ru")); Snd.fx("paper"); if not await says(v, "keep_mitts", 1.4): return
 	Snd.duck(1.0)
 	# она сходит, ты нет
 	if not await dip(func(): var a := inside(v, 0.6); a.way = [Vector2(2.2, 2.0), Vector2(2.5, 3.9)]; a.end = PI; a.spd = 0.8; nv = a; plan("sea", [a, man(Folk.random("H", g.G), 4.4, 5.2, {"tracks": true, "face": 0.0, "fix": true}), man(Folk.random("H", g.G), 6.0, 6.0, {"tracks": true, "face": 0.2, "fix": true})], still(-0.7, 1.6, 4.4, 2.1, 1.25, 1.2, 0.95)); tick = surf): return
 	Snd.fx("door"); if not await w(4.4): return
 	var me := man(who("me", "me"), 2.0, -0.42, {"y": 0.54, "face": 0.0, "fix": true, "still": true}); plan("sea", [me], still(2.7, 1.5, 3.1, 2.0, 1.75, -0.3, 0.8)); tick = surf
 	if not await w(2.0): return
-	nv = man(v, 2.35, 3.5, {"tracks": true, "face": PI, "fix": true}); plan("sea", [nv], still(2.0, 2.05, -0.1, 2.3, 1.3, 3.5, 1.0)); tick = surf; var mz := "z" if D.lang == "ru" else "z_en"; var mx := 1.72 if g.ui.size.x > g.ui.size.y else 1.88; g.hand(mz, Vector3(mx, 2.0, 0.9), 0.0, 1.0, 0.7)
+	nv = man(v, 2.35, 3.5, {"tracks": true, "face": PI, "fix": true}); plan("sea", [nv], still(2.0, 2.05, -0.1, 2.3, 1.3, 3.5, 1.0)); tick = surf; var mz := "z_en" if D.lang == "en" else "z"; var mx := 1.72 if g.ui.size.x > g.ui.size.y else 1.88; g.hand(mz, Vector3(mx, 2.0, 0.9), 0.0, 1.0, 0.7)
 	if not await w(0.8): return
 	for i in 4: g.slide(Vector3(mx + (0.07 if i % 2 else -0.07), 2.0, 0.9), 0.14 if i % 2 else -0.14, 0.26); if not await w(0.28): return
 	if not await says(v, "keep_tea", 1.2): return

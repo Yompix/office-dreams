@@ -6,9 +6,10 @@
 cd "$(dirname "$0")/godot" || exit 1
 G=${GODOT:-/home/user/tools/godot/godot}; O=$(mktemp -d); export G O
 run() { local n="$1"; shift; XDG_DATA_HOME="$O/$n" timeout 400 "$G" --headless --path . ${RES:+--resolution $RES} --fixed-fps 20 -- "$@" > "$O/$n.txt" 2>&1; }; export -f run
+(cd .. && node art/uk.js) || exit 1  # украинский: все фразы переведены, подстановки целы
 run check --tool=check
-printf '%s\n' "wise 21 ru" "kind 5 ru" "cruel 3 en" "random 9 ru" "keeper 21 en" "loop 4 ru" "fake 7 en" "sloppy 12 ru" | xargs -P4 -L1 bash -c 'run "$0-$1" --tool=bot --how=$0 --seed=$1 --lang=$2'
-RES=540x1170 run learn1 --tool=learn --learn=1 --joy=1 --lang=ru & run learn2 --tool=learn --learn=1 --joy=1 --lang=en & run learn3 --tool=learn --learn=1 --joy=1 --lang=en --skip=5 & wait
+printf '%s\n' "wise 21 uk" "kind 5 ru" "cruel 3 en" "random 9 uk" "keeper 21 en" "loop 4 ru" "fake 7 uk" "sloppy 12 ru" | xargs -P4 -L1 bash -c 'run "$0-$1" --tool=bot --how=$0 --seed=$1 --lang=$2'
+RES=540x1170 run learn1 --tool=learn --learn=1 --joy=1 --lang=ru & run learn2 --tool=learn --learn=1 --joy=1 --lang=uk & run learn3 --tool=learn --learn=1 --joy=1 --lang=en --skip=5 & wait
 # живое прохождение: ходит ногами и касается экрана, как игрок; семь ночей с обычных сохранений, до рычага и моря
 # погиб — жмёт «Повторить эту ночь», как игрок (не больше четырёх раз за игру)
 walk() { local d="$O/walk$1" l="$O/walk$1.log" n=0 r=0; mkdir -p "$d"; while [ $n -lt 7 ]; do XDG_DATA_HOME="$d" timeout 260 "$G" --headless --path . --resolution 1280x720 --fixed-fps 30 --disable-render-loop -- --tool=run --log=1 --joy=1 --lang=ru --night=$n --seed=$(($1 + r * 100)) >> "$l" 2>&1

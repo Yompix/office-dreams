@@ -41,7 +41,7 @@ func _draw() -> void:
 	for v: Vector2 in [Vector2(168, 178), Vector2(184, 188), Vector2(203, 180), Vector2(221, 190), Vector2(240, 180), Vector2(256, 190), Vector2(196, 204), Vector2(236, 206)]: _fir(v, 8)
 	for v: Vector2 in [Vector2(28, 82), Vector2(46, 80), Vector2(66, 84)]: _home(v, 7)
 	for v: Vector2 in [Vector2(382, 164), Vector2(400, 168)]: _home(v, 6)
-	_word("ЭЙСМАР" if D.lang == "ru" else "EISMAR", Vector2(74, 214), 24, K); draw_line(Vector2(24, 219), Vector2(124, 219), R, 2.0)
+	_word({"ru": "ЭЙСМАР", "uk": "ЕЙСМАР"}.get(D.lang, "EISMAR"), Vector2(74, 214), 24, K); draw_line(Vector2(24, 219), Vector2(124, 219), R, 2.0)
 	var on := n if n < 4 else 3 if n == 4 else 4; var L := []; for i in 5: L.append(leg(P[i], P[i + 1]))
 	for i in 5: _rail(L[i], K if i < on or i == on and n < 4 else Color(K, 0.55), 2.0)
 	var way: PackedVector2Array = leg(P[3], ST) if n == 4 else leg(ST, P[4]) if n == 5 else L[4].slice(0, 6) if n == 6 else (L[n - 1] if n else PackedVector2Array([P[0], P[0]])); var m := way.size() - 1; var f := k * m; var j := mini(int(f), m - 1); var at := way[j].lerp(way[j + 1], f - j)

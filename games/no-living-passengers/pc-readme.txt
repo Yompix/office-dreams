@@ -1,4 +1,4 @@
-NO LIVING PASSENGERS 0.17 by Yompix Games
+NO LIVING PASSENGERS 0.19 by Yompix Games
 
 Unpack the folder and run NoLivingPassengers.exe. No installation needed.
 If Windows shows a blue "Windows protected your PC" window:
@@ -18,8 +18,32 @@ GAMEPAD
   Left stick to walk, right stick to look
   A: act, X: flashlight, B: back, Start: pause
 
-Language: main menu, "English" / "Русский".
+Language: main menu, the "Language" line. Ukrainian, English, Russian.
 Best with headphones. Contains jump scares.
+
+
+УКРАЇНСЬКОЮ
+
+Розпакуй папку і запусти NoLivingPassengers.exe. Встановлювати нічого не треба.
+Якщо Windows покаже синє вікно «Система захистила ваш комп’ютер»:
+«Докладніше» → «Усе одно запустити». У гри поки немає платного підпису.
+
+КЕРУВАННЯ
+  WASD ............ іти
+  Миша ............ дивитися
+  E / ліва ........ дія
+  F / права ....... ліхтар
+  Пробіл .......... далі в розмові
+  1–9, стрілки .... вибір кнопки, Enter — натиснути
+  Esc ............. пауза
+  F11 ............. вікно / повний екран
+
+ГЕЙМПАД
+  Лівий стік — іти, правий — дивитися
+  A — дія, X — ліхтар, B — назад, Start — пауза
+
+Мова: головне меню, рядок «Мова».
+Краще грати в навушниках. У грі є скримери.
 
 
 ПО-РУССКИ
@@ -42,4 +66,5 @@ Best with headphones. Contains jump scares.
   Левый стик — идти, правый — смотреть
   A — действие, X — фонарь, B — назад, Start — пауза
 
+Язык: главное меню, строка «Язык».
 Лучше играть в наушниках. В игре есть скримеры.

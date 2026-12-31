@@ -37,7 +37,7 @@ func rows() -> Array:
 	var ck: Variant = D.load_k("chk")
 	if sv is Dictionary and int(sv.get("night", 9)) < 7: R.append({"t": D.t("Продолжить"), "id": "cont"})
 	elif ck is Dictionary and int(ck.get("night", 9)) < 7: R.append({"t": D.t("Повторить ночь %d") % (int(ck.night) + 1), "id": "retry"})
-	R.append({"t": D.t("Новая игра"), "id": "new"}); R.append({"t": D.t("Настройки"), "id": "set"}); R.append({"t": D.t("Концовки %d из 7") % n, "id": "ends"}); R.append({"t": D.t("Об игре"), "id": "about"}); R.append({"t": "English" if D.lang == "ru" else "Русский", "id": "lang"}); if not D.mob and not D.web: R.append({"t": D.t("Выход"), "id": "exit"})
+	R.append({"t": D.t("Новая игра"), "id": "new"}); R.append({"t": D.t("Настройки"), "id": "set"}); R.append({"t": D.t("Концовки %d из 7") % n, "id": "ends"}); R.append({"t": D.t("Об игре"), "id": "about"}); R.append({"t": D.t("Язык: Русский"), "id": "lang"}); if not D.mob and not D.web: R.append({"t": D.t("Выход"), "id": "exit"})
 	return R
 func fit() -> void:
 	if list_f == null or not visible: return
@@ -77,7 +77,7 @@ func _pick(i: int) -> void:
 	if id in ["set", "ends", "about"]: open(id)
 	elif id == "resume": close()
 	elif id == "lang":
-		D.cfg.lang = "en" if D.lang == "ru" else "ru"; D.save_cfg(); D.set_lang(D.cfg.lang); D.again = true
+		D.cfg.lang = D.LANGS[(D.LANGS.find(D.lang) + 1) % D.LANGS.size()]; D.save_cfg(); D.set_lang(D.cfg.lang); D.again = true
 		if D.web: JavaScriptBridge.eval("try{localStorage.setItem('nlp-lang','%s')}catch(e){}" % D.lang)
 		await game.ui.fade(true); get_tree().reload_current_scene()
 	elif id == "exit": get_tree().quit()

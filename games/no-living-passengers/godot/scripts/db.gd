@@ -2,7 +2,7 @@ extends Node
 ## Тексты, комнаты, люди, настройки и сохранения.
 var S: Dictionary
 static var lang := "ru"; static var TR := {}; var again := false  # again — сцену перезапустили ради языка, заставка не нужна
-## перевод надписи; ключ — русский текст, таблица в art/ui_en.json
+## перевод надписи; ключ — русский текст, таблицы в art/ui_en.json и art/uk.json
 static func t(s: String) -> String: return TR.get(s, s)
 ## журнал прохождения для помощника-игрока: --log=1. Время считается как у живого человека: чтение и ходьба
 static var lgon := false; static var lgt := 0.0
@@ -25,10 +25,24 @@ func _enter_tree() -> void:
 	W = rj("res://data/world.json"); PEOPLE = rj("res://data/people.json"); PARTS = rj("res://data/parts.json"); SIL = rj("res://data/sil.json")
 	var c = load_k("cfg")
 	if c is Dictionary: cfg.merge(c, true)
-	set_lang(str(args.get("lang", cfg.get("lang", "ru" if OS.get_locale_language() in ["ru", "uk", "be", "kk"] or args.has("tool") else "en"))))
+	set_lang(str(args.get("lang", cfg.get("lang", "ru" if args.has("tool") else guess()))))
 	if web: cfg.win = 0  # полный экран браузер даёт только по щелчку
 
-func set_lang(l: String) -> void: lang = "ru" if l == "ru" else "en"; S = rj("res://data/story.json" if lang == "ru" else "res://data/story_en.json"); TR = {} if lang == "ru" else rj("res://data/ui_en.json")
+const LANGS := ["uk", "en", "ru"]
+func set_lang(l: String) -> void: lang = l if l in LANGS else "en"; S = rj("res://data/story.json" if lang == "ru" else "res://data/story_%s.json" % lang); TR = {} if lang == "ru" else rj("res://data/ui_%s.json" % lang)
+## язык при первом запуске, пока игрок не выбрал сам. Украинский: язык устройства, регион «Украина» или киевский часовой пояс (телефон бывает на русском или английском). Всё узнаём у самого устройства, в сеть не ходим
+func guess() -> String:
+	if web: var w := str(JavaScriptBridge.eval("window.NLP_LANG||''", true)); if w in LANGS: return w
+	return by_place(OS.get_locale(), zone())
+static func by_place(loc: String, z: String) -> String:
+	var l := loc.replace("-", "_").split("_"); if l[0] == "uk" or "UA" in l or z in ["UA", "Europe/Kyiv", "Europe/Kiev", "Europe/Uzhgorod", "Europe/Zaporozhye"]: return "uk"
+	return "ru" if l[0] in ["ru", "be", "kk"] else "en"
+func zone() -> String:
+	if OS.has_feature("android") and Engine.has_singleton("JavaClassWrapper"):
+		var c: Variant = Engine.get_singleton("JavaClassWrapper").wrap("java.util.TimeZone"); var q: Variant = c.getDefault() if c else null; return str(q.getID()) if q else ""
+	if OS.has_feature("windows"): # регион Windows: «Параметры — Язык и регион — Страна»
+		var o := []; if OS.execute("reg", ["query", "HKCU\\Control Panel\\International\\Geo", "/v", "Name"], o) == 0 and not o.is_empty(): return str(o[0]).strip_edges().right(2)
+	return ""
 
 func rj(p: String) -> Variant:
 	if not FileAccess.file_exists(p): return null
