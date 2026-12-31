@@ -149,7 +149,8 @@ var cu_t := -1.0; var cu_r := 0.0; var cu_v := 0.0; var cu_g := 0.0; var cu_h :=
 ## куда идёт кисть с кружкой. Край кружки приходит точно к губам, а кисть встаёт там, где ей велит наклон
 func cup(dt: float, talk: bool, sd: float) -> Vector3:
 	if cu_t < 0.0: cu_t = fposmod(sd * 1.7, 2.6)
-	cu_t += minf(dt, 0.1); if talk and cu_t < 7.4: cu_t = 0.0 # говорит — кружка опущена
+	var c0 := cu_t; cu_t += minf(dt, 0.1); if c0 < 5.35 and cu_t >= 5.35 or c0 < 6.1 and cu_t >= 6.1: slurp("sip" if c0 < 5.6 else "gulp")
+	if talk and cu_t < 7.4: cu_t = 0.0 # говорит — кружка опущена
 	if cu_t > 10.5 + fposmod(sd * 0.9, 3.0): cu_t = 0.0
 	var c := cu_t; var up := 0.0 if c < 2.6 or c > 7.4 else 0.86 if c < 4.9 else 1.0 if c < 6.9 else 0.8
 	var a := (up - cu_r) * 26.0 - cu_v * 9.0; cu_v += a * minf(dt, 0.05); cu_r += cu_v * minf(dt, 0.05) # пружина: ни рывка, ни остановки на полпути
@@ -158,6 +159,8 @@ func cup(dt: float, talk: bool, sd: float) -> Vector3:
 	cu_m = "u" if c > 3.7 and c < 4.7 else "blink" if c > 5.3 and c < 6.7 else "a" if c > 7.1 and c < 7.7 else ""
 	var y := cup_y(-1.0); var r := clampf(cu_r, 0.0, 1.05); var rim := Vector3(-30, 266 - 42, 144).lerp(Vector3(-30, 48, 66), r); rim.z += sin(clampf(r, 0.0, 1.0) * PI) * 34.0 # дугой, чтобы не по пуговицам
 	return Vector3(rim.x, rim.y + 45.0 * y.y, rim.z - 45.0 * y.z)
+func slurp(n: String) -> void: # глоток слышно, если стоишь рядом
+	var c := get_viewport().get_camera_3d(); if c and is_visible_in_tree(): var d := c.global_position.distance_to(global_position); if d < 3.0: Snd.fx(n, 0.0, -5.0 - d * 4.0, 0.94 + randf() * 0.12)
 func cup_y(m: float) -> Vector3: return Vector3(m * 0.05, cos(0.3 * (1.0 - cu_r) + cu_g), -sin(0.3 * (1.0 - cu_r) + cu_g)).normalized()
 
 # ---------- суставы ----------

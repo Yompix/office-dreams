@@ -36,7 +36,7 @@ var guide: Guide
 func _ready() -> void:
 	S = D.S; sc.g = self; randomize(); if D.args.has("seed"): seed(int(D.args.seed))
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	view = TextureRect.new(); view.set_anchors_and_offsets_preset(PRESET_FULL_RECT); view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; view.texture_filter = TEXTURE_FILTER_NEAREST; view.mouse_filter = MOUSE_FILTER_IGNORE; post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); inked = SubViewport.new(); inked.disable_3d = true; inked.render_target_update_mode = SubViewport.UPDATE_ALWAYS; inked.gui_disable_input = true; add_child(inked); w3 = World.new(); inked.add_child(w3); var ink := TextureRect.new(); ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ink.stretch_mode = TextureRect.STRETCH_SCALE; ink.texture_filter = TEXTURE_FILTER_NEAREST; ink.texture = w3.get_texture(); ink.material = post; inked.add_child(ink); view.texture = inked.get_texture(); add_child(view) # гравюру кладём в размере мира, а на большой экран она только растягивается: монитор 4К не грузит видеокарту
+	view = TextureRect.new(); view.set_anchors_and_offsets_preset(PRESET_FULL_RECT); view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; view.texture_filter = TEXTURE_FILTER_NEAREST; view.mouse_filter = MOUSE_FILTER_IGNORE; post = ShaderMaterial.new(); post.shader = load("res://shaders/post.gdshader"); inked = SubViewport.new(); inked.disable_3d = true; inked.render_target_update_mode = SubViewport.UPDATE_ALWAYS; inked.gui_disable_input = true; add_child(inked); w3 = World.new(); inked.add_child(w3); var ink := TextureRect.new(); ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ink.stretch_mode = TextureRect.STRETCH_SCALE; ink.texture_filter = TEXTURE_FILTER_NEAREST; ink.texture = w3.get_texture(); ink.material = post; inked.add_child(ink); ink_r = ink; view.texture = inked.get_texture(); add_child(view) # гравюру кладём в размере мира, а на большой экран она только растягивается: монитор 4К не грузит видеокарту
 	ui = UI.new(); add_child(ui); ui.said.connect(tap_say); ui.menu_pressed.connect(pause); menu = Menu.new(); menu.game = self; add_child(menu)
 	if not D.mob and not D.args.has("joy") and DisplayServer.get_name() != "headless": pc = Pc.new(); pc.g = self; add_child(pc)
 	guide = Guide.new(); guide.g = self; guide.ui = ui; add_child(guide)
@@ -51,12 +51,26 @@ func apply_ori() -> void:
 func fit() -> void:
 	var r := get_tree().root; var s := Vector2(r.size); var land := s.x > s.y * 1.1; var want := (Vector2i(1120, 630) if pc else Vector2i(960, 540)) if land else Vector2i(540, 960)
 	if r.content_scale_size != want: r.content_scale_size = want
-	var q := (330.0 / s.y if land else 270.0 / s.x) * res_k; w3.size = Vector2i(maxi(64, int(s.x * q)), maxi(64, int(s.y * q))); inked.size = w3.size
+	var q := (330.0 / s.y if land else 270.0 / s.x) * res_k; if w3.hi: q = minf(1.0, 900.0 / s.y if land else 620.0 / s.x)
+	for i in bloom.size(): bloom[i].size = Vector2i(maxi(16, int(s.x * q / (4.0 + 4.0 * mini(i, 1)))), maxi(16, int(s.y * q / (4.0 + 4.0 * mini(i, 1))))); var pr: Vector2 = Vector2.ONE / Vector2(bloom[i - 1].size) if i else Vector2.ONE / Vector2(s * q); (bloom[i].get_child(0).material as ShaderMaterial).set_shader_parameter("px", [pr, Vector2(pr.x, 0), Vector2(0, pr.y)][i])
+	w3.size = Vector2i(maxi(64, int(s.x * q)), maxi(64, int(s.y * q))); inked.size = w3.size
 	if ui: ui.fit(); menu.fit()
 ## графика: «авто» сама ищет, где игра идёт плавно; не помогло (экран сам на 30 кадров) — возвращает красоту
 var inked: SubViewport; var pf := {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}
-func gfx(n: int) -> void: w3.quality(n); res_k = [1.0, 0.85, 0.72, 0.58][n]; pf.n = 0; pf.t = -0.7; fit()
-func gfx_cfg() -> void: pf = {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}; gfx([0, 2, 0][int(D.cfg.gfx)])
+var ink_r: TextureRect; var bloom: Array[SubViewport] = []
+func gfx(n: int) -> void:
+	w3.quality(n); res_k = [1.0, 0.85, 0.72, 0.58][maxi(n, 0)]; pf.n = 0; pf.t = -0.7
+	if (n < 0) != (post.shader.resource_path.ends_with("hi.gdshader")): post.shader = load("res://shaders/post_hi.gdshader" if n < 0 else "res://shaders/post.gdshader"); pal_was = ""; gl_was = -1.0
+	view.texture_filter = TEXTURE_FILTER_LINEAR if n < 0 else TEXTURE_FILTER_NEAREST; ink_r.texture_filter = view.texture_filter
+	if n < 0 and bloom.is_empty(): # яркое → четверть размера → размыть вдоль и поперёк
+		for i in 3:
+			var b := SubViewport.new(); b.disable_3d = true; b.gui_disable_input = true; b.render_target_update_mode = SubViewport.UPDATE_ALWAYS; var r := TextureRect.new(); r.set_anchors_and_offsets_preset(PRESET_FULL_RECT); r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.texture_filter = TEXTURE_FILTER_LINEAR; r.texture = w3.get_texture() if i == 0 else bloom[i - 1].get_texture()
+			var m := ShaderMaterial.new(); m.shader = load("res://shaders/bloom.gdshader"); m.set_shader_parameter("part", mini(i, 1)); r.material = m; b.add_child(r); inked.add_child(b); inked.move_child(b, 1 + i); bloom.append(b)
+	elif n >= 0: for b in bloom: b.queue_free()
+	if n >= 0: bloom.clear()
+	else: post.set_shader_parameter("glow", bloom[2].get_texture())
+	fit()
+func gfx_cfg() -> void: pf = {"n": 0, "t": 0.0, "was": 0.0, "bad": 0, "off": false}; gfx([-1 if not (D.web and D.mob) and DisplayServer.get_name() != "headless" and not D.args.has("tool") else 0, 2, 0, -1][int(D.args.get("gfx", D.cfg.gfx))]) # «авто»: сначала красиво; не тянет — шаг вниз
 func perf(dt: float) -> void:
 	if D.cfg.gfx or pf.off or D.args.has("tool") or D.args.has("bot") or not get_window().has_focus(): return
 	var now := Time.get_ticks_usec(); dt = (now - int(pf.get("last", now))) / 1e6; pf.last = now # настоящее время кадра: в _process оно уже срезано до 0,1
@@ -66,6 +80,9 @@ func perf(dt: float) -> void:
 	pf.n += 1; if pf.t < 1.6 or pf.n < 12: return
 	var ms: float = pf.t / pf.n * 1000.0; pf.n = 0; pf.t = 0.0
 	if pf.was > 0.0: pf.bad = pf.bad + 1 if ms > pf.was * 0.94 else 0; pf.was = 0.0
+	if w3.level < 0: # высокая на пробу: не держит плавность — обычная, и больше не пробуем
+		if ms > (25.0 if D.mob else 20.5): gfx(0)
+		return
 	if ms < (31.0 if D.mob else 20.5): return
 	if w3.level == 0: pf.base = ms
 	if pf.bad >= 2: pf.off = true; gfx(0 if ms > float(pf.get("base", ms)) * 0.9 else w3.level); return # не помогло совсем — красота обратно; помогло раньше — так и остаёмся
@@ -90,7 +107,7 @@ func _notification(w: int) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1); perf(dt); mouths(dt); var stopped: bool = ui.modal.visible or menu.visible or guide.block()
 	if clock_on and not stopped and not guide.hold: sec -= dt * rate(); clock_ui()
-	walk_tick(dt, stopped); camera(dt); w3.aim(C); w3.sync(state(), dt); overlay(dt); ambient(dt)
+	walk_tick(dt, stopped); camera(dt); w3.aim(C); clocks(); w3.sync(state(), dt); overlay(dt); ambient(dt)
 	if pal_was != str(w3.R.pal): pal_was = str(w3.R.pal); var p := D.pal(w3.R.pal); for i in 5: post.set_shader_parameter("p%d" % i, p[i])
 	if glitch != gl_was: gl_was = glitch; post.set_shader_parameter("glitch", glitch)
 	glitch = maxf(0.0, glitch - dt * 0.05)
@@ -976,6 +993,14 @@ func night() -> void:
 	if N == 6: await a3.dawn(); return
 	await a3.nora_must()
 	if my == run: await morning()
+## часы в мире: на станции — сколько до отхода в 23:00, в поезде — время ночи; рядом слышно, как тикают
+var tick_s := -1
+func clocks() -> void:
+	var tr := room.begins_with("w") or room == "loco"; w3.now = 82800.0 + T * 25200.0 if tr and not G.is_empty() and shot.is_empty() or resting else 82800.0 - maxf(0.0, sec) if not G.is_empty() and clock_on else 82620.0 + tick_t
+	w3.tick_real = tick_t if tr else -1.0; var i := floori(tick_t if tr else w3.now); if i == tick_s: return
+	tick_s = i; if menu.visible or not shot.is_empty() or not line.is_empty(): return
+	var d := 9.0; for p: Vector3 in w3.clock_at(): d = minf(d, Vector2(p.x - X, p.z - Z).length())
+	if d < 3.2: Snd.fx("tick", 0.0, -9.0 - d * 5.0, 0.94 if i % 2 else 1.0)
 func clock_n() -> void:
 	var m := 23 * 60 + int(T * 420); var c := "%s. %02d:%d0" % [{"w7": D.t("Вагон 7"), "w6": D.t("Ресторан"), "w5": D.t("Багажный"), "w8": D.t("Вагон 8"), "loco": D.t("Паровоз")}[room], m / 60 % 24, m % 60 / 10]; if c != clock_s: clock_s = c; top(c)
 func _night_tick(dt: float) -> void:
@@ -1286,7 +1311,7 @@ func _night_spots() -> Array:
 		if Z > 1.25 or a3.wave.get("post", "") == "stove": pass # из закутка с чаем печку не достать: между ними стенка
 		elif not G.coal and G.heat < 0.3 and not G.used.has("crate"): o.append({"id": "stove", "x": 2.2, "z": 1.66, "y": 0.9, "t": D.t("Сжечь ящик"), "s": D.t("спишут лютов: %d") % mini(5, G.money), "mark": true, "my": 1.75, "go": burn})
 		else: o.append({"id": "stove", "x": 2.2, "z": 1.66, "y": 0.9, "t": D.t("Подбросить угля"), "s": D.t("печка полна") if G.heat > 2.4 else D.t("уголь: %d") % G.coal if G.coal else D.t("угля нет"), "off": not G.coal or G.heat > 2.4, "mark": G.heat < 0.7 or guide.visible and guide.mode == "free", "my": 1.75, "go": _coal})
-		var tea := hold == "tea"; o.append({"id": "desk", "x": 3.6, "z": 3.1, "y": 1.0, "r": 1.5, "t": D.t("Вылить чай") if tea else D.t("Налить чай"), "s": D.t("кружка в руке") if tea else D.t("осталось %d") % G.tea, "off": not tea and not G.tea, "go": _tea})
+		var tea := hold == "tea"; o.append({"id": "desk", "x": 3.6, "z": 3.1, "y": 1.0, "r": 1.5, "t": D.t("Выпить чай") if tea else D.t("Налить чай"), "s": D.t("согреть руки") if tea else D.t("осталось %d") % G.tea, "off": not tea and not G.tea, "go": _tea})
 		if knock_d.is_empty() and not hunting and sc.lure.is_empty() and a3.wave.is_empty() and a3.rnd.is_empty() and T < 0.95: o.append({"id": "rest", "x": 2.3, "z": 0.2, "y": 0.55, "r": 1.5, "pri": 0.05, "t": D.t("Присесть у печки"), "s": D.t("время пойдёт быстрее"), "mark": task_k == "wait" and not alive().any(func(q): return can_help(q.p, q.c)), "my": 1.3, "go": _rest})
 		for i in 4:
 			var c: Dictionary = G.cab[i]; var x := 6.0 + i * 2; if ic == i: continue
@@ -1319,16 +1344,41 @@ func _rest() -> void:
 var resting := false
 func _tea() -> void:
 	var my := run; var at := Vector3(3.5, 0.845, 3.085); await face(3.62, 2.36, at); if my != run: return
-	if hold == "tea": # вылить и поставить стакан
-		hold = ""; await hand("c", at, 0.0, 1.0, 0.3); if my != run: return
-		await slide(at, -0.6, 0.25); if my != run: return
-		Snd.fx("tea"); await wait_s(0.35); if my != run: return
-		await slide(at, 0.0, 0.2); if my == run: await hand("c", at, 1.0, 0.0, 0.3)
-		return
+	if hold == "tea": await _drink(at); return
 	G.tea -= 1; await hand("c", at, 0.0, 1.0, 0.34); if my != run: return
 	swing("tapk", 1.0, 0.15); await swing("tap", 1.0, 0.15); Snd.fx("tea"); w3.burst(at + Vector3(0, 0.1, 0), "snowt", false, Vector3.UP, 5, 0.006); await wait_s(0.75); if my != run: return
 	swing("tapk", 0.0, 0.12); await swing("tap", 0.0, 0.12); await hand("c", at, 1.0, 0.0, 0.3); if my != run: return
-	hold = "tea"; ui.slip(D.t("ЧАЙ"), D.t("Кружка в руке. Отнеси кому-нибудь."))
+	hold = "tea"; ui.slip(D.t("ЧАЙ"), D.t("Кружка в руке. Отнеси кому-нибудь или выпей сам."))
+## выпить самому: подуть, три глотка (чая в стакане всё меньше), выдохнуть, поставить стакан на место
+func _drink(at: Vector3) -> void:
+	var my := run; var L := []; for i in 9: L.append("tea_a%d" % i); L.append("tea_c%d" % i)
+	for j in 3: for i in 5: L.append("tea_t%d%d" % [j, i])
+	var keep := []; for i in L.size(): keep.append(w3.tex(L[i])); if i % 6 == 5: await get_tree().process_frame # картинки — заранее, чтобы рука не дёргалась
+	if my != run: return
+	var p0 := pitch; var pr := {"st": 1.0, "bl": 0.0}; var put := func(n: String, q: float, dy := 0.0) -> void: w3.sip = {"n": n, "q": q, "dy": dy, "st": pr.st, "bl": pr.bl}
+	var go := func(f: Callable, a: float, b: float, s: float) -> void: var tw := create_tween(); tw.tween_method(func(k: float): if my == run: f.call(k), a, b, s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT); await tw.finished
+	var up := func(k: float) -> void: put.call("tea_a%d" % roundi(k * 8.0), k); pitch = lerpf(p0, -0.06, k)
+	await go.call(up, 0.0, 0.62, 0.7); if my != run: return
+	await wait_s(0.5); if my != run: return
+	pr.bl = 1.0; up.call(0.62); Snd.fx("breath", 0.05, -5.0); await wait_s(0.95); if my != run: return # дует на чай, пар сносит
+	pr.bl = 0.0; pr.st = 0.8
+	await go.call(up, 0.62, 1.0, 0.45); if my != run: return
+	for j in 3:
+		pr.st = 0.2 if j < 2 else 0.0; var tilt := func(k: float) -> void: put.call("tea_t%d%d" % [j, roundi(k * 4.0)], 1.0, 0.0); pitch = -0.06 + k * (0.1 + j * 0.05)
+		Snd.fx("sip", 0.12, 0.0, 1.0 - j * 0.04); await go.call(tilt, 0.0, 1.0, 0.5); if my != run: return
+		await wait_s(0.3 + j * 0.12); if my != run: return
+		Snd.fx("gulp", 0.05); if j == 2: Snd.fx("gulp", 0.5, -2.0, 0.93); await wait_s(0.45); if my != run: return
+		var back := func(k: float) -> void: put.call("tea_t%d%d" % [mini(j + 1, 2), roundi(k * 4.0)], 1.0, 0.0); pitch = -0.06 + k * (0.1 + j * 0.05)
+		await go.call(back, 1.0, 0.0, 0.42); if my != run: return
+		if j == 2: break
+		var low := func(k: float) -> void: put.call("tea_t%d0" % (j + 1), 1.0, k * 0.42)
+		await go.call(low, 0.0, 1.0, 0.4); if my != run: return
+		pr.st = 0.65 - j * 0.3; low.call(1.0); await wait_s(0.7); if my != run: return
+		await go.call(low, 1.0, 0.0, 0.4); if my != run: return
+	Snd.fx("breath", 0.1, -3.0); await go.call(func(k: float) -> void: put.call("tea_c%d" % roundi(k * 8.0), k); pitch = lerpf(p0, -0.06, k), 1.0, 0.0, 0.8); if my != run: return
+	hold = ""; w3.sip = {}; Snd.fx("cup", 0.26); await hand("c", at, 0.0, 1.0, 0.3); if my != run: return
+	await hand("c", at, 1.0, 0.0, 0.3); if my != run: return
+	missed = false; ui.slip(D.t("ЧАЙ"), D.t("Руки согрелись. Первый промах фонарём не потратит заряд."))
 func _lock(c: Dictionary, x: float) -> void:
 	var my := run; var at := Vector3(x - 0.4, 0.98, 1.47); G.locks -= 1; await face(x, 0.62, at); if my != run: return
 	await hand("l", at, 0.0, 1.0, 0.34); if my != run: return
@@ -1529,7 +1579,7 @@ func finale() -> void:
 	if G.vera == "vera1": await scare("vera1"); if my == run: ending("fake")
 	if G.vera != "vera7": if my == run and G.vera == "": ending("loop")
 func ending(k: String) -> void:
-	reading = false; Snd.hold = false; aim_l = false; lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); if my != run: return # вышел в меню, пока темнело: сохранение цело
+	reading = false; w3.sip = {}; Snd.hold = false; aim_l = false; lit = false; dim = false; sc.drop(); ui.slip_off(); run += 1; var my := run; on = false; busy = false; talk_p = {}; hunting = false; ui.modal.visible = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.info.visible = false; await ui.fade(true); if my != run: return # вышел в меню, пока темнело: сохранение цело
 	ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.stamp_l.visible = false; zoom = Callable(); Snd.duck(1)
 	Snd.music("sea" if k in ["sea", "keeper"] else "st4"); var seen: Dictionary = D.load_k("ends") if D.load_k("ends") is Dictionary else {}; seen[k] = 1; D.save_k("ends", seen); D.save_k("save", null); end_k = k
 	fin = Finale.new(); await fin.play(self, k); fin = null
@@ -1593,7 +1643,7 @@ func splash() -> void:
 	if not await on_at.call(0.3): return
 	splash_on = false; title()
 func title() -> void:
-	aim_l = false; lit = false; dim = false; reading = false; Snd.hold = false; by_hunt = false; ui.slip_off(); w3.no_prints()
+	aim_l = false; lit = false; dim = false; reading = false; w3.sip = {}; Snd.hold = false; by_hunt = false; ui.slip_off(); w3.no_prints()
 	Snd.gen += 1; run += 1; G = {}; sv = {}; mine = {}; on = false; busy = false; talk_p = {}; hunting = false; clock_on = false; time_up = Callable(); cancel = Callable(); hush(); ui.modal.visible = false; ui.chips_clr(); ui.clr(); ui.bar.visible = false; ui.info.visible = false; ui.stamp_l.visible = false; ui.set_shut(1); ui.fade(false); zoom = Callable(); Snd.duck(1); var L := []; var q := [["zoya", 4.4, 2.5], ["miner", 6.0, 3.0], ["singer", 7.6, 2.5], ["prof", 9.4, 3.2], ["gleb", 11.0, 2.6]]
 	for i in 5: L.append({"key": "t%d" % i, "look": q[i][0], "sd": i + 2, "x": q[i][1], "z": q[i][2], "pose": "stand", "puff": i != 2, "still": i == 2, "tracks": i != 2, "size": 1.0, "p": {}})
 	var sv: Variant = D.load_k("save"); var at: int = clampi(int(sv.get("night", 0)), 0, 6) if sv is Dictionary else 0 # в меню — та станция, до которой доехали

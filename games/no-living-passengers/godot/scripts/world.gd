@@ -35,7 +35,15 @@ var tan_v := 1.0
 var beam_k := 0.0; var lit_was := Vector4(-9, 0, 0, 0); var mats_n := -1
 ## качество: 0 — всё, 1 — чуть мельче, 2 — ещё и без тени от фонаря, 3 — самое лёгкое
 var level := 0
-func quality(n: int) -> void: level = n; beam.shadow_enabled = n < 2; Fig.LOD = [4.5, 3.2, 2.2, 1.6][n]
+var hi := false; var dust: MultiMeshInstance3D
+func quality(n: int) -> void: # −1 — высокая: пыль в свете, сглаженные края
+	hi = n < 0; level = n; beam.shadow_enabled = n < 2; Fig.LOD = 9.0 if hi else [4.5, 3.2, 2.2, 1.6][n]; msaa_3d = Viewport.MSAA_4X if hi else Viewport.MSAA_DISABLED; fine()
+	if hi and dust == null: dust = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Fig.quad(2, 2); mm.instance_count = 420; dust.multimesh = mm; dust.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400)); var dm := ShaderMaterial.new(); dm.shader = load("res://shaders/dust.gdshader"); dust.material_override = dm; dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(dust)
+	if dust: dust.visible = hi
+func fine() -> void:
+	(snow.material_override as ShaderMaterial).set_shader_parameter("fine", hi)
+	if winm: winm.set_shader_parameter("fine", hi)
+var steam: ColorRect; var sip := {} # {n — рисунок, q — насколько поднят, dy — опущен}
 var gore: Gore; var held_n := ""; var held_k := 0.0; var held_y := 0.0; var held_l := 0.0 # что в руке, поднята ли, поворот камеры и отставание кисти
 
 func _ready() -> void:
@@ -89,6 +97,13 @@ func _mesh(ref: Array, t: String) -> void:
 	if t == "fuse": fusem = mi.material_override; palm = false
 
 ## часть на доле пути k: 0 — закрыто, 1 — открыто
+## стрелка часов: h — часовая, m — минутная (шагает раз в полминуты, как вокзальная), s — секундная: щёлкает и чуть отыгрывает назад
+var now := 82620.0; var sec_i := -1
+func hand_k(c: String) -> float:
+	var t := now if tick_real < 0.0 else tick_real; var f := t - floorf(t); var kick := 0.35 * exp(-f * 22.0) * sin(f * 60.0) if f < 0.25 else 0.0
+	return fposmod(now / 43200.0, 1.0) if c == "h" else fposmod((now if tick_real >= 0.0 else floorf(now / 30.0) * 30.0) / 3600.0, 1.0) if c == "m" else fposmod(floorf(t) + kick, 60.0) / 60.0
+var tick_real := -1.0 # в поезде ночь идёт быстрее: минутная стрелка по времени игры, секундная — по настоящему
+func clock_at() -> Array: return movers.keys().filter(func(n): return n.begins_with("cks")).map(func(n): return (movers[n].n as Node3D).global_position)
 func mover(n: String, k: float) -> void:
 	var m: Dictionary = movers[n]; m.k = k; var b := Basis.from_euler(m.r * k); if m.g: b = b.scaled(Vector3(1, maxf(k, 0.001), 1)); m.n.visible = k > 0.01
 	(m.n as Node3D).transform = (m.t as Transform3D) * Transform3D(b, m.p * k)
@@ -136,7 +151,7 @@ func _windows() -> void:
 	for w in R.win:
 		var x: float = w[0]; var z: float = w[4]; var y: float = w[3]; var A := Vector3(x - 0.55, y + 0.06, z); var B := Vector3(x + 0.55, y + 1.0, z)
 		P.append_array([A, Vector3(B.x, A.y, z), B, A, B, Vector3(A.x, B.y, z)])
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = WINDOW; win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); win = MeshInstance3D.new(); win.mesh = m; winm = ShaderMaterial.new(); winm.shader = WINDOW; winm.set_shader_parameter("fine", hi); win.material_override = winm; win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(win)
 
 ## иней на стёклах коридора и на зеркале: перья от краёв к середине; где провели ладонью, чисто, через полминуты затягивает
 var frost: ShaderMaterial; var rubs: PackedVector4Array = []; var rub_i := 0
@@ -176,8 +191,9 @@ func sync(st: Dictionary, dt: float) -> void:
 		if room == "w7" and i == 6 and fmod(time, 11.0) < 0.35 and D.cfg.jit: fl *= 0.35 + 0.6 * randf()
 		if out and i == int(R.get("fire", -1)): fl = 1.25 + 0.3 * sin(time * 11.0) * sin(time * 7.3) + 0.12 * randf()
 		o.light_energy = (1.0 if out else 3.2 if room == "loco" else 0.95) * (1.0 if fixed else pw) * fl
+	if dust and hi: dust.visible = not out
 	if room == "w7" and fusem and palm != bool(st.get("palm", false)): palm = not palm; fusem.set_shader_parameter("tex", tex("fuse2" if palm else "fuse"))
-	heat_v = lerpf(heat_v, st.get("heat", 1.5), minf(1.0, dt * 5.0)); for n: String in movers: var k: float = st.get("mv", {}).get(n, 0.0); if k != movers[n].k: mover(n, k)
+	heat_v = lerpf(heat_v, st.get("heat", 1.5), minf(1.0, dt * 5.0)); for n: String in movers: var k: float = st.get("mv", {}).get(n, 0.0) if not n.begins_with("ck") else hand_k(n[2]); if k != movers[n].k: mover(n, k)
 	if stove: stove.light_energy = clampf(heat_v, 0.0, 1.6) * (0.85 + 0.09 * sin(time * 13.0) + 0.06 * sin(time * 7.3))
 	if stove: # огонь виден: чем меньше жара, тем он ниже; погасла печка — темно
 		var ht := clampf(heat_v, 0.0, 1.6) / 1.6; fire.visible = ht > 0.01; fire.scale = Vector3(1.0, (0.3 + 0.7 * ht) * (1.0 + 0.09 * sin(time * 11.0) + 0.07 * sin(time * 6.1)), 0.6)
@@ -216,6 +232,13 @@ func sync(st: Dictionary, dt: float) -> void:
 	if not gb.is_empty() and gore == null: gore = Gore.new(); held.get_parent().add_child(gore)
 	if gore: gore.sync(gb, Vector2(size), size.y / 2.0 / tan_v, cam.rotation.x, cam.rotation.z, float(gb.get("lit", 1.0)), time)
 	if gore and gb.is_empty(): gore.queue_free(); gore = null # картинки большие: держим в памяти только на время сцены
+	if not sip.is_empty(): # пьёт сам: от «стакан в руке» (q = 0) до губ (q = 1), точка схода листа (0.8, 0.2) едет к середине экрана
+		var s := Vector2(size); var u := minf(s.x, s.y) * 0.41; var q: float = sip.q; var v0 := Vector2(s.x * (0.45 if s.x > s.y else 0.36) + 0.5 * u, s.y - 1.65 * u); var v := v0.lerp(s / 2.0, q) + Vector2(0, (float(sip.get("dy", 0.0)) - (0.5 * q if s.x > s.y else 0.0)) * u + sin(time * 1.5) * 0.004 * s.y)
+		held.visible = true; held.texture = tex(sip.n); held.size = Vector2(2.5, 2.6) * u; held.position = v - Vector2(0.8, 0.2) * u; held_n = "tea"; held_k = 1.0; (held.material as ShaderMaterial).set_shader_parameter("lit", 0.8 if pw > 0.5 else 0.5)
+		if steam == null: steam = ColorRect.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/steam.gdshader"); steam.material = sm; held.get_parent().add_child(steam)
+		var gy := lerpf(1.02, 0.72, q) # край стакана на листе
+		steam.size = Vector2(1.5, 1.5) * u; steam.position = v + Vector2(lerpf(0.1, 0.0, q), gy) * u - Vector2(0.75, 1.42) * u; var sk := steam.material as ShaderMaterial; var st0: float = sk.get_shader_parameter("k") if sk.get_shader_parameter("k") != null else 0.0; sk.set_shader_parameter("k", move_toward(st0, float(sip.get("st", 0.0)), dt * 1.6)); var bl0: float = sk.get_shader_parameter("blow") if sk.get_shader_parameter("blow") != null else 0.0; sk.set_shader_parameter("blow", move_toward(bl0, float(sip.get("bl", 0.0)), dt * 2.5)); return
+	if steam: steam.queue_free(); steam = null
 	var h: String = st.get("hold", ""); held.visible = h != ""; if h != held_n: held_n = h; held_k = 0.0
 	held_k = minf(1.0, held_k + dt * 3.5); var cy := cam.rotation.y; held_l = lerpf(held_l, clampf(wrapf(cy - held_y, -PI, PI) / maxf(dt, 0.001) * 0.03, -0.06, 0.06), minf(1.0, dt * 9.0)); held_y = cy # рука поднимается снизу и чуть отстаёт от поворота
 	if h != "":

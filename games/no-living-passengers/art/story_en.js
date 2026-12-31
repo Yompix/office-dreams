@@ -199,7 +199,7 @@ window.STORY_EN = {
         ["The headlights stay on so people can find me. Three did yesterday. A fourth stood in the beam, then went back.", "Drove a woman to Stille last week. Shovel, flask on her knees. Have a sip, I say. She says it's not for her.", "She talked about her dog the whole way. That dog's name made me hungry."]] },
   ],
   spots: [
-    ["Calendar under the clock", "The clock has stopped at four. The calendar under it says Friday, 12 January. The date is right. But today is Sunday, and the page has gone yellow."],
+    ["Calendar under the clock", "The clock keeps perfect time. The calendar under it doesn't: Friday, 12 January. The date is right. But today is Sunday, and the page has gone yellow."],
     ["Tally board", "Everyone who goes down the mine hangs up a tag. There are seventeen, all brass. The eighteenth is cut from a tin lid, scratched with a nail: “N. Vane”."],
     ["Sled by the woodpile", "An old woman lies under the sacking, a pillow under her head, her hair combed. There are tufts of fur on her dress, as if she'd been wearing something over it."],
     ["Logbook in the hut", "“15.01.56. Train 613. Not in timetable, let through.” “15.01.57. Train 613. Not in timetable, let through.” Today, the ink still wet: “Train 613. Conductor reading the logbook.”"],
