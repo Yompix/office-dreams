@@ -52,24 +52,41 @@ func card() -> void:
 	var e: Label = g.ui._lab(int(s.y * 0.062), UI.CREAM, true); e.text = t_.free + "\nyompix.github.io/studio/nlp"; e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; top.add_child(e); e.reset_size(); e.position = Vector2((s.x - e.size.x) / 2, s.y * 0.875 - e.size.y / 2); e.modulate.a = 0; e.create_tween().tween_property(e, "modulate:a", 1.0, 0.3)
 
 ## --- веб-камера ---
-class Phones extends Control: # наушники с микрофоном поверх головы: чашки по бокам, дуга через шапку
-	var at := Vector2.ZERO; var k := 1.0
-	func p(x: float, y: float) -> Vector2: return at + Vector2(x, y) * k
-	func _draw() -> void:
-		var I := Color("#120c0a"); var R := Color("#c8321e"); var C := Color("#f0d8a4"); var A := PackedVector2Array(); for i in 41: var z := PI + PI * i / 40.0; A.append(p(cos(z) * 138, sin(z) * 262))
-		draw_polyline(A, I, 34 * k); draw_polyline(A, R, 20 * k); var M := PackedVector2Array([p(-140, 50), p(-122, 118), p(-58, 140)])
-		for s: float in [-1.0, 1.0]:
-			var x := 140.0 * s; draw_rect(Rect2(p(x - 33, -62), Vector2(66, 128) * k), I); draw_rect(Rect2(p(x - 24, -53), Vector2(48, 110) * k), R); draw_rect(Rect2(p(x - 12, -32), Vector2(24, 68) * k), I); draw_rect(Rect2(p(x - 5, -20), Vector2(10, 44) * k), C)
-		draw_polyline(M, I, 18 * k); draw_polyline(M, C, 7 * k); draw_circle(p(-50, 142), 20 * k, I); draw_circle(p(-50, 142), 11 * k, R)
-var ph: Phones
+## Наушники с микрофоном: настоящие объёмные детали на голове (ребёнок Fig.head), поэтому едут, дышат и темнеют вместе с ней. Единицы — точки рисунка головы: 0,0 — лицо, y вниз
+func tube(P: Array, R: Array, grow: float, sides := 14) -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var ring: Array = []
+	for i in P.size():
+		var d: Vector3 = ((P[mini(i + 1, P.size() - 1)] as Vector3) - (P[maxi(i - 1, 0)] as Vector3)).normalized(); var u := d.cross(Vector3.BACK if absf(d.z) < 0.9 else Vector3.UP).normalized(); var v := d.cross(u); var row: Array = []
+		for k in sides + 1: var z := TAU * k / sides; var n := u * cos(z) + v * sin(z); row.append([((P[i] as Vector3) + n * (R[i] + grow)) * Fig.K, n, Vector2(k * 0.12, i * 0.12)])
+		ring.append(row)
+	for i in P.size() - 1:
+		for k in sides:
+			for q: Array in [ring[i][k], ring[i + 1][k], ring[i][k + 1], ring[i][k + 1], ring[i + 1][k], ring[i + 1][k + 1]]: st.set_color(Color.BLACK); st.set_normal(q[1]); st.set_uv(q[2]); st.add_vertex(q[0])
+	return st.commit()
+var wear: Array[ShaderMaterial] = []; var worn: Node3D
+func part(t: String, P: Array, R: Array, rim := 2.6) -> void:
+	var m := MeshInstance3D.new(); m.mesh = tube(P, R, 0.0); var q := Fig.mat(g.w3.tex(t)); m.material_override = q; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; worn.add_child(m); wear.append(q)
+	var e := MeshInstance3D.new(); e.mesh = tube(P, R, rim); var b := ShaderMaterial.new(); b.shader = Solid.EDGE; b.set_shader_parameter("w", 0.0); e.material_override = b; e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; worn.add_child(e)
+func wear_phones(f: Fig) -> void:
+	worn = Node3D.new(); f.head.add_child(worn); wear.clear(); var A: Array = []; var R: Array = []
+	for i in 29: var z := PI * i / 28.0; A.append(Vector3(-cos(z) * BAND.x, sin(z) * BAND.y + BAND.z, 0)); R.append(5.0)
+	part("red", A, R)
+	for s: float in [-1.0, 1.0]:
+		var X := func(x: float) -> Vector3: return Vector3(s * x, BAND.z - 4, 2)
+		part("dark", [X.call(EAR - 9), X.call(EAR - 8), X.call(EAR), X.call(EAR + 1)], [0.1, 21.0, 21.0, 0.1]); part("red", [X.call(EAR), X.call(EAR + 1), X.call(EAR + 9), X.call(EAR + 14), X.call(EAR + 15)], [0.1, 24.0, 24.0, 18.0, 0.1])
+	var M: Array = []; var a := Vector3(-EAR - 6, BAND.z - 22, 12); var b := Vector3(-EAR - 2, -30, 46); var d := Vector3(-31, -25, 62)
+	for i in 13: var k := i / 12.0; M.append(a.lerp(b, k).lerp(b.lerp(d, k), k))
+	var W: Array = []; W.resize(13); W.fill(2.0); part("bone", M, W, 1.6); part("red", [d + Vector3(-5, 0, 0), d + Vector3(-4, 0, 0), d, d + Vector3(6, 0, 0), d + Vector3(7, 0, 0)], [0.1, 4.5, 6.0, 4.5, 0.1], 1.6)
+const BAND := Vector3(64, 105, 20); const EAR := 54.0
 func cam(more := [], st := {}, o := {}) -> Dictionary:
-	her = man("f01", 4.1, 2.3, {"still": true}.merged(o)); ph = Phones.new(); ph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); top.add_child(ph); top.move_child(ph, 0); ph.k = g.ui.size.x / 1920.0; ph.at = Vector2(945, 590) * ph.k; return shot("w7", [her] + more, func(t): return c(3.05, 1.55, 1.75, atan2(1.05, 0.55), 0.0, 0.62), {"doors": {0: 1.0}}.merged(st, true))
-## она чуть покачивается, как живой человек у экрана; наушники едут вместе с головой (1423 точки кадра на метр)
+	her = man("f01", 4.1, 2.3, {"still": true}.merged(o)); return shot("w7", [her] + more, func(t): return c(3.05, 1.55, 1.75, atan2(1.05, 0.55), 0.0, 0.62), {"doors": {0: 1.0}}.merged(st, true))
+## она чуть покачивается, как живой человек у экрана
 func _process(_d: float) -> void:
-	if her.is_empty() or ph == null: return
-	var t := Engine.get_process_frames() / 30.0; var d := 0.011 * sin(t * 1.256) + 0.005 * sin(t * 3.14); var a := atan2(1.05, 0.55); her.x = 4.1 + cos(a) * d; her.z = 2.3 - sin(a) * d
-	ph.at = Vector2(945 + d * 1423 * SIDE, 590) * ph.k; ph.queue_redraw()
-const SIDE := 1.0
+	if her.is_empty(): return
+	var t := Engine.get_process_frames() / 30.0; var d := 0.012 * sin(t * 1.1); var a := atan2(1.05, 0.55); her.x = 4.1 + cos(a) * d; her.z = 2.3 - sin(a) * d
+	var f: Fig = g.w3.figs.get(her.key); if f == null: return
+	if not is_instance_valid(worn) or worn.get_parent() != f.head: wear_phones(f)
+	for m in wear: for k in ["amb", "fog", "gain"]: m.set_shader_parameter(k, f.hm.get_shader_parameter(k))
 func cam_calm() -> void: cam()
 func cam_shock() -> void: cam([], {}, {"act": "shield"})
 func cam_final() -> void:
