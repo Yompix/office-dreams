@@ -1,7 +1,7 @@
 extends Node
 ## Трейлер: сцены по отдельности, каждая ровно своей длины. --tool=trailer --seg=имя [--joy=1]; собирает art/trailer.py
 var LEN := {"hook": 3.3, "splash": 5.4, "perron": 6.0, "docs": 6.0, "checks": 5.8, "stamps": 2.9, "black": 2.6, "car": 6.0, "hunt": 7.0, "frozen": 3.0, "knock": 3.0, "scare": 1.4, "title": 8.0, "thumb": 1.5, "menu": 13.5, "voices": 27.0}
-var g: Node; var land := true; var top := CanvasLayer.new(); var veil := ColorRect.new(); var fr_n := 0
+var g: Node; var land := true; var top := CanvasLayer.new(); var veil := ColorRect.new(); var fr_n := 0; var capw := 1.0; var capx := 0.5 # сколько ширины свободно для подписей и где их середина (слева может стоять чат)
 func w(s: float) -> void: await get_tree().create_timer(s).timeout
 func man(id: String, x: float, z: float, o := {}) -> Dictionary: return g.man({"look": id, "sd": 3 + id.hash() % 5, "id": id, "g": "f" if id[0] in ["f", "v", "z", "w", "n"] else "m", "name": ""}, x, z, o)
 func shot(r: String, L: Array, cam: Callable, st := {}) -> Dictionary: g.set_shot({"room": r, "wide": true, "actors": L, "st": st, "cam": cam}); g.cut = true; return st
@@ -10,8 +10,8 @@ func c(x: float, y: float, z: float, ya: float, pi: float, fov: float) -> Dictio
 func cap(t: String, dur: float, at := 0.8, red := "") -> void:
 	var s: Vector2 = g.ui.size; var p := Paper.new("tk", 14); var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.autowrap_mode = TextServer.AUTOWRAP_OFF; r.scroll_active = false
 	r.add_theme_font_override("normal_font", g.ui.head); var fs := 50 if land else 46; r.add_theme_font_size_override("normal_font_size", fs); r.add_theme_color_override("default_color", UI.INK); r.text = t if red == "" else t.replace(red, "[color=#8c2415]%s[/color]" % red); p.add_child(r); top.add_child(p); await get_tree().process_frame; p.reset_size()
-	if p.size.x > s.x - 36: r.add_theme_font_size_override("normal_font_size", int(fs * (s.x - 56) / p.size.x)); await get_tree().process_frame; p.reset_size()
-	p.position = Vector2((s.x - p.size.x) / 2, s.y * at - p.size.y / 2); p.pivot_offset = p.size / 2; p.rotation = -0.012; var x := p.position.x; p.position.x = -p.size.x - 30; Snd.fx("paper", 0, -4)
+	if p.size.x > s.x * capw - 36: r.add_theme_font_size_override("normal_font_size", int(fs * (s.x * capw - 56) / p.size.x)); await get_tree().process_frame; p.reset_size()
+	p.position = Vector2(s.x * capx - p.size.x / 2, s.y * at - p.size.y / 2); p.pivot_offset = p.size / 2; p.rotation = -0.012; var x := p.position.x; p.position.x = -p.size.x - 30; Snd.fx("paper", 0, -4)
 	var tw := p.create_tween(); tw.tween_property(p, "position:x", x, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(p, "position:x", x + 10, maxf(0.05, dur - 0.38)); tw.tween_property(p, "position:x", s.x + 40, 0.16).set_ease(Tween.EASE_IN); tw.tween_callback(p.queue_free)
 func run(tool: Node) -> void:
 	g = tool.game; tool.add_child(self); var seg: String = D.args.get("seg", "splash"); seed(int(D.args.get("seed", "11"))); D.cfg.mus = 0 if seg != "voices" else 4; D.cfg.snd = 5; D.cfg.voi = 5 if seg != "voices" else 4; D.cfg.big = 0; D.cfg.scare = 1; Snd.apply()
