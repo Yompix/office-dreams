@@ -17,6 +17,8 @@ func _ready() -> void:
 		"anim": var an: Node = load("res://dev/anim.gd").new(); add_child(an); an.run(self)
 		"check": load("res://dev/check.gd").new().run(self)
 		"lines": var ln: Node = load("res://dev/lines.gd").new(); add_child(ln); ln.run(self)
+		"babble": load("res://dev/babble.gd").new().run(self)
+		"babt": var bt: Node = load("res://dev/babt.gd").new(); add_child(bt); bt.run(self)
 		"vtest": var vt: Node = load("res://dev/vtest.gd").new(); add_child(vt); vt.run(self)
 		"twitch": var tq: Node = load("res://dev/twitch.gd").new(); add_child(tq); tq.run(self)
 		"langt": var lt: Node = load("res://dev/langt.gd").new(); get_tree().root.add_child.call_deferred(lt); lt.run.call_deferred()

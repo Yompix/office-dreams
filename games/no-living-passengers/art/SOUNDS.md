@@ -7,7 +7,7 @@
 IA=<папка с записями archive.org> OGA=<папка с наборами OpenGameArt> VSCO=<VSCO 2 CE> OUT=godot/snd python3 -I art/sounds.py [имена]
 ```
 
-`art/bake.js snd` эти файлы не трогает: он печёт только слоги голоса.
+`art/bake.js snd` эти файлы не трогает. Речь тех, у кого нет озвучки, — `voice/babble.py` (см. `voice/README.md`).
 
 ## archive.org
 

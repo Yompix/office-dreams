@@ -1,5 +1,5 @@
 extends Node
-## Звук: музыка с плавной сменой, эффекты, речь «слогами» — один ход времени ведёт голос, текст и рот.
+## Звук: музыка с плавной сменой, эффекты, речь (записи или выдуманный язык) — один ход времени ведёт голос, текст и рот.
 const VOW := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "y", "и": "i", "й": "i", "і": "i", "ї": "i", "є": "e", "a": "a", "o": "o", "u": "u", "e": "e", "i": "i", "y": "i"}
 const VIS := {"а": "a", "я": "a", "о": "o", "ё": "o", "у": "u", "ю": "u", "э": "e", "е": "e", "ы": "i", "и": "i", "й": "i", "і": "i", "ї": "i", "є": "e", "ґ": "k", "м": "m0", "п": "m0", "б": "m0", "ф": "f", "в": "f", "с": "s", "з": "s", "ц": "s", "ч": "s", "ш": "s", "щ": "s", "ж": "s", "л": "l", "н": "l", "т": "l", "д": "l", "р": "l", "к": "k", "г": "k", "х": "k", "a": "a", "o": "o", "u": "u", "e": "e", "i": "i", "y": "i", "m": "m0", "p": "m0", "b": "m0", "f": "f", "v": "f", "w": "u", "s": "s", "z": "s", "c": "s", "j": "s", "l": "l", "n": "l", "t": "l", "d": "l", "r": "l", "k": "k", "g": "k", "q": "k", "x": "k", "h": "k"}
 const VARY := {"step": 4, "snow": 4, "paper": 4, "boot": 2, "knock": 2, "breath": 2}
@@ -8,8 +8,7 @@ var mus: Array[AudioStreamPlayer] = []
 var vo: Array[AudioStreamPlayer] = []
 var cur := ""
 var mi := 0
-var bank: PackedByteArray
-var ix: Dictionary
+var bank: PackedByteArray; var ix := {}; var last := {} # выдуманная речь: voices/babble.bin и .json (voice/babble.py, dev/babble.gd)
 var cache := {}
 var duck_k := 1.0; var talk_k := 1.0; var live := false
 var tw: Tween; var hold := false; var gen := 0
@@ -22,7 +21,7 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
 	for i in 14: pool.append(_pl("Fx"))
 	for i in 2: mus.append(_pl("Music")); vo.append(_pl("Voice")); probe.append(_pl("Voice"))
-	bank = FileAccess.get_file_as_bytes("res://data/voice.bin"); ix = D.rj("res://data/voice.json")
+	bank = FileAccess.get_file_as_bytes("res://voices/babble.bin"); var bj: Variant = D.rj("res://voices/babble.json"); ix = bj if bj is Dictionary else {}
 	apply()
 	if OS.has_feature("web"): # вкладку спрятали — тишина, вернулись — звук
 		vis = JavaScriptBridge.create_callback(func(_a): AudioServer.set_bus_mute(0, bool(JavaScriptBridge.eval("document.hidden", true)))); JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", vis)
@@ -88,52 +87,53 @@ func duck(k: float) -> void:
 
 ## Возвращает {ev: [[время, буква, рот]…], dur}. Рот и текст идут по тому же времени, что и голос.
 func speak(text: String, v: Dictionary) -> Dictionary:
-	var ev := []; var t := 0.0; var buf := PackedByteArray(); var L := text.to_lower(); var g: String = v.get("g", "m"); if v.get("old", false): g = "d" if g == "m" else "b" # дед и бабушка
-	var ps: float = v.get("pitch", 1.0); var k := 0; var n := L.length(); var quest := L.strip_edges().ends_with("?"); var mute: bool = v.get("mute", false); var P: Array[AudioStreamPlayer] = probe if v.get("probe", false) else vo
+	var ev := []; var t := 0.0; var L := text.to_lower(); var n := L.length(); var P: Array[AudioStreamPlayer] = probe if v.get("probe", false) else vo
 	for i in n:
-		var c := L[i]; var id := ""; var vis: String = VIS.get(c, ""); var gap := 0.0
-		var nx := L[i + 1] if i + 1 < n else " "; var pv := L[i - 1] if i else " "
-		if c == "e" and i > 1 and not (nx >= "a" and nx <= "z") and pv >= "a" and not VOW.has(pv) and L[i - 2] >= "a" or c == pv and c >= "a" and c <= "z": ev.append([t, i, vis]); continue # немая e и двойные буквы
-		if VOW.has(c):
-			k += 1; var p := float(i) / n; var pi := 2 if k % 3 else 3
-			if p > 0.7 and not quest: pi -= 1
-			if p > 0.85 and quest: pi = 4
-			if p > 0.92 and not quest: pi = 0
-			id = g + VOW[c] + str(pi)
-		elif c in "сзцszc": id = "xs"
-		elif c in "шщчжj": id = "xh"
-		elif c in "кгґхkgqxh": id = "xk"
-		elif c in "тпtp": id = "xt"
-		elif c in "фf": id = "xf"
-		elif c in "мнлрвбдйmnlrvbdw": id = g + "n"
-		elif c in "0123456789": id = g + ("a2" if i % 2 else "i2"); vis = "a" if i % 2 else "i"
-		elif c in ".!?…": gap = 0.24 if i + 1 < n and L[i + 1] in " \n" else 0.06; vis = "m0"
-		elif c in ",:;—": gap = 0.12; vis = "m0"
-		elif c == " ": gap = 0.022
-		else: gap = 0.015
-		ev.append([t, i, vis])
-		if id != "":
-			var q: Array = ix[id]; var a := int(q[0]) * 2; var ln := int(q[1]) * 2
-			if VOW.has(c): ln = int(ln * 0.94) & ~1
-			if not mute: buf.append_array(bank.slice(a, a + ln))
-			t += ln / 44100.0 / ps
-		else:
-			var z := int(gap * 22050.0) * 2; var e := PackedByteArray(); e.resize(z)
-			if not mute: buf.append_array(e)
-			t += z / 44100.0 / ps
-	var r := {} if mute else recorded(text, v)
-	if not r.is_empty(): # рот и буквы идут по живой записи: где тишина, рот закрыт
-		var pp: float = r.pp; var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m; var x := int(e[0] * 25.0); e[0] /= pp; if x < r.env.length() and r.env[x] == "0": e[2] = "m0"
-		live = true; P[0].stream = r.w; P[0].pitch_scale = pp; P[0].volume_db = 2.0; P[0].play()
-		if v.get("odd", false): P[1].stream = r.w; P[1].pitch_scale = pp * 0.985; P[1].volume_db = -9.0; P[1].play()
-		return {"ev": ev, "dur": r.dur / pp}
-	if not mute and buf.size() > 0:
-		var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = 22050; w.data = buf
-		live = false; P[0].stream = w; P[0].pitch_scale = ps; P[0].volume_db = 0.0; P[0].play()
-		if v.get("odd", false): P[1].stream = w; P[1].pitch_scale = ps * 1.018; P[1].volume_db = -3.0; P[1].play()  # у попутчика голос чуть двоится
-	return {"ev": ev, "dur": t}
+		var c := L[i]; var vs: String = VIS.get(c, ""); var s := 0.015; var nx := L[i + 1] if i + 1 < n else " "; var pv := L[i - 1] if i else " "
+		if c == "e" and i > 1 and not (nx >= "a" and nx <= "z") and pv >= "a" and not VOW.has(pv) and L[i - 2] >= "a" or c == pv and c >= "a" and c <= "z": ev.append([t, i, vs]); continue # немая e и двойные буквы
+		if VOW.has(c): s = 0.092
+		elif c in "мнлрвбдйmnlrvbdw": s = 0.055
+		elif c in "0123456789": s = 0.092; vs = "a" if i % 2 else "i"
+		elif c in ".!?…": s = 0.24 if i + 1 < n and nx in " \n" else 0.06; vs = "m0"
+		elif c in ",:;—": s = 0.12; vs = "m0"
+		elif c == " ": s = 0.022
+		elif vs != "" or c >= "a" and c <= "z": s = 0.046
+		ev.append([t, i, vs]); t += s
+	if v.get("mute", false): t /= float(v.get("pitch", 1.0)); for e in ev: e[0] /= float(v.get("pitch", 1.0))
+	if v.get("mute", false) or n == 0: return {"ev": ev, "dur": t}
+	var r := recorded(text, v)
+	if r.is_empty(): r = babble(L, v, ev, t)
+	else: var m: float = r.dur / maxf(t, 0.01); for e in ev: e[0] *= m
+	if r.is_empty(): return {"ev": ev, "dur": t}
+	var pp: float = r.pp; for e in ev: var x := int(e[0] * 25.0); e[0] /= pp; if x < r.env.length() and r.env[x] == "0": e[2] = "m0" # рот идёт по живой записи: где тишина, закрыт
+	live = true; P[0].stream = r.w; P[0].pitch_scale = pp; P[0].volume_db = 2.0; P[0].play()
+	if v.get("odd", false): P[1].stream = r.w; P[1].pitch_scale = pp * 0.985; P[1].volume_db = -9.0; P[1].play() # у попутчика голос чуть двоится
+	return {"ev": ev, "dur": r.dur / pp}
 
-## записанные голоса: voices/<язык>.json {ключ: [длина, громкость по 25 знаков в секунду]}, файлы voices/<язык>/<ключ>.ogg. Нет записи — говорит слогами
+## Речь на выдуманном языке: живые голоса говорят слогами. Каждому куску текста (до знака препинания) — фраза того же вида и похожей длины; буквы куска идут вместе с ней.
+## Виды: a b c — короткая, средняя, длинная, q вопрос, w восклицание, z «не живой». Куски сжаты QOA, кадры по 5120 отсчётов не зависят друг от друга, поэтому их можно просто сложить подряд
+func babble(L: String, v: Dictionary, ev: Array, all: float) -> Dictionary:
+	var id: String = v.get("id", ""); var g: String = v.get("g", "m"); if not ix.has(id): id = g + "4" if v.get("old", false) else "%s%d" % [g, absi(id.hash()) % 3 + 1]
+	if not ix.has(id) or bank.is_empty(): return {}
+	var cut := [0]; var n := L.length(); var c0 := 0
+	for i in n: # режем по знакам, длинное без знаков — по пробелу
+		if L[i] in ".!?…,:;—" and i - c0 > 4 and n - i > 4 and L[i + 1] == " " or L[i] == " " and i - c0 > 42 and n - i > 12: cut.append(i + 1); c0 = i + 1
+	cut.append(n); var data := PackedByteArray(); var env := ""; var tot := 0; var tm := []
+	for j in cut.size() - 1:
+		var part := L.substr(cut[j], cut[j + 1] - cut[j]).strip_edges(); var k := "z" if v.get("odd", false) else "q" if part.ends_with("?") else "w" if part.ends_with("!") else ""; var want := part.length() / 13.0; var C := []
+		for q: String in ([k] if k != "" else ["a", "b", "c"]): C.append_array(ix[id].get(q, []))
+		if C.is_empty(): return {}
+		C.sort_custom(func(a, b): return absf(a[2] - want) + (9.0 if a[0] in last.get(id, []) else 0.0) < absf(b[2] - want) + (9.0 if b[0] in last.get(id, []) else 0.0))
+		var c: Array = C[randi() % mini(2, C.size())]; var H: Array = last.get(id, []); H.append(c[0]); if H.size() > (2 if k != "" else 6): H.pop_front()
+		last[id] = H; tm.append([tot / 24000.0, c[2]]); data.append_array(bank.slice(int(c[0]), int(c[0]) + int(c[1]))); var x := int(tot * 25.0 / 24000.0); env = env.left(x).rpad(x, "0") + str(c[3]); tot += int(c[1]) / 2072 * 5120
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_QOA; w.mix_rate = 24000; var hd := PackedByteArray([0x71, 0x6f, 0x61, 0x66, tot >> 24 & 255, tot >> 16 & 255, tot >> 8 & 255, tot & 255]); hd.append_array(data); w.data = hd
+	var T := ev.map(func(e): return e[0]); T.append(all)
+	for e in ev:
+		var j := 0; while e[1] >= cut[j + 1]: j += 1
+		var a: float = T[cut[j]]; var b: float = T[cut[j + 1]]; e[0] = tm[j][0] + (e[0] - a) / maxf(b - a, 0.01) * tm[j][1]
+	return {"w": w, "dur": tot / 24000.0, "env": env, "pp": 0.95 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.1}
+
+## записанные голоса: voices/<язык>.json {ключ: [длина, громкость по 25 знаков в секунду]}, файлы voices/<язык>/<ключ>.ogg. Нет записи — говорит на выдуманном языке, babble()
 var rec := {}; var rec_l := ""
 static func vkey(id: String, text: String) -> String: return (id + "|" + text).md5_text().left(12)
 func recorded(text: String, v: Dictionary) -> Dictionary:
@@ -163,7 +163,7 @@ func _crowd(k: String, v: Dictionary) -> Dictionary:
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.NLPS=(window.NLPS||0)+1", true)
 	return {"w": w, "dur": float(c[0]), "env": str(c[1]), "pp": 1.0 if str(c[2]).length() != 2 else clampf(0.955 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.09, 0.95, 1.05)}
 func _crowd_list() -> void: var p := "res://voices/ru_crowd.json"; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else null; crowd = j if j is Dictionary else {"v": {}, "k": {}}
-## в браузере голоса догружаются по одному, пока человек уже играет: кусками по 2 МБ, после обрыва — с того же места. Первым — тот, кто сейчас говорит. Пока голоса нет, пассажир говорит слогами
+## в браузере голоса догружаются по одному, пока человек уже играет: кусками по 2 МБ, после обрыва — с того же места. Первым — тот, кто сейчас говорит. Пока голоса нет, пассажир говорит на выдуманном языке
 func fetch(first := "") -> void:
 	if first != "": web_want = first
 	if not OS.has_feature("web") or D.lang != "ru" or web_v != "" or D.cfg.voi == 0: return
