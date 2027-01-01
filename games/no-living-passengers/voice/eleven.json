@@ -1,5 +1,5 @@
 {
- "_": {"модель": "eleven_v4", "чистые записи": "ElevenLabs, flow 7zqOtdsCAZbaQ2iWklpk", "параметры": {"language_code": "ru"}, "важно": "Голоса из общей библиотеки ElevenLabs: voice_id один и тот же в любом аккаунте. Менять голос персонажу нельзя, если не переписываются сразу все его реплики."},
+ "_": {"модель": "eleven_v4", "чистые записи": "ElevenLabs: первые 24 роли — flow 7zqOtdsCAZbaQ2iWklpk (первый аккаунт), ещё 9 — flow 0PtYWl9p8hbiN3Xvjwj7 (второй)", "параметры": {"language_code": "ru"}, "важно": "Голоса из общей библиотеки ElevenLabs: voice_id один и тот же в любом аккаунте. Менять голос персонажу нельзя, если не переписываются сразу все его реплики."},
  "radio": {"кто": "Рация, диспетчер", "voice_id": "TUQNWEvVPBLzMBSVDPUA", "имя": "Alex Bell - News Broadcasting / Multilingual", "теги": "[tired] [dryly] [grimly]; приманка [flat, emotionless]"},
  "gleb": {"кто": "Густав, истопник", "voice_id": "AcvYIdxAokX5Ipfbi2t0", "имя": "Alexei – Gravelly, Measured", "теги": "[gruff]; двойник [flat, eerily calm]"},
  "zoya": {"кто": "Берта, бабушка с варежками", "voice_id": "ZgfahluxUmUzBjjL81NN", "имя": "Babushka Valya - Grandma Storyteller", "теги": "[elderly voice] [warmly, slowly]"},
@@ -24,14 +24,14 @@
  "axel": {"кто": "Аксель, шофёр", "voice_id": "lsAmGFzUYusakA482527", "имя": "Andrey Permikin - Expressive", "теги": "[deep, hoarse, cheerful, very tired]"},
  "jorun": {"кто": "Йорун, рыбачка", "voice_id": "vuNZmDbZQL5O5ICGoxGl", "имя": "Lika Ermakova - Content & Podcast", "теги": "[grumbling, weathered fisherwoman]"},
  "door": {"кто": "голоса за дверью: незнакомцы, патруль, чужие", "voice_id": ["VlCYpQzyafIQIhmvxR2w", "Pl5UEQe3MjLMObRMNEjD", "JMT0QtVym2S8gHCkBqMp"], "имя": "Pavel (мужчина, патруль), Vera Mystery (женщина), Aleksandr (попутчик)", "теги": "попутчик [flat, emotionless, slow, eerie]"},
- "boatman": {"кто": "лодочник", "voice_id": "d1YGmoZ35cLrWzsQ4MUR", "имя": "Mr. Mystery - Dark & Tense", "теги": "ещё не записан"},
- "miner": {"кто": "шахтёр", "voice_id": "GquPFn9xormgmHaJ2KdN", "имя": "Geremy", "теги": "ещё не записан"},
- "barber": {"кто": "парикмахер", "voice_id": "RLRdvNFwJJct2XZOgfzy", "имя": "Mishka Yaponcik - Odessa Rogue Charm", "теги": "ещё не записан"},
- "beekeeper": {"кто": "пасечник", "voice_id": "t6vr8ADdAHhAkHB53cgR", "имя": "Uladzimir", "теги": "ещё не записан"},
- "bride": {"кто": "невеста", "voice_id": "edSe5HmA4vVuZH4RWZlE", "имя": "Masha - Upbeat & Energetic", "теги": "ещё не записан"},
- "operator": {"кто": "телефонистка", "voice_id": "2HbD5Ppo0GFE4ojXPZjr", "имя": "Ksenia Zorina - Studio Host", "теги": "ещё не записан"},
- "photog": {"кто": "фотограф", "voice_id": "nkvv6waLzFah2jTNUZGT", "имя": "Tatyana Voloshina - Dramatic, Rich", "теги": "ещё не записан"},
- "sweep": {"кто": "трубочист", "voice_id": "mJqzYw1mALukjfeRVch6", "имя": "Sasha Shadek – Crispy and Playful", "теги": "ещё не записан"},
+ "boatman": {"кто": "лодочник", "voice_id": "d1YGmoZ35cLrWzsQ4MUR", "имя": "Mr. Mystery - Dark & Tense", "теги": "[old boatman, weathered]; попутчик [flat, eerie]"},
+ "miner": {"кто": "шахтёр", "voice_id": "GquPFn9xormgmHaJ2KdN", "имя": "Geremy", "теги": "[tired, hoarse]; попутчик [flat, eerie]"},
+ "barber": {"кто": "парикмахер", "voice_id": "RLRdvNFwJJct2XZOgfzy", "имя": "Mishka Yaponcik - Odessa Rogue Charm", "теги": "[wry, talkative]; попутчик [flat, eerie]"},
+ "beekeeper": {"кто": "пасечник", "voice_id": "t6vr8ADdAHhAkHB53cgR", "имя": "Uladzimir", "теги": "[elderly voice, gentle, slow]; попутчик [flat, eerie]"},
+ "bride": {"кто": "невеста", "voice_id": "edSe5HmA4vVuZH4RWZlE", "имя": "Masha - Upbeat & Energetic", "теги": "[sincere, breathy]; попутчик [flat, eerie]"},
+ "operator": {"кто": "телефонистка", "voice_id": "2HbD5Ppo0GFE4ojXPZjr", "имя": "Ksenia Zorina - Studio Host", "теги": "[older woman, polite, crisp, tired]; попутчик [flat, eerie]"},
+ "photog": {"кто": "фотограф", "voice_id": "nkvv6waLzFah2jTNUZGT", "имя": "Tatyana Voloshina - Dramatic, Rich", "теги": "[brisk, sharp, ironic]; попутчик [flat, eerie]"},
+ "sweep": {"кто": "трубочист", "voice_id": "mJqzYw1mALukjfeRVch6", "имя": "Sasha Shadek – Crispy and Playful", "теги": "[cheerful, cheeky, young]; попутчик [flat, eerie]"},
  "swimmer": {"кто": "пловчиха", "voice_id": "5GicahFOMKFL54i6OguM", "имя": "Svetlana – Natural & Expressive Voice", "теги": "[loud, brisk, hearty older woman]"},
- "switcher": {"кто": "стрелочница", "voice_id": "jsxWhGEW2JtvWbbdRfyN", "имя": "Olga - Deep & Captivating", "теги": "ещё не записан"}
+ "switcher": {"кто": "стрелочница", "voice_id": "jsxWhGEW2JtvWbbdRfyN", "имя": "Olga - Deep & Captivating", "теги": "[older woman, stern, sleepy]; попутчик [flat, eerie]"}
 }
