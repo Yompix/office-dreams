@@ -1,5 +1,5 @@
 {
- "_": {"модель": "eleven_v4", "чистые записи": "ElevenLabs: первые 24 роли — flow 7zqOtdsCAZbaQ2iWklpk (первый аккаунт), ещё 9 — flow 0PtYWl9p8hbiN3Xvjwj7 (второй)", "параметры": {"language_code": "ru"}, "важно": "Голоса из общей библиотеки ElevenLabs: voice_id один и тот же в любом аккаунте. Менять голос персонажу нельзя, если не переписываются сразу все его реплики."},
+ "_": {"модель": "eleven_v4", "чистые записи": "ElevenLabs: первые 24 роли — flow 7zqOtdsCAZbaQ2iWklpk (первый аккаунт), ещё 9 — flow 0PtYWl9p8hbiN3Xvjwj7 (второй), случайные m1 и f1 — flow 3KZxHndmFXlmfumRQxcE", "параметры": {"language_code": "ru"}, "важно": "Голоса из общей библиотеки ElevenLabs: voice_id один и тот же в любом аккаунте. Менять голос персонажу нельзя, если не переписываются сразу все его реплики."},
  "radio": {"кто": "Рация, диспетчер", "voice_id": "TUQNWEvVPBLzMBSVDPUA", "имя": "Alex Bell - News Broadcasting / Multilingual", "теги": "[tired] [dryly] [grimly]; приманка [flat, emotionless]"},
  "gleb": {"кто": "Густав, истопник", "voice_id": "AcvYIdxAokX5Ipfbi2t0", "имя": "Alexei – Gravelly, Measured", "теги": "[gruff]; двойник [flat, eerily calm]"},
  "zoya": {"кто": "Берта, бабушка с варежками", "voice_id": "ZgfahluxUmUzBjjL81NN", "имя": "Babushka Valya - Grandma Storyteller", "теги": "[elderly voice] [warmly, slowly]"},
@@ -33,5 +33,13 @@
  "photog": {"кто": "фотограф", "voice_id": "nkvv6waLzFah2jTNUZGT", "имя": "Tatyana Voloshina - Dramatic, Rich", "теги": "[brisk, sharp, ironic]; попутчик [flat, eerie]"},
  "sweep": {"кто": "трубочист", "voice_id": "mJqzYw1mALukjfeRVch6", "имя": "Sasha Shadek – Crispy and Playful", "теги": "[cheerful, cheeky, young]; попутчик [flat, eerie]"},
  "swimmer": {"кто": "пловчиха", "voice_id": "5GicahFOMKFL54i6OguM", "имя": "Svetlana – Natural & Expressive Voice", "теги": "[loud, brisk, hearty older woman]"},
- "switcher": {"кто": "стрелочница", "voice_id": "jsxWhGEW2JtvWbbdRfyN", "имя": "Olga - Deep & Captivating", "теги": "[older woman, stern, sleepy]; попутчик [flat, eerie]"}
+ "switcher": {"кто": "стрелочница", "voice_id": "jsxWhGEW2JtvWbbdRfyN", "имя": "Olga - Deep & Captivating", "теги": "[older woman, stern, sleepy]; попутчик [flat, eerie]"},
+ "m1": {"кто": "случайный пассажир", "voice_id": "ouyTiWqmHA5WI5bbX7zj", "имя": "Mikhail - confident and emotional", "теги": "[tired]; «не живой» [flat, eerie]"},
+ "f1": {"кто": "случайная пассажирка", "voice_id": "0ArNnoIAWKlT4WweaVMY", "имя": "Elena Gromova — Podcasts & Conversation", "теги": "[tired]; «не живой» [flat, eerie]"},
+ "m2": {"кто": "случайный пассажир", "voice_id": "lxY8Pn0yWs1Ve9rBceah", "имя": "Ivan Nazarov", "теги": "выбран, ещё не записан: [tired]; «не живой» [flat, eerie]"},
+ "m3": {"кто": "случайный пассажир", "voice_id": "dWNEQ4rqRY6thcusuDyq", "имя": "Fuad", "теги": "выбран, ещё не записан: [tired]; «не живой» [flat, eerie]"},
+ "m4": {"кто": "случайный пассажир, старше 60", "voice_id": "vQxSi2EuaRWwBw3nn6dK", "имя": "Marat", "теги": "выбран, ещё не записан: [tired]; «не живой» [flat, eerie]; добавить [elderly voice]"},
+ "f2": {"кто": "случайная пассажирка", "voice_id": "dHAwRJVaEPhU907QLTPW", "имя": "Natalia M – Warm Conversational Russian Voice", "теги": "выбран, ещё не записан: [tired]; «не живой» [flat, eerie]"},
+ "f3": {"кто": "случайная пассажирка", "voice_id": "IO0VLmDxIb8N5msewtV4", "имя": "Anna Sokolova – Professional Voiceover", "теги": "выбран, ещё не записан: [tired]; «не живой» [flat, eerie]"},
+ "f4": {"кто": "случайная пассажирка, старше 60", "voice_id": "FnNYfPjyvZwLwb043Kl1", "имя": "Annushka - Classic Literature Voice", "теги": "выбран, ещё не записан: [tired]; «не живой» [flat, eerie]; добавить [elderly voice]"}
 }

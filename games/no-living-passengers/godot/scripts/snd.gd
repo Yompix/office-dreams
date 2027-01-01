@@ -147,7 +147,7 @@ func recorded(text: String, v: Dictionary) -> Dictionary:
 	return {"w": w, "dur": float(rec[k][0]), "env": str(rec[k][1]), "pp": 1.0}
 
 ## случайные пассажиры: восемь голосов, каждый одним файлом voices/crowd/<голос>.bin (voice/crowd.py). У каждого человека своя высота, чтобы люди с одним голосом различались
-var crowd := {}; var blob := {}; var web: HTTPRequest; var web_v := ""; var web_try := 0; var web_save := -1 # экономия трафика на телефоне: голоса не качаем
+var crowd := {}; var blob := {}; var web: HTTPRequest; var web_v := ""; var web_try := 0; var web_save := -1; var web_part := {}; var web_want := ""; var web_all := false; const CHUNK := 2 << 20 # экономия трафика на телефоне: голоса не качаем
 func _crowd(k: String, v: Dictionary) -> Dictionary:
 	if D.lang != "ru": return {}
 	if crowd.is_empty(): _crowd_list()
@@ -163,19 +163,29 @@ func _crowd(k: String, v: Dictionary) -> Dictionary:
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.NLPS=(window.NLPS||0)+1", true)
 	return {"w": w, "dur": float(c[0]), "env": str(c[1]), "pp": 1.0 if str(c[2]).length() != 2 else clampf(0.955 + fposmod(float(v.get("pitch", 1.0)) * 7.3, 1.0) * 0.09, 0.95, 1.05)}
 func _crowd_list() -> void: var p := "res://voices/ru_crowd.json"; var j: Variant = D.rj(p) if FileAccess.file_exists(p) else null; crowd = j if j is Dictionary else {"v": {}, "k": {}}
-## в браузере голоса догружаются по одному, пока человек уже играет; не вышло — ещё раз, с паузой. Пока голоса нет, пассажир говорит слогами
+## в браузере голоса догружаются по одному, пока человек уже играет: кусками по 2 МБ, после обрыва — с того же места. Первым — тот, кто сейчас говорит. Пока голоса нет, пассажир говорит слогами
 func fetch(first := "") -> void:
+	if first != "": web_want = first
 	if not OS.has_feature("web") or D.lang != "ru" or web_v != "" or D.cfg.voi == 0: return
 	if web_save < 0: web_save = int(JavaScriptBridge.eval("navigator.connection&&navigator.connection.saveData?1:0", true))
 	if web_save: return
 	if crowd.is_empty(): _crowd_list()
-	var n := first if crowd.v.has(first) and not blob.has(first) else ""
-	if n == "": for v in crowd.v: if not blob.has(v): n = v; break
+	var n := web_want if crowd.v.has(web_want) and not blob.has(web_want) else ""
+	if n == "": for v in crowd.v: if not blob.has(v) and (n == "" or web_part.has(v) and not web_part.has(n)): n = v # начатый голос сначала докачиваем
 	if n == "": return
-	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.timeout = 180.0; web.download_chunk_size = 1 << 20; web.accept_gzip = false; add_child(web); web.request_completed.connect(_got)
-	web_v = n; if web.request(str(JavaScriptBridge.eval("new URL('%s', location.href).href" % crowd.v[n][0], true))) != OK: _got(1, 0, PackedStringArray(), PackedByteArray())
+	if web == null: web = HTTPRequest.new(); web.process_mode = Node.PROCESS_MODE_ALWAYS; web.download_chunk_size = 1 << 20; web.accept_gzip = false; add_child(web); web.request_completed.connect(_got)
+	web_v = n; var o: int = web_part[n].size() if web_part.has(n) else 0
+	var whole := web_all or web_try % 3 == 2; web.timeout = 300.0 if whole else 120.0 # браузер, который просит кусок сжатым, получает мусор: каждая третья попытка — файл целиком, помогло — дальше так же
+	if web.request(str(JavaScriptBridge.eval("new URL('%s', location.href).href" % crowd.v[n][0], true)), PackedStringArray() if whole else PackedStringArray(["Range: bytes=%d-%d" % [o, mini(o + CHUNK, int(crowd.v[n][1])) - 1]])) != OK: _got(1, 0, PackedStringArray(), PackedByteArray())
 func _got(res: int, code: int, _h: PackedStringArray, b: PackedByteArray) -> void:
-	var n := web_v; if res == HTTPRequest.RESULT_SUCCESS and code == 200 and b.size() == int(crowd.v[n][1]): blob[n] = b; web_try = 0; JavaScriptBridge.eval("window.NLPV=%d" % blob.size(), true)
+	var n := web_v; var all := int(crowd.v[n][1]); var had: PackedByteArray = web_part.get(n, PackedByteArray()); var good := res == HTTPRequest.RESULT_SUCCESS
+	if good and code == 200 and b.size() == all: had = b; web_all = true # сервер без кусков отдал файл целиком
+	elif good and code == 206 and b.size() == mini(CHUNK, all - had.size()): had.append_array(b)
+	else: good = false; web_all = false
+	if good:
+		web_try = 0
+		if had.size() == all: blob[n] = had; web_part.erase(n); JavaScriptBridge.eval("window.NLPV=%d" % blob.size(), true)
+		else: web_part[n] = had
 	else: web_try += 1; await get_tree().create_timer(minf(60.0, 3.0 * web_try), true, false, true).timeout
 	web_v = ""; fetch()
 

@@ -22,7 +22,7 @@ def align(m,a):
     from faster_whisper import WhisperModel
     WM=WM or WhisperModel('small',device='cpu',compute_type='int8',cpu_threads=2)
     b=np.interp(np.arange(0,len(a)/SR,1/16000),np.arange(len(a))/SR,a).astype(np.float32)
-    H=[(y,w.start,w.end) for s in WM.transcribe(b,language='ru',beam_size=2,word_timestamps=True,condition_on_previous_text=False)[0] for w in s.words for y in n(w.word)]
+    H=[(y,w.start,w.end) for s in WM.transcribe(b,language='ru',beam_size=2,temperature=0,max_new_tokens=220,word_timestamps=True,condition_on_previous_text=False)[0] for w in s.words for y in n(w.word)]
     P=n(re.sub(r'\[.*?\]','',m['prompt'])); T=[None]*len(P); ok=0
     for t,i1,i2,j1,j2 in difflib.SequenceMatcher(None,P,[h[0] for h in H],autojunk=False).get_opcodes():
         if t=='equal':
